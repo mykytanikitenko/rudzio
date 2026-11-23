@@ -21,13 +21,6 @@
 
 
 [[entry]]
-path = "cargo-rudzio-test-helpers/src/lib.rs"
-key = "apply_cargo_offline"
-kind = "expect"
-lints = ["unsafe_code"]
-reason = "single-threaded env-guard: set/remove happen on the same thread around a synchronous body, no concurrent env reader"
-
-[[entry]]
 path = "cargo-rudzio/src/generate.rs"
 key = ""
 kind = "allow"

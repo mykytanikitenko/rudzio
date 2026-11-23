@@ -6969,22 +6969,27 @@ pub fn plan_from_cwd() -> Result<Plan> {
 /// Used when the user invokes `cargo rudzio test --manifest-path PATH`
 /// to operate on a workspace other than the current directory's.
 ///
+/// `env` supplies extra `KEY=VALUE` pairs for the `cargo metadata`
+/// subprocess ONLY — the parent process environment is never mutated.
+/// Pass `&[]` when the subprocess needs no additional environment.
+///
 /// # Errors
 ///
 /// Returns an error when `cargo metadata` fails or when reconciling
 /// member metadata into a `Plan` fails.
 #[inline]
-pub fn plan_from_manifest(manifest_path: &Path) -> Result<Plan> {
-    let metadata = MetadataCommand::new()
-        .manifest_path(manifest_path)
-        .no_deps()
-        .exec()
-        .with_context(|| {
-            format!(
-                "failed to run `cargo metadata --no-deps --manifest-path {}`",
-                manifest_path.display(),
-            )
-        })?;
+pub fn plan_from_manifest(manifest_path: &Path, env: &[(&str, &str)]) -> Result<Plan> {
+    let mut cmd = MetadataCommand::new();
+    cmd.manifest_path(manifest_path).no_deps();
+    for (key, value) in env {
+        cmd.env(*key, *value);
+    }
+    let metadata = cmd.exec().with_context(|| {
+        format!(
+            "failed to run `cargo metadata --no-deps --manifest-path {}`",
+            manifest_path.display(),
+        )
+    })?;
     build_plan(&metadata)
 }
 

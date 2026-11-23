@@ -48,7 +48,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use cargo_rudzio::generate::{plan_from_manifest, write_runner};
-use cargo_rudzio_test_helpers::{current_git_head, repo_root};
+use cargo_rudzio_test_helpers::{CARGO_NET_OFFLINE_ENV, current_git_head, repo_root};
 use rudzio::common::context::Suite;
 use rudzio::runtime::tokio::{
     CurrentThread as TokioCurrentThread, Multithread as TokioMultithread,
@@ -138,9 +138,10 @@ fn write_fixture(root: &Path, git_url: &str, rev: &str) -> io::Result<()> {
 ])]
 mod tests {
     use super::{
-        PathBuf, TempDir, fs, plan_from_manifest, rudzio_git_rev, rudzio_git_url, write_fixture,
-        write_runner,
+        CARGO_NET_OFFLINE_ENV, PathBuf, TempDir, fs, plan_from_manifest, rudzio_git_rev,
+        rudzio_git_url, write_fixture, write_runner,
     };
+    use std::env;
 
     /// Drive `plan_from_manifest` + `write_runner` on the git-dep
     /// fixture and return `(workspace_root, out_dir)`.
@@ -150,7 +151,7 @@ mod tests {
         let rev = rudzio_git_rev()?;
         write_fixture(temp.path(), &git_url, &rev)?;
         let manifest = temp.path().join("Cargo.toml");
-        let plan = plan_from_manifest(&manifest)?;
+        let plan = plan_from_manifest(&manifest, CARGO_NET_OFFLINE_ENV)?;
         let out_dir = temp.path().join("rudzio-auto-runner");
         write_runner(&plan, &out_dir)?;
         Ok((temp, out_dir))
@@ -179,6 +180,24 @@ mod tests {
             !text.contains("version = \"\""),
             "bridge must NOT emit an empty version requirement for a direct git rudzio dep, \
              but the generated bridge Cargo.toml contains `version = \"\"`:\n{text}",
+        );
+        Ok(())
+    }
+
+    /// `plan_from_manifest` must thread `CARGO_NET_OFFLINE` to the
+    /// spawned `cargo metadata` subprocess WITHOUT mutating the parent
+    /// process environment. A successful `drive_pipeline` already
+    /// proves the env reaches the subprocess (the git fixture requires
+    /// online mode); this test pins the other half of the contract —
+    /// the process env is left untouched.
+    #[rudzio::test]
+    fn plan_from_manifest_does_not_mutate_process_env() -> anyhow::Result<()> {
+        let before = env::var_os("CARGO_NET_OFFLINE");
+        let (_temp, _out_dir) = drive_pipeline()?;
+        let after = env::var_os("CARGO_NET_OFFLINE");
+        assert_eq!(
+            before, after,
+            "plan_from_manifest must not mutate the process CARGO_NET_OFFLINE",
         );
         Ok(())
     }

@@ -26,7 +26,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use cargo_rudzio::generate::{plan_from_manifest, write_runner};
-use cargo_rudzio_test_helpers::with_cargo_offline;
+use cargo_rudzio_test_helpers::CARGO_NET_OFFLINE_ENV;
 use rudzio::common::context::Suite;
 use rudzio::runtime::tokio::Multithread as TokioMultithread;
 
@@ -100,7 +100,7 @@ fn write_test_root(consumer_tests: &Path, name: &str, mod_decls: &str) -> io::Re
 ])]
 mod tests {
     use super::{
-        fs, plan_from_manifest, rudzio_source_root, with_cargo_offline, write_runner,
+        fs, plan_from_manifest, rudzio_source_root, CARGO_NET_OFFLINE_ENV, write_runner,
         write_test_root, write_workspace,
     };
 
@@ -127,7 +127,7 @@ mod tests {
             )?;
         }
         let manifest = temp.path().join("Cargo.toml");
-        let plan = with_cargo_offline(|| plan_from_manifest(&manifest))?;
+        let plan = plan_from_manifest(&manifest, CARGO_NET_OFFLINE_ENV)?;
         let out_dir = plan.default_output_dir();
         let result = write_runner(&plan, &out_dir);
         let Err(err) = result else {
@@ -171,7 +171,7 @@ mod tests {
             )?;
         }
         let manifest = temp.path().join("Cargo.toml");
-        let plan = with_cargo_offline(|| plan_from_manifest(&manifest))?;
+        let plan = plan_from_manifest(&manifest, CARGO_NET_OFFLINE_ENV)?;
         let out_dir = plan.default_output_dir();
         // No bail: both binaries point at the same canonical file.
         // Post-fix the collision detector deduplicates on
@@ -207,7 +207,7 @@ mod tests {
             "pub const B_TOKEN: () = ();\n",
         )?;
         let manifest = temp.path().join("Cargo.toml");
-        let plan = with_cargo_offline(|| plan_from_manifest(&manifest))?;
+        let plan = plan_from_manifest(&manifest, CARGO_NET_OFFLINE_ENV)?;
         let out_dir = plan.default_output_dir();
         write_runner(&plan, &out_dir)?;
         Ok(())
@@ -243,7 +243,7 @@ mod tests {
             )?;
         }
         let manifest = temp.path().join("Cargo.toml");
-        let plan = with_cargo_offline(|| plan_from_manifest(&manifest))?;
+        let plan = plan_from_manifest(&manifest, CARGO_NET_OFFLINE_ENV)?;
         let out_dir = plan.default_output_dir();
         // 4 distinct (binary, helper) pairs, each at its own file.
         // Per-binary scoping must produce 4 synth names without
