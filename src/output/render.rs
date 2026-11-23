@@ -15,6 +15,7 @@
 //!   every captured line, final status line on `TestCompleted`.
 
 use std::collections::HashMap;
+use std::fmt::Write as _;
 use std::fs::File;
 use std::io::{Result as IoResult, Write as _};
 use std::mem;
@@ -129,6 +130,18 @@ struct SlotLifecycle {
     suite: &'static str,
 }
 
+/// How a fixed-overhead subtraction against an available width resolves:
+/// either a concrete remaining budget, or an explicit overflow (the content
+/// is wider than the terminal). Callers render the overflow case deliberately
+/// — minimum pad, or clipped to nothing — instead of defaulting a number.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Fit {
+    /// Concrete remaining width after all overheads were subtracted.
+    Budget(usize),
+    /// The overheads exceed the available width.
+    Overflow,
+}
+
 /// What went wrong in a suite-lifecycle finish event.
 #[derive(Debug)]
 enum LifecycleFailure {
@@ -213,7 +226,7 @@ struct Summary {
     /// Tests that passed.
     passed: usize,
     /// When the run started, used for the wall-clock total elapsed.
-    started_at: Option<Instant>,
+    started_at: Instant,
     /// Suite or test teardown failures.
     teardown_failures: usize,
     /// Tests that exceeded their timeout.
@@ -221,10 +234,10 @@ struct Summary {
 }
 
 impl Summary {
-    /// All-zero counters, no failures, no recorded start time.
-    /// Replaces `Default::default()` per P-1 (no `Default` impls in
+    /// All-zero counters, no failures, start time captured now. Replaces
+    /// `Default::default()` per P-1 (no `Default` impls in
     /// workspace-internal types).
-    const fn empty() -> Self {
+    fn empty() -> Self {
         Self {
             benched: 0,
             cancelled: 0,
@@ -234,7 +247,7 @@ impl Summary {
             ignored: 0,
             panicked: 0,
             passed: 0,
-            started_at: None,
+            started_at: Instant::now(),
             teardown_failures: 0,
             timed_out: 0,
         }
@@ -259,13 +272,14 @@ struct FailureRecord {
 impl Drawer {
     /// Erase the previously painted live region using a cursor-up + clear
     /// escape sequence so the next paint overwrites it cleanly.
-    fn clear_live_region(&mut self) {
+    fn clear_live_region(&mut self) -> Result<(), TypedError> {
         if self.last_live_rows == 0 {
-            return;
+            return Ok(());
         }
         let esc = format!("\x1b[{n}A\x1b[J", n = self.last_live_rows);
-        drop(self.terminal.write_all(esc.as_bytes()));
+        self.write_terminal(esc.as_bytes())?;
         self.last_live_rows = 0;
+        Ok(())
     }
 
     /// Drain any pending lifecycle and pipe events at shutdown so the
@@ -275,7 +289,7 @@ impl Drawer {
             self.handle_lifecycle(ev)?;
         }
         while let Ok(chunk) = self.pipe_rx.try_recv() {
-            self.handle_pipe(&chunk);
+            self.handle_pipe(&chunk)?;
         }
         Ok(())
     }
@@ -284,7 +298,7 @@ impl Drawer {
     /// completed test.
     fn emit_completion_block(&mut self, state: &TestState, outcome: &TestOutcome) -> Result<()> {
         if matches!(self.output_mode, OutputMode::Live) {
-            self.clear_live_region();
+            self.clear_live_region()?;
         }
         let display = qualified_test_name(state.module_path, state.test_name);
         let label = status_label_from_outcome(outcome);
@@ -292,10 +306,10 @@ impl Drawer {
         let trailing = trailing_info(outcome, state.runtime_name);
         let lhs_naked = format!("{:width$} {display}", "", width = STATUS_TAG_WIDTH);
         let lhs_rendered = format!("{tag_rendered} {display}");
-        let term_cols = terminal_width();
+        let term_cols = terminal_width()?;
         let header = render_line(&lhs_naked, &lhs_rendered, &trailing, term_cols)?;
-        drop(self.terminal.write_all(header.as_bytes()));
-        drop(self.terminal.write_all(b"\n"));
+        self.write_terminal(header.as_bytes())?;
+        self.write_terminal(b"\n")?;
 
         // Surface the failure message right under the header so the
         // user sees WHY a test failed/setup-failed/etc. without
@@ -320,14 +334,14 @@ impl Drawer {
                     | StatusLabel::Run
                     | StatusLabel::SetupOk => body,
                 };
-                drop(self.terminal.write_all(painted.as_bytes()));
+                self.write_terminal(painted.as_bytes())?;
             }
         }
 
         // In plain mode we already printed bytes live; in live mode
         // this is the first time captured output hits the terminal.
         if matches!(self.output_mode, OutputMode::Live) {
-            emit_captured_block(&mut self.terminal, state, self.color);
+            emit_captured_block(&mut self.terminal, state, self.color)?;
         }
 
         if let TestOutcome::Benched {
@@ -336,30 +350,37 @@ impl Drawer {
         } = outcome
         {
             let detail = report.detailed_summary()?;
-            drop(self.terminal.write_all(detail.as_bytes()));
+            self.write_terminal(detail.as_bytes())?;
             if report.failures.is_empty() && report.panics == 0 {
                 let hist = report.ascii_histogram(10, 30)?;
                 if !hist.is_empty() {
-                    drop(self.terminal.write_all(b"  histogram:\n"));
-                    drop(self.terminal.write_all(hist.as_bytes()));
+                    self.write_terminal(b"  histogram:\n")?;
+                    self.write_terminal(hist.as_bytes())?;
                 }
             }
         }
-        drop(self.terminal.write_all(b"\n"));
+        self.write_terminal(b"\n")?;
         self.last_live_rows = 0;
         Ok(())
     }
 
     /// Emit the plain-mode `... started` line for a freshly started test.
-    fn emit_plain_started(&mut self, test_id: TestId) {
+    fn emit_plain_started(&mut self, test_id: TestId) -> Result<(), TypedError> {
         if let Some(state) = self.tests.get(&test_id) {
             let line = format!(
                 "test {} ... started [{}]\n",
                 qualified_test_name(state.module_path, state.test_name),
                 state.runtime_name,
             );
-            drop(self.terminal.write_all(line.as_bytes()));
+            self.write_terminal(line.as_bytes())?;
         }
+        Ok(())
+    }
+
+    /// Flush the saved-original terminal, surfacing the I/O error as
+    /// [`TypedError::Io`] instead of dropping it.
+    fn flush_terminal(&mut self) -> Result<(), TypedError> {
+        self.terminal.flush().map_err(TypedError::Io)
     }
 
     /// Dispatch a lifecycle event to the appropriate state-update path
@@ -374,7 +395,14 @@ impl Drawer {
                 thread,
                 at,
             } => {
-                self.handle_test_started(test_id, module_path, test_name, runtime_name, thread, at);
+                self.handle_test_started(
+                    test_id,
+                    module_path,
+                    test_name,
+                    runtime_name,
+                    thread,
+                    at,
+                )?;
             }
             LifecycleEvent::BenchProgress { test_id, snapshot } => {
                 if let Some(state) = self.tests.get_mut(&test_id) {
@@ -401,7 +429,7 @@ impl Drawer {
                     suite,
                     thread,
                     at,
-                );
+                )?;
             }
             LifecycleEvent::SuiteSetupFinished {
                 runtime_name,
@@ -431,7 +459,7 @@ impl Drawer {
                     suite,
                     thread,
                     at,
-                );
+                )?;
             }
             LifecycleEvent::SuiteTeardownFinished {
                 runtime_name,
@@ -457,7 +485,7 @@ impl Drawer {
 
     /// Attribute a captured pipe chunk to the appropriate in-flight test
     /// and either buffer or pass it through to the terminal.
-    fn handle_pipe(&mut self, chunk: &PipeChunk) {
+    fn handle_pipe(&mut self, chunk: &PipeChunk) -> Result<()> {
         // Attribution: the reader thread has no producer-thread info.
         // When exactly one test is running, attribute to it. When
         // multiple are running concurrently, attribute to the
@@ -488,16 +516,17 @@ impl Drawer {
                     &display,
                     chunk.stream,
                     self.color,
-                );
+                )?;
             }
-            return;
+            return Ok(());
         }
         // Orphan bytes (no mapped test): pass through unprefixed.
         // Live mode: clear live region first; next redraw re-paints.
         if matches!(self.output_mode, OutputMode::Live) {
-            self.clear_live_region();
+            self.clear_live_region()?;
         }
-        drop(self.terminal.write_all(&chunk.bytes));
+        self.write_terminal(&chunk.bytes)?;
+        Ok(())
     }
 
     /// Render the result line for a suite setup or teardown that just
@@ -515,7 +544,7 @@ impl Drawer {
             slot.lifecycle = None;
         }
         if matches!(self.output_mode, OutputMode::Live) {
-            self.clear_live_region();
+            self.clear_live_region()?;
         }
         let phase_word = match kind {
             LifecyclePhase::Setup => "setup",
@@ -548,9 +577,9 @@ impl Drawer {
         let trailing = format!("<{runtime_name}, {elapsed:.2?}>");
         let lhs_naked = format!("{:width$} {display}", "", width = STATUS_TAG_WIDTH);
         let lhs_rendered = format!("{tag_rendered} {display}");
-        let header = render_line(&lhs_naked, &lhs_rendered, &trailing, terminal_width())?;
-        drop(self.terminal.write_all(header.as_bytes()));
-        drop(self.terminal.write_all(b"\n"));
+        let header = render_line(&lhs_naked, &lhs_rendered, &trailing, terminal_width()?)?;
+        self.write_terminal(header.as_bytes())?;
+        self.write_terminal(b"\n")?;
 
         if let Some(failure_kind) = failure {
             let (label_text, message) = match failure_kind {
@@ -561,7 +590,7 @@ impl Drawer {
             };
             let body = format!("  {label_text}: {message}\n");
             let painted = self.color.red(&body);
-            drop(self.terminal.write_all(painted.as_bytes()));
+            self.write_terminal(painted.as_bytes())?;
             self.summary.failures.push(FailureRecord {
                 display_name: format!("{phase_word} {suite_disp}"),
                 outcome_label: match kind {
@@ -586,7 +615,7 @@ impl Drawer {
         suite: &'static str,
         thread: ThreadId,
         at: Instant,
-    ) {
+    ) -> Result<()> {
         if !self.slots.contains_key(&thread) {
             self.slot_order.push(thread);
         }
@@ -608,8 +637,9 @@ impl Drawer {
             };
             let suite_disp = normalize_module_path(suite);
             let line = format!("{phase_word:<8} {suite_disp} ... started <{runtime_name}>\n");
-            drop(self.terminal.write_all(line.as_bytes()));
+            self.write_terminal(line.as_bytes())?;
         }
+        Ok(())
     }
 
     /// Translate a [`TeardownResult`] from a suite teardown into a
@@ -659,7 +689,7 @@ impl Drawer {
         // just before the runtime thread flushed land in the correct
         // test's buffer.
         while let Ok(chunk) = self.pipe_rx.try_recv() {
-            self.handle_pipe(&chunk);
+            self.handle_pipe(&chunk)?;
         }
         self.summary.record_outcome(outcome)?;
         if let Some(state) = self.tests.remove(&test_id) {
@@ -702,7 +732,7 @@ impl Drawer {
             .ok_or_else(|| anyhow!("summary: ignored counter overflow"))?;
         let display = qualified_test_name(module_path, test_name);
         if matches!(self.output_mode, OutputMode::Live) {
-            self.clear_live_region();
+            self.clear_live_region()?;
         }
         let tag_rendered = render_status_tag(StatusLabel::Ignore, self.color);
         let lhs_naked = format!("{:width$} {display}", "", width = STATUS_TAG_WIDTH);
@@ -712,9 +742,9 @@ impl Drawer {
         } else {
             format!("<{runtime_name}, {reason}>")
         };
-        let line = render_line(&lhs_naked, &lhs_rendered, &trailing, terminal_width())?;
-        drop(self.terminal.write_all(line.as_bytes()));
-        drop(self.terminal.write_all(b"\n"));
+        let line = render_line(&lhs_naked, &lhs_rendered, &trailing, terminal_width()?)?;
+        self.write_terminal(line.as_bytes())?;
+        self.write_terminal(b"\n")?;
         self.last_live_rows = 0;
         Ok(())
     }
@@ -729,7 +759,7 @@ impl Drawer {
         runtime_name: &'static str,
         thread: ThreadId,
         at: Instant,
-    ) {
+    ) -> Result<()> {
         let state = TestState {
             module_path,
             test_name,
@@ -756,8 +786,9 @@ impl Drawer {
         entry.runtime_name = runtime_name;
         entry.current = Some(test_id);
         if matches!(self.output_mode, OutputMode::Plain) {
-            self.emit_plain_started(test_id);
+            self.emit_plain_started(test_id)?;
         }
+        Ok(())
     }
 
     /// Render the `teardown <name>` failure block for a per-test
@@ -771,7 +802,7 @@ impl Drawer {
         result: TeardownResult,
     ) -> Result<()> {
         if matches!(self.output_mode, OutputMode::Live) {
-            self.clear_live_region();
+            self.clear_live_region()?;
         }
         let display = qualified_test_name(module_path, test_name);
         let (label, label_text, message) = match result {
@@ -794,12 +825,12 @@ impl Drawer {
         let trailing = format!("<{runtime_name}>");
         let lhs_naked = format!("{:width$} {lhs_display}", "", width = STATUS_TAG_WIDTH);
         let lhs_rendered = format!("{tag_rendered} {lhs_display}");
-        let header = render_line(&lhs_naked, &lhs_rendered, &trailing, terminal_width())?;
-        drop(self.terminal.write_all(header.as_bytes()));
-        drop(self.terminal.write_all(b"\n"));
+        let header = render_line(&lhs_naked, &lhs_rendered, &trailing, terminal_width()?)?;
+        self.write_terminal(header.as_bytes())?;
+        self.write_terminal(b"\n")?;
         let body = format!("  {label_text}: {message}\n");
         let painted = self.color.red(&body);
-        drop(self.terminal.write_all(painted.as_bytes()));
+        self.write_terminal(painted.as_bytes())?;
         self.summary.teardown_failures = self
             .summary
             .teardown_failures
@@ -852,38 +883,35 @@ impl Drawer {
     /// Print the failures section followed by the one-line totals at
     /// the very end of the run.
     fn print_final_summary(&mut self) -> Result<()> {
-        let total_elapsed = self
-            .summary
-            .started_at
-            .map_or(Duration::ZERO, |start| start.elapsed());
+        let total_elapsed = self.summary.started_at.elapsed();
         if !self.summary.failures.is_empty() {
-            drop(self.terminal.write_all(b"\nfailures:\n\n"));
+            self.write_terminal(b"\nfailures:\n\n")?;
+            let mut block = String::new();
             for fr in &self.summary.failures {
-                let header = format!("---- {} {} ----\n", fr.display_name, fr.outcome_label);
-                drop(self.terminal.write_all(header.as_bytes()));
+                writeln!(block, "---- {} {} ----", fr.display_name, fr.outcome_label)?;
                 if !fr.message.is_empty() {
-                    drop(self.terminal.write_all(fr.message.as_bytes()));
+                    block.push_str(&fr.message);
                     if !fr.message.ends_with('\n') {
-                        drop(self.terminal.write_all(b"\n"));
+                        block.push('\n');
                     }
                 }
                 if !fr.captured_stdout.is_empty() {
-                    drop(self.terminal.write_all(b"---- stdout ----\n"));
-                    drop(self.terminal.write_all(fr.captured_stdout.as_bytes()));
+                    block.push_str("---- stdout ----\n");
+                    block.push_str(&fr.captured_stdout);
                     if !fr.captured_stdout.ends_with('\n') {
-                        drop(self.terminal.write_all(b"\n"));
+                        block.push('\n');
                     }
                 }
                 if !fr.captured_stderr.is_empty() {
-                    drop(self.terminal.write_all(b"---- stderr ----\n"));
-                    let coloured = self.color.red(&fr.captured_stderr);
-                    drop(self.terminal.write_all(coloured.as_bytes()));
+                    block.push_str("---- stderr ----\n");
+                    block.push_str(&self.color.red(&fr.captured_stderr));
                     if !fr.captured_stderr.ends_with('\n') {
-                        drop(self.terminal.write_all(b"\n"));
+                        block.push('\n');
                     }
                 }
-                drop(self.terminal.write_all(b"\n"));
+                block.push('\n');
             }
+            self.write_terminal(block.as_bytes())?;
         }
         let failed_total = self
             .summary
@@ -909,8 +937,8 @@ impl Drawer {
             self.summary.teardown_failures,
             total_elapsed.as_secs_f64(),
         );
-        drop(self.terminal.write_all(summary_line.as_bytes()));
-        drop(self.terminal.flush());
+        self.write_terminal(summary_line.as_bytes())?;
+        self.flush_terminal()?;
         Ok(())
     }
 
@@ -934,7 +962,7 @@ impl Drawer {
             let Some(slot) = self.slots.get(thread) else {
                 continue;
             };
-            let (cols, rows_cap) = self.render_size();
+            let (cols, rows_cap) = self.render_size()?;
             let (status_line, output_lines) = if let Some(lifecycle) = slot.lifecycle {
                 (
                     lifecycle_line(slot.runtime_name, &lifecycle, self.color, cols)?,
@@ -943,10 +971,14 @@ impl Drawer {
             } else if let Some(state) = slot.current.and_then(|id| self.tests.get(&id)) {
                 let mut output_lines = running_output_lines(state, self.color, cols, rows_cap)?;
                 if let TestStateKind::Bench { snapshot } = &state.kind {
-                    let used = output_lines.len().saturating_add(1);
-                    let remaining = rows_cap
-                        .saturating_sub(LIVE_REGION_RESERVED_ROWS)
-                        .saturating_sub(used);
+                    let used = output_lines
+                        .len()
+                        .checked_add(1)
+                        .ok_or_else(|| anyhow!("live region: output line count overflow"))?;
+                    let remaining = match fit(rows_cap, &[LIVE_REGION_RESERVED_ROWS, used]) {
+                        Fit::Budget(budget) => budget,
+                        Fit::Overflow => 0,
+                    };
                     output_lines.extend(bench_histogram_lines(
                         snapshot, self.color, cols, remaining,
                     )?);
@@ -976,23 +1008,23 @@ impl Drawer {
         // Clear last frame regardless of whether we have something new
         // to paint — this is what makes the region collapse cleanly
         // when the active-slot count drops to zero.
-        self.clear_live_region();
+        self.clear_live_region()?;
         if rows == 0 {
             return Ok(());
         }
-        drop(self.terminal.write_all(buf.as_bytes()));
-        drop(self.terminal.flush());
+        self.write_terminal(buf.as_bytes())?;
+        self.flush_terminal()?;
         self.last_live_rows = rows;
         Ok(())
     }
 
     /// Return the `(cols, rows)` size to render against, honouring any
     /// test-only override before falling back to the ioctl probe.
-    fn render_size(&self) -> (usize, usize) {
+    fn render_size(&self) -> Result<(usize, usize), TypedError> {
         if let Some(size) = self.size_override {
-            return size;
+            return Ok(size);
         }
-        (terminal_width(), terminal_height())
+        Ok((terminal_width()?, terminal_height()?))
     }
 
     /// Main loop: `select!` over all input channels plus a redraw
@@ -1000,7 +1032,7 @@ impl Drawer {
     /// the live region, and print the final summary.
     #[inline]
     pub fn run(mut self) -> Result<()> {
-        self.summary.started_at = Some(Instant::now());
+        self.summary.started_at = Instant::now();
         let timer = crossbeam_channel::tick(REDRAW_INTERVAL);
         loop {
             select! {
@@ -1009,7 +1041,7 @@ impl Drawer {
                     Err(_) => break,
                 },
                 recv(self.pipe_rx) -> msg => match msg {
-                    Ok(chunk) => self.handle_pipe(&chunk),
+                    Ok(chunk) => self.handle_pipe(&chunk)?,
                     Err(_) => break,
                 },
                 recv(timer) -> _ => self.redraw_live_region()?,
@@ -1017,7 +1049,7 @@ impl Drawer {
             }
         }
         self.drain_remaining()?;
-        self.clear_live_region();
+        self.clear_live_region()?;
         self.print_final_summary()?;
         Ok(())
     }
@@ -1032,6 +1064,12 @@ impl Drawer {
     pub const fn with_size_override(mut self, cols: usize, height: usize) -> Self {
         self.size_override = Some((cols, height));
         self
+    }
+
+    /// Write raw bytes to the saved-original terminal, surfacing the I/O
+    /// error as [`TypedError::Io`] instead of dropping it.
+    fn write_terminal(&mut self, bytes: &[u8]) -> Result<(), TypedError> {
+        self.terminal.write_all(bytes).map_err(TypedError::Io)
     }
 }
 
@@ -1101,6 +1139,22 @@ impl Summary {
         }
         Ok(())
     }
+}
+
+/// Subtract a sequence of fixed overheads from `available`, returning
+/// [`Fit::Overflow`] the moment any subtraction underflows (content wider
+/// than the terminal). Pure so the budget-vs-overflow decision is testable
+/// without a terminal.
+#[inline]
+pub(crate) fn fit(available: usize, overheads: &[usize]) -> Fit {
+    let mut remaining = available;
+    for &overhead in overheads {
+        match remaining.checked_sub(overhead) {
+            Some(value) => remaining = value,
+            None => return Fit::Overflow,
+        }
+    }
+    Fit::Budget(remaining)
 }
 
 /// Return `true` when `outcome` should be recorded in the failures
@@ -1207,10 +1261,10 @@ fn render_line(
 ) -> Result<String, TypedError> {
     let lhs_visible = lhs_naked.chars().count();
     let trailing_visible = trailing.chars().count();
-    let pad = term_cols
-        .checked_sub(lhs_visible)
-        .and_then(|value| value.checked_sub(trailing_visible))
-        .map_or(MIN_TRAILING_PAD, |value| value.max(MIN_TRAILING_PAD));
+    let pad = match fit(term_cols, &[lhs_visible, trailing_visible]) {
+        Fit::Budget(value) => value.max(MIN_TRAILING_PAD),
+        Fit::Overflow => MIN_TRAILING_PAD,
+    };
     let capacity = status_line_capacity(lhs_rendered.len(), pad, trailing.len())?;
     let mut out = String::with_capacity(capacity);
     out.push_str(lhs_rendered);
@@ -1237,28 +1291,40 @@ pub fn status_line_capacity(
         .ok_or(TypedError::StatusLineCapacityOverflow)
 }
 
-/// Best-effort terminal column count for right-aligning, resolved via
-/// `TIOCGWINSZ` against the saved-original stdout. Falls back to 100
-/// columns when no terminal FD answers (e.g. stdout is not a tty).
+/// Terminal column count for right-aligning, resolved via `TIOCGWINSZ`
+/// against the saved-original stdout. Errors with [`TypedError::NoTerminal`]
+/// when no terminal FD answers or the reported size is zero.
 #[cfg(unix)]
-fn terminal_width() -> usize {
-    terminal_size_unix().0
+fn terminal_width() -> Result<usize, TypedError> {
+    terminal_size_unix().map(|(cols, _rows)| cols)
 }
 
-/// Best-effort terminal height. Used to bound the live region so it
-/// never grows taller than the viewport — anything that overflows
-/// scrolls permanently into scrollback and the cursor-up clear can't
-/// erase it. Falls back to 24 rows when no terminal FD answers.
+/// Terminal height, used to bound the live region so it never grows
+/// taller than the viewport. Errors with [`TypedError::NoTerminal`] when no
+/// terminal FD answers or the reported size is zero.
 #[cfg(unix)]
-fn terminal_height() -> usize {
-    terminal_size_unix().1
+fn terminal_height() -> Result<usize, TypedError> {
+    terminal_size_unix().map(|(_cols, rows)| rows)
+}
+
+/// Classify a raw `winsize` ioctl answer into a terminal size. A zero
+/// `ws_col`/`ws_row` is `TypedError::NoTerminal`, not a fallback size.
+/// Pure so tests can exercise the no-terminal branch without a tty.
+#[doc(hidden)]
+#[inline]
+pub fn classify_winsize(ws_col: u16, ws_row: u16) -> Result<(usize, usize), TypedError> {
+    if ws_col > 0 && ws_row > 0 {
+        Ok((usize::from(ws_col), usize::from(ws_row)))
+    } else {
+        Err(TypedError::NoTerminal)
+    }
 }
 
 /// Read the terminal `(cols, rows)` via `TIOCGWINSZ`, walking
-/// likely-terminal FDs and returning the conventional `(100, 24)` when
-/// none answer (or a zero `ws_row` carries no row info).
+/// likely-terminal FDs. A non-terminal FD (or a zero `ws_col`/`ws_row`)
+/// is an error, not a hardcoded fallback size.
 #[cfg(unix)]
-fn terminal_size_unix() -> (usize, usize) {
+fn terminal_size_unix() -> Result<(usize, usize), TypedError> {
     #[expect(
         unsafe_code,
         reason = "zero-initialised winsize for FFI; see SAFETY comment below"
@@ -1278,27 +1344,23 @@ fn terminal_size_unix() -> (usize, usize) {
         // allocated above; the pointer is properly aligned and
         // exclusively owned. Result is read only on success.
         let ioctl_ret = unsafe { libc::ioctl(fd, libc::TIOCGWINSZ, &raw mut ws) };
-        if ioctl_ret == 0_i32 && ws.ws_col > 0 {
-            let cols = usize::from(ws.ws_col);
-            let rows = if ws.ws_row > 0 {
-                usize::from(ws.ws_row)
-            } else {
-                24
-            };
-            return (cols, rows);
+        if ioctl_ret == 0_i32
+            && let Ok(size) = classify_winsize(ws.ws_col, ws.ws_row)
+        {
+            return Ok(size);
         }
     }
-    (100, 24)
+    Err(TypedError::NoTerminal)
 }
 
 #[cfg(not(unix))]
-fn terminal_width() -> usize {
-    100
+fn terminal_width() -> Result<usize, TypedError> {
+    Err(TypedError::NoTerminal)
 }
 
 #[cfg(not(unix))]
-fn terminal_height() -> usize {
-    24
+fn terminal_height() -> Result<usize, TypedError> {
+    Err(TypedError::NoTerminal)
 }
 
 /// Short uppercase label for the `---- name LABEL ----` header in the
@@ -1356,21 +1418,30 @@ fn outcome_message(outcome: &TestOutcome) -> String {
 
 /// Print a test's buffered stdout/stderr underneath its completion
 /// header in live mode.
-fn emit_captured_block(terminal: &mut File, state: &TestState, color: ColorPolicy) {
+fn emit_captured_block(
+    terminal: &mut File,
+    state: &TestState,
+    color: ColorPolicy,
+) -> Result<(), TypedError> {
     for entry in split_lines(&state.stdout_buffer) {
         let formatted = match entry {
             Ok(line) => format!("  {line}\n"),
             Err(err) => format!("  <{err:#}>\n"),
         };
-        drop(terminal.write_all(formatted.as_bytes()));
+        terminal
+            .write_all(formatted.as_bytes())
+            .map_err(TypedError::Io)?;
     }
     for entry in split_lines(&state.stderr_buffer) {
         let formatted = match entry {
             Ok(line) => format!("  {line}\n"),
             Err(err) => format!("  <{err:#}>\n"),
         };
-        drop(terminal.write_all(color.red(&formatted).as_bytes()));
+        terminal
+            .write_all(color.red(&formatted).as_bytes())
+            .map_err(TypedError::Io)?;
     }
+    Ok(())
 }
 
 /// Print captured bytes line-by-line in plain mode, colouring stderr
@@ -1381,7 +1452,7 @@ fn emit_plain_lines(
     _display: &str,
     stream: StdStream,
     color: ColorPolicy,
-) {
+) -> Result<(), TypedError> {
     for entry in split_lines(bytes) {
         let formatted = match entry {
             Ok(line) => format!("  {line}\n"),
@@ -1391,8 +1462,11 @@ fn emit_plain_lines(
             StdStream::Stdout => formatted,
             StdStream::Stderr => color.red(&formatted),
         };
-        drop(terminal.write_all(styled.as_bytes()));
+        terminal
+            .write_all(styled.as_bytes())
+            .map_err(TypedError::Io)?;
     }
+    Ok(())
 }
 
 /// Iterate over non-empty lines of UTF-8 in `bytes`.
@@ -1594,14 +1668,20 @@ pub fn running_line(
         let raw = qualified_test_name(state.module_path, state.test_name);
         let prefix_visible = prefix.chars().count();
         let trailing_visible = trailing.chars().count();
-        let budget = cols
-            .checked_sub(1) // 1 col of right-edge slack
-            .and_then(|value| value.checked_sub(prefix_visible))
-            .and_then(|value| value.checked_sub(STATUS_TAG_WIDTH))
-            .and_then(|value| value.checked_sub(1)) // space between tag and display
-            .and_then(|value| value.checked_sub(MIN_TRAILING_PAD))
-            .and_then(|value| value.checked_sub(trailing_visible))
-            .unwrap_or(0);
+        let budget = match fit(
+            cols,
+            &[
+                1, // 1 col of right-edge slack
+                prefix_visible,
+                STATUS_TAG_WIDTH,
+                1, // space between tag and display
+                MIN_TRAILING_PAD,
+                trailing_visible,
+            ],
+        ) {
+            Fit::Budget(budget) => budget,
+            Fit::Overflow => 0, // clipped to nothing
+        };
         clip_to_cols(&raw, budget)
     };
     let lhs_naked = format!(
@@ -1613,7 +1693,10 @@ pub fn running_line(
         &lhs_naked,
         &lhs_rendered,
         &trailing,
-        cols.checked_sub(1).map_or(1, |value| value.max(1)),
+        match fit(cols, &[1]) {
+            Fit::Budget(term_cols) => term_cols,
+            Fit::Overflow => 0,
+        },
     )?)
 }
 
@@ -1642,12 +1725,16 @@ pub fn running_output_lines(
     if state.recent_output.is_empty() {
         return Ok(Vec::new());
     }
-    let cap_rows = height
-        .checked_sub(LIVE_REGION_RESERVED_ROWS)
-        .map_or(1, |value| value.max(1));
+    let cap_rows = match fit(height, &[LIVE_REGION_RESERVED_ROWS]) {
+        Fit::Budget(rows) => rows,
+        Fit::Overflow => 0, // clipped to nothing
+    };
     // 1 col of right-edge slack — same DECAWM defence as
     // `running_line`'s display clip.
-    let line_budget = cols.checked_sub(1).map_or(1, |value| value.max(1));
+    let line_budget = match fit(cols, &[1]) {
+        Fit::Budget(budget) => budget,
+        Fit::Overflow => 0, // clipped to nothing
+    };
     // Skip the head so only the most recent `cap_rows` lines are painted.
     // The subtrahend is clamped to the buffer length, so the subtraction
     // never underflows and the `ok_or` guard is unreachable in practice.
@@ -1686,7 +1773,9 @@ pub fn bench_histogram_lines(
     if height_budget < 2 || cols < 20 || snap.done == 0 || snap.max == snap.min {
         return Ok(Vec::new());
     }
-    let max_count = snap.histogram.iter().copied().max().unwrap_or(0);
+    let Some(max_count) = snap.histogram.iter().copied().max() else {
+        return Ok(Vec::new()); // empty histogram: nothing to render
+    };
     if max_count == 0 {
         return Ok(Vec::new());
     }
@@ -1694,10 +1783,12 @@ pub fn bench_histogram_lines(
         .checked_add(STATUS_TAG_WIDTH)
         .and_then(|value| value.checked_add(1))
         .ok_or_else(|| anyhow!("histogram: indent width overflow"))?;
-    let line_budget = cols.checked_sub(1).map_or(1, |value| value.max(1));
-    let body_budget = line_budget
-        .checked_sub(indent_width)
-        .map_or(1, |value| value.max(1));
+    let Fit::Budget(line_budget) = fit(cols, &[1]) else {
+        return Ok(Vec::new()); // no columns at all; clipped to nothing
+    };
+    let Fit::Budget(body_budget) = fit(line_budget, &[indent_width]) else {
+        return Ok(Vec::new()); // histogram doesn't fit; clipped to nothing
+    };
     let bars_width = body_budget.min(HISTOGRAM_BUCKETS);
     if bars_width == 0 {
         return Ok(Vec::new());
@@ -1714,7 +1805,11 @@ pub fn bench_histogram_lines(
             .checked_div(bars_width)
             .ok_or_else(|| anyhow!("histogram: zero bars width"))?
             .min(HISTOGRAM_BUCKETS - 1);
-        let count = snap.histogram.get(bin).copied().unwrap_or(0);
+        let count = snap
+            .histogram
+            .get(bin)
+            .copied()
+            .ok_or_else(|| anyhow!("histogram: bin {bin} out of range"))?;
         if count == 0 {
             bars.push(' ');
         } else {
@@ -1724,11 +1819,15 @@ pub fn bench_histogram_lines(
                 .checked_div(max_count)
                 .ok_or_else(|| anyhow!("histogram: zero max count"))?
                 .min(8);
-            let level = scaled.saturating_sub(1);
+            let level = scaled
+                .checked_sub(1)
+                .ok_or_else(|| anyhow!("histogram: scaled count underflow"))?;
+            let level_index = usize::try_from(level)
+                .map_err(|_parse_error| anyhow!("histogram: level {level} does not fit usize"))?;
             let glyph = levels
-                .get(usize::try_from(level).unwrap_or(0).min(7))
+                .get(level_index)
                 .copied()
-                .unwrap_or(' ');
+                .ok_or_else(|| anyhow!("histogram: level {level} out of range"))?;
             bars.push(glyph);
         }
     }
@@ -1781,14 +1880,20 @@ fn lifecycle_line(
     let trailing = format!("<{elapsed:.2?}>");
     let prefix_visible = prefix.chars().count();
     let trailing_visible = trailing.chars().count();
-    let budget = cols
-        .checked_sub(1) // DECAWM right-edge slack
-        .and_then(|value| value.checked_sub(prefix_visible))
-        .and_then(|value| value.checked_sub(STATUS_TAG_WIDTH))
-        .and_then(|value| value.checked_sub(1))
-        .and_then(|value| value.checked_sub(MIN_TRAILING_PAD))
-        .and_then(|value| value.checked_sub(trailing_visible))
-        .unwrap_or(0);
+    let budget = match fit(
+        cols,
+        &[
+            1, // DECAWM right-edge slack
+            prefix_visible,
+            STATUS_TAG_WIDTH,
+            1,
+            MIN_TRAILING_PAD,
+            trailing_visible,
+        ],
+    ) {
+        Fit::Budget(budget) => budget,
+        Fit::Overflow => 0, // clipped to nothing
+    };
     let display = clip_to_cols(&raw_display, budget);
     let lhs_naked = format!(
         "{prefix}{pad} {display}",
@@ -1799,7 +1904,10 @@ fn lifecycle_line(
         &lhs_naked,
         &lhs_rendered,
         &trailing,
-        cols.checked_sub(1).map_or(1, |value| value.max(1)),
+        match fit(cols, &[1]) {
+            Fit::Budget(term_cols) => term_cols,
+            Fit::Overflow => 0,
+        },
     )
 }
 
