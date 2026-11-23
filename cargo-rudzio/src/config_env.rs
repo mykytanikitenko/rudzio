@@ -93,7 +93,7 @@ pub fn resolve(workspace_root: &Path, cli_config: &[String]) -> Result<BTreeMap<
     if let Some(home) = cargo_home()
         && let Some(config) = discover_config_file(&home)
     {
-        let base = home.parent().map(Path::to_path_buf).unwrap_or_default();
+        let base = home.parent().map_or_default(Path::to_path_buf);
         merge_file(&mut merged, &config, &base)?;
     }
 
@@ -237,8 +237,7 @@ fn merge_cli_config(
             let base = abs
                 .parent()
                 .and_then(Path::parent)
-                .map(Path::to_path_buf)
-                .unwrap_or_default();
+                .map_or_default(Path::to_path_buf);
             merge_file(merged, &abs, &base)
                 .with_context(|| format!("loading `--config` file {value}"))?;
         }
