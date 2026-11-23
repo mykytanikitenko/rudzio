@@ -18,6 +18,7 @@ use crate::config::{
     CargoMeta, ColorMode, Config, EnsureTimeViolation, EnsureTimes, Format, OutputMode, PrintOnly,
     RUNNER_ARGS_ENV, RunIgnoredMode, USAGE,
 };
+use crate::errors::TypedError;
 use crate::output;
 use crate::output::events::LifecycleEvent;
 use crate::output::logfile::Writer as LogfileWriter;
@@ -278,9 +279,13 @@ impl SuiteReporter for ModeReporter {
                     let lhs_naked = format!("{:width$} {display}", "", width = tag_visible);
                     let lhs_rendered = format!("{tag_rendered} {display}");
                     let trailing = runtime_only_info(runtime_name);
-                    let line =
-                        render_status_line(&lhs_naked, &lhs_rendered, &trailing, terminal_width());
-                    write_stdout(&format!("{line}\n"));
+                    match render_status_line(&lhs_naked, &lhs_rendered, &trailing, terminal_width())
+                    {
+                        Ok(line) => write_stdout(&format!("{line}\n")),
+                        Err(render_error) => {
+                            write_stderr(&format!("render failed: {render_error}\n"));
+                        }
+                    }
                 }
             }
             return;
@@ -315,9 +320,13 @@ impl SuiteReporter for ModeReporter {
                     };
                     let lhs_naked = format!("{:width$} {display}", "", width = tag_visible);
                     let lhs_rendered = format!("{tag_rendered} {display}");
-                    let line =
-                        render_status_line(&lhs_naked, &lhs_rendered, &trailing, terminal_width());
-                    write_stdout(&format!("{line}\n"));
+                    match render_status_line(&lhs_naked, &lhs_rendered, &trailing, terminal_width())
+                    {
+                        Ok(line) => write_stdout(&format!("{line}\n")),
+                        Err(render_error) => {
+                            write_stderr(&format!("render failed: {render_error}\n"));
+                        }
+                    }
                 }
             }
             return;
@@ -445,9 +454,12 @@ impl SuiteReporter for ModeReporter {
                 let trailing = format!("<{runtime_name}, {}>", format_elapsed(elapsed));
                 let lhs_naked = format!("{:width$} {display}", "", width = tag_visible);
                 let lhs_rendered = format!("{tag_rendered} {display}");
-                let line =
-                    render_status_line(&lhs_naked, &lhs_rendered, &trailing, terminal_width());
-                write_stdout(&format!("{line}\n"));
+                match render_status_line(&lhs_naked, &lhs_rendered, &trailing, terminal_width()) {
+                    Ok(line) => write_stdout(&format!("{line}\n")),
+                    Err(render_error) => {
+                        write_stderr(&format!("render failed: {render_error}\n"));
+                    }
+                }
                 if let Some(msg) = error {
                     write_stdout(&format!(
                         "  {}\n",
@@ -515,9 +527,12 @@ impl SuiteReporter for ModeReporter {
                 let trailing = format!("<{runtime_name}, {}>", format_elapsed(elapsed));
                 let lhs_naked = format!("{:width$} {display}", "", width = tag_visible);
                 let lhs_rendered = format!("{tag_rendered} {display}");
-                let line =
-                    render_status_line(&lhs_naked, &lhs_rendered, &trailing, terminal_width());
-                write_stdout(&format!("{line}\n"));
+                match render_status_line(&lhs_naked, &lhs_rendered, &trailing, terminal_width()) {
+                    Ok(line) => write_stdout(&format!("{line}\n")),
+                    Err(render_error) => {
+                        write_stderr(&format!("render failed: {render_error}\n"));
+                    }
+                }
                 match &result {
                     TeardownResult::Ok => {}
                     TeardownResult::Err(msg) => {
@@ -630,9 +645,12 @@ impl SuiteReporter for ModeReporter {
                 let trailing = format!("<{runtime_name}>");
                 let lhs_naked = format!("{:width$} {lhs_display}", "", width = tag_visible);
                 let lhs_rendered = format!("{tag_rendered} {lhs_display}");
-                let line =
-                    render_status_line(&lhs_naked, &lhs_rendered, &trailing, terminal_width());
-                write_stdout(&format!("{line}\n"));
+                match render_status_line(&lhs_naked, &lhs_rendered, &trailing, terminal_width()) {
+                    Ok(line) => write_stdout(&format!("{line}\n")),
+                    Err(render_error) => {
+                        write_stderr(&format!("render failed: {render_error}\n"));
+                    }
+                }
                 match &result {
                     TeardownResult::Ok => {}
                     TeardownResult::Err(msg) => {
@@ -1034,7 +1052,7 @@ fn pretty_outcome_block(
     let trailing = trailing_info(outcome, runtime_name);
     let lhs_naked = format!("{:width$} {display}", "", width = tag_visible);
     let lhs_rendered = format!("{tag_rendered} {display}");
-    let header = render_status_line(&lhs_naked, &lhs_rendered, &trailing, terminal_width());
+    let header = render_status_line(&lhs_naked, &lhs_rendered, &trailing, terminal_width())?;
     let mut buf = header;
     if let TestOutcome::Benched {
         report,
@@ -1153,7 +1171,7 @@ fn render_status_line(
     lhs_rendered: &str,
     trailing: &str,
     term_cols: usize,
-) -> String {
+) -> Result<String, TypedError> {
     let lhs_visible = lhs_naked.chars().count();
     let trailing_visible = trailing.chars().count();
     let pad = term_cols
@@ -1164,14 +1182,14 @@ fn render_status_line(
         .len()
         .checked_add(pad)
         .and_then(|value| value.checked_add(trailing.len()))
-        .map_or(0, |value| value);
+        .ok_or(TypedError::StatusLineCapacityOverflow)?;
     let mut out = String::with_capacity(capacity);
     out.push_str(lhs_rendered);
     for _ in 0..pad {
         out.push(' ');
     }
     out.push_str(trailing);
-    out
+    Ok(out)
 }
 
 /// Collect all registered [`TestToken`]s and dispatch them.
@@ -1424,16 +1442,17 @@ fn derive_shuffle_seed() -> anyhow::Result<u64> {
     }
 }
 
-#[must_use]
 #[inline]
 /// Collect every registered test token and return the subset passing the
 /// CLI filters, plus the count that was filtered out.
-fn collect_filtered_tokens(config: &Config) -> (Vec<&'static TestToken>, usize) {
+fn collect_filtered_tokens(
+    config: &Config,
+) -> Result<(Vec<&'static TestToken>, usize), TypedError> {
     let all_tokens: Vec<&'static TestToken> = TEST_TOKENS.iter().collect();
-    let (filtered_tokens, filtered_out_tokens): (Vec<_>, Vec<_>) = all_tokens
+    let filtered_tokens: Vec<&'static TestToken> = all_tokens
         .iter()
         .copied()
-        .partition(|token| {
+        .filter(|token| {
             let qualified = qualified_test_name(token.module_path, token.name);
             token_passes_filters(
                 &qualified,
@@ -1443,9 +1462,19 @@ fn collect_filtered_tokens(config: &Config) -> (Vec<&'static TestToken>, usize) 
                 config.run_ignored,
                 config.exact_match,
             )
-        });
-    let filtered_out = filtered_out_tokens.len();
-    (filtered_tokens, filtered_out)
+        })
+        .collect();
+    let filtered_out = filtered_out_count(all_tokens.len(), filtered_tokens.len())?;
+    Ok((filtered_tokens, filtered_out))
+}
+
+/// Checked `total - kept` for the filtered-out token count. Isolated so the
+/// (in-practice unreachable) underflow path is unit-testable with boundary
+/// inputs.
+#[doc(hidden)]
+#[inline]
+pub fn filtered_out_count(total: usize, kept: usize) -> Result<usize, TypedError> {
+    total.checked_sub(kept).ok_or(TypedError::Offset)
 }
 
 /// Spawn the run-timeout and grace-force-exit watchdog threads for the
@@ -1459,8 +1488,10 @@ fn spawn_watchdogs(config: &Config, root_token: &CancellationToken) {
     }
 }
 
-#[inline]
-pub fn run(cargo: CargoMeta) -> ExitCode {
+/// Parse the runner config and handle the early-exit paths (`--help`,
+/// config-parse errors) before output capture is installed. Returns the
+/// resolved config, or an exit code to return immediately.
+fn parse_config(cargo: CargoMeta) -> Result<Config, ExitCode> {
     // Default `RUST_BACKTRACE=full` (and `RUST_LIB_BACKTRACE`) **only
     // when the user hasn't set them**. Backtraces are essential for
     // diagnosing panics in async test bodies — the libtest harness
@@ -1473,7 +1504,13 @@ pub fn run(cargo: CargoMeta) -> ExitCode {
     // user has expressed any preference, including `RUST_BACKTRACE=0`.
     enable_full_backtrace_default();
 
-    let mut config = Config::parse(cargo);
+    let config = match Config::parse(cargo) {
+        Ok(config) => config,
+        Err(err) => {
+            write_stderr(&format!("rudzio: {err}\n"));
+            return Err(ExitCode::from(2));
+        }
+    };
     set_runner_args_env(&config);
 
     // Surface anything the rudzio parser didn't recognise. The args are
@@ -1491,8 +1528,27 @@ pub fn run(cargo: CargoMeta) -> ExitCode {
     // user's terminal directly.
     if matches!(config.print_only, PrintOnly::Help) {
         write_stdout(USAGE);
-        return ExitCode::SUCCESS;
+        return Err(ExitCode::SUCCESS);
     }
+
+    Ok(config)
+}
+
+/// Collect filtered test tokens, mapping the (unreachable) token-count
+/// error to a runner exit.
+fn collect_filtered_or_exit(config: &Config) -> Result<(Vec<&'static TestToken>, usize), ExitCode> {
+    collect_filtered_tokens(config).map_err(|err| {
+        write_stderr(&format!("rudzio: {err}\n"));
+        ExitCode::from(2)
+    })
+}
+
+#[inline]
+pub fn run(cargo: CargoMeta) -> ExitCode {
+    let mut config = match parse_config(cargo) {
+        Ok(config) => config,
+        Err(code) => return code,
+    };
 
     let colored_plain = matches!(config.output_mode, OutputMode::Plain) && use_color(config.color);
 
@@ -1509,7 +1565,10 @@ pub fn run(cargo: CargoMeta) -> ExitCode {
         }
     };
 
-    let (filtered_tokens, filtered_out) = collect_filtered_tokens(&config);
+    let (filtered_tokens, filtered_out) = match collect_filtered_or_exit(&config) {
+        Ok(pair) => pair,
+        Err(code) => return code,
+    };
 
     if matches!(config.print_only, PrintOnly::List) {
         drop(capture_guard);
