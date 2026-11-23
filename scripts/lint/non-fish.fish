@@ -132,6 +132,18 @@ function _read_content --argument-names mode path
     end
 end
 
+# git's own binary detection: `git grep -I` skips binary files. A non-empty
+# text file matches the empty pattern (exit 0); a binary file is skipped
+# (exit 1). Empty files are text with nothing to match, so return not-binary.
+function _git_is_binary --argument-names path
+    if test (git cat-file -s ":$path") -eq 0
+        return 1
+    end
+    git grep -I -q -e '' -- "$path"
+    set -l rc $status
+    test $rc -ne 0
+end
+
 # Classify a single (path, content) pair. Shared by the real scan and the
 # runtime self-test so both exercise identical detection logic.
 function _classify --argument-names path content
@@ -201,6 +213,9 @@ end
 #    covered). No path-based exemptions.
 echo "ℹ non-fish-lint: scanning tracked files..."
 for path in (git ls-files --cached)
+    if _git_is_binary "$path"
+        continue
+    end
     _check_path git "$path"
 end
 
