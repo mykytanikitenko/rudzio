@@ -961,15 +961,18 @@ impl Plan {
     /// should be exposed so `cargo llvm-cov report` collects it as an object.
     ///
     /// The report's object collector matches stems against workspace member
-    /// names; the runner (`rudzio_auto_runner`) is not one, so it copies
-    /// itself next to itself under the first member's underscored package
-    /// name. `None` only when the plan has no members (nothing to cover).
+    /// names (`^(lib)?<member>(-[0-9a-f]+)?$`); the runner
+    /// (`rudzio_auto_runner`) is not one, so it copies itself next to itself
+    /// under the first member's underscored package name. The `lib` prefix
+    /// keeps the exposed copy distinct from a same-named member `[[bin]]`
+    /// (which a bare `<member>` stem would clobber) while still matching the
+    /// collector. `None` only when the plan has no members (nothing to cover).
     #[inline]
     #[must_use]
     pub fn coverage_object_name(&self) -> Option<String> {
         self.members
             .first()
-            .map(|member| crate_name_to_ident(&member.package_name))
+            .map(|member| format!("lib{}", crate_name_to_ident(&member.package_name)))
     }
 
     /// `(from, to)` pairs for `--remap-path-prefix` flags mapping each
