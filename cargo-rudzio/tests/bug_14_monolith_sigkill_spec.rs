@@ -76,6 +76,7 @@ use rudzio::runtime::futures::ThreadPool;
 use cargo_rudzio_test_helpers::{
     IsolatedCargoSuite, IsolatedCargoTest, RunSummary, assert_summary,
 };
+use cargo_rudzio_test_helpers::ANYHOW_VERSION;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 use rudzio::runtime::monoio;
 use rudzio::runtime::tokio::{CurrentThread, Local, Multithread};
@@ -959,7 +960,7 @@ fn write_fixture_with_opts(root: &Path, rudzio_root: &Path, opts: &FixtureOpts) 
              [workspace.dependencies]\n\
              rudzio = {{ path = \"{rudzio}\", features = [{features}] }}\n\
              tokio = {{ version = \"=1.54.1\", features = [\"full\"] }}\n\
-             anyhow = \"=1.0.104\"\n",
+             anyhow = \"={ANYHOW_VERSION}\"\n",
             rudzio = rudzio_root.display(),
             features = workspace_rudzio_features(opts),
         ),

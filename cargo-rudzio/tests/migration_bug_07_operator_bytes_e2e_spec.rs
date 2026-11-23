@@ -22,6 +22,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 use cargo_rudzio_test_helpers::{IsolatedCargoSuite, IsolatedCargoTest};
+use cargo_rudzio_test_helpers::ANYHOW_VERSION;
 use rudzio::runtime::futures::ThreadPool as FuturesThreadPool;
 use tempfile::TempDir;
 
@@ -81,7 +82,7 @@ fn write_fixture(root: &Path) -> io::Result<()> {
              \n\
              [workspace.dependencies]\n\
              rudzio = {{ path = \"{rudzio}\", features = [\"runtime-futures\", \"common\"] }}\n\
-             anyhow = \"=1.0.104\"\n",
+             anyhow = \"={ANYHOW_VERSION}\"\n",
             rudzio = rudzio_root.display(),
         ),
     )?;

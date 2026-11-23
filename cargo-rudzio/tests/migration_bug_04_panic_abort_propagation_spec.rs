@@ -34,6 +34,7 @@ use std::path::Path;
 use std::process::{Command, Output};
 
 use cargo_rudzio_test_helpers::{IsolatedCargoSuite, IsolatedCargoTest};
+use cargo_rudzio_test_helpers::ANYHOW_VERSION;
 use rudzio::runtime::tokio::Multithread as TokioMultithread;
 use tempfile::TempDir;
 
@@ -63,7 +64,7 @@ resolver = "3"
 
 {profile}[workspace.dependencies]
 rudzio = {{ path = "{rudzio}", features = ["runtime-tokio-multi-thread", "common"] }}
-anyhow = "=1.0.104"
+anyhow = "={ANYHOW_VERSION}"
 "#,
             profile = profile,
             rudzio = rudzio_root.display(),

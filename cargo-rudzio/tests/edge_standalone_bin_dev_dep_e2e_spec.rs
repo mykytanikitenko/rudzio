@@ -31,6 +31,7 @@ use std::process::{Command, Output};
 
 use anyhow::Context as _;
 use cargo_rudzio_test_helpers::{IsolatedCargoSuite, IsolatedCargoTest};
+use cargo_rudzio_test_helpers::ANYHOW_VERSION;
 use rudzio::runtime::tokio::Multithread as TokioMultithread;
 use tempfile::TempDir;
 
@@ -128,7 +129,7 @@ fn workspace_manifest(rudzio: &Path, members: &str) -> String {
         "[workspace]\nmembers = {members}\nresolver = \"2\"\n\n\
          [workspace.dependencies]\n\
          rudzio = {{ path = \"{rudzio}\", features = [\"common\", \"runtime-tokio-multi-thread\"] }}\n\
-         anyhow = \"=1.0.104\"\n",
+         anyhow = \"={ANYHOW_VERSION}\"\n",
         rudzio = rudzio.display(),
     )
 }

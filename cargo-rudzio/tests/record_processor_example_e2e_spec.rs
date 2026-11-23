@@ -1,5 +1,5 @@
 //! Behavioral spec: the vendored `example-projects/record-processor` workspace
-//! (an import of https://github.com/mykytanikitenko/record-processor-rs) must
+//! (an import of <https://github.com/mykytanikitenko/record-processor-rs>) must
 //! run as a first-class member of the rudzio test suite — `cargo rudzio test`
 //! against it must compile the whole workspace against the *current* rudzio
 //! tree (path dep, not the pinned upstream rev) and execute every one of its

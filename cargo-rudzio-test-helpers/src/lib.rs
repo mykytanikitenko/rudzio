@@ -122,6 +122,17 @@ pub use summary::{
 /// of hardcoding the literal.
 pub const CARGO_NET_OFFLINE: &str = "false";
 
+/// The exact `anyhow` version every generated fixture manifest hard-pins.
+///
+/// Fixtures emit `anyhow = "={ANYHOW_VERSION}"` so their consumer workspaces
+/// resolve against the same `anyhow` as the rudzio workspace. This const is
+/// the single source of truth: an `anyhow` bump MUST update it in lockstep
+/// with `[workspace.dependencies].anyhow` and `[dev-dependencies].anyhow` in
+/// the root `Cargo.toml`, or the `workspace_pin_drift_spec` integration test
+/// fails loudly instead of ~50 specs silently cancelling on a resolver
+/// conflict.
+pub const ANYHOW_VERSION: &str = "1.0.105";
+
 /// Env pairs for passing to a cargo subprocess explicitly (e.g.
 /// `plan_from_manifest(&manifest, CARGO_NET_OFFLINE_ENV)` or
 /// `Command::envs(CARGO_NET_OFFLINE_ENV.iter().copied())`). The process
@@ -716,7 +727,7 @@ edition = "2024"
 publish = false
 
 [dependencies]
-anyhow = "=1.0.104"
+anyhow = "={ANYHOW_VERSION}"
 tokio = {{ version = "=1.54.1", features = ["full"] }}
 rudzio = {{ path = "{rudzio_root}", features = ["common", "runtime-tokio-multi-thread", "runtime-tokio-current-thread", "runtime-futures", "runtime-compio"] }}
 "#,
@@ -820,7 +831,7 @@ fn materialize_consumer_workspace_template(dest: &Path) -> Result<()> {
              \n\
              [workspace.dependencies]\n\
              rudzio = {{ path = \"{rudzio}\", features = [\"common\", \"runtime-tokio-multi-thread\", \"runtime-tokio-current-thread\"] }}\n\
-             anyhow = \"=1.0.104\"\n",
+             anyhow = \"={ANYHOW_VERSION}\"\n",
             rudzio = rudzio_root.display(),
         ),
     )

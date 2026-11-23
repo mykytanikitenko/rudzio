@@ -48,6 +48,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
 use cargo_rudzio_test_helpers::current_git_head;
+use cargo_rudzio_test_helpers::ANYHOW_VERSION;
 use cargo_rudzio_test_helpers::{
     IsolatedCargoSuite, IsolatedCargoTest, RunSummary, assert_exact_test_names, assert_summary,
     combined_output,
@@ -207,7 +208,7 @@ fn write_workspace_manifest(root: &Path, git_rev: &str) -> io::Result<()> {
              resolver = \"2\"\n\
              \n\
              [workspace.dependencies]\n\
-             anyhow = \"=1.0.104\"\n\
+             anyhow = \"={ANYHOW_VERSION}\"\n\
              output = {{ path = \"crates/output\" }}\n\
              pico-args = \"=0.5.0\"\n\
              rudzio = {{ git = \"file://{rudzio}\", rev = \"{git_rev}\", features = [\"runtime-futures\", \"runtime-compio\", \"common\"] }}\n\

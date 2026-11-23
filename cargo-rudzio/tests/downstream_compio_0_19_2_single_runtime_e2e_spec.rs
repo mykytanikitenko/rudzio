@@ -41,6 +41,7 @@ use std::path::Path;
 use std::process::{Command, Output};
 
 use cargo_rudzio_test_helpers::{IsolatedCargoSuite, IsolatedCargoTest};
+use cargo_rudzio_test_helpers::ANYHOW_VERSION;
 use rudzio::runtime::tokio::Multithread as TokioMultithread;
 use tempfile::TempDir;
 
@@ -102,7 +103,7 @@ rudzio = {{ path = "{rudzio}", features = ["runtime-compio", "common"] }}
     fs::create_dir_all(consumer.join("src"))?;
     fs::write(
         consumer.join("Cargo.toml"),
-        r#"[package]
+        format!(r#"[package]
 name = "consumer"
 version = "0.0.0"
 edition = "2024"
@@ -114,11 +115,11 @@ path = "src/lib.rs"
 
 [dependencies]
 compio = "0.19.2"
-rudzio = { workspace = true }
+rudzio = {{ workspace = true }}
 
 [dev-dependencies]
-anyhow = "=1.0.104"
-"#,
+anyhow = "={ANYHOW_VERSION}"
+"#),
     )?;
     fs::write(consumer.join("src").join("lib.rs"), CONSUMER_LIB_RS)?;
     Ok(())
