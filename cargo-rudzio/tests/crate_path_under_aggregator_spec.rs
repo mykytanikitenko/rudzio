@@ -33,7 +33,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 use cargo_rudzio::generate::{plan_from_manifest, write_runner};
-use cargo_rudzio_test_helpers::with_cargo_offline;
+use cargo_rudzio_test_helpers::{CARGO_NET_OFFLINE, CARGO_NET_OFFLINE_ENV};
 use rudzio::common::context::Suite;
 use rudzio::runtime::tokio::Multithread as TokioMultithread;
 use tempfile::TempDir;
@@ -138,8 +138,8 @@ fn write_fixture(root: &Path, rudzio_root: &Path) -> io::Result<()> {
 ])]
 mod tests {
     use super::{
-        Command, Output, TempDir, io, plan_from_manifest, rudzio_source_root, with_cargo_offline,
-        write_fixture, write_runner,
+        CARGO_NET_OFFLINE, CARGO_NET_OFFLINE_ENV, Command, Output, TempDir, plan_from_manifest,
+        rudzio_source_root, write_fixture, write_runner,
     };
 
     /// Drive `plan_from_manifest` + `write_runner` against the
@@ -153,20 +153,19 @@ mod tests {
         let rudzio_root = rudzio_source_root();
         write_fixture(temp.path(), &rudzio_root)?;
         let manifest = temp.path().join("Cargo.toml");
-        let plan = with_cargo_offline(|| plan_from_manifest(&manifest))?;
+        let plan = plan_from_manifest(&manifest, CARGO_NET_OFFLINE_ENV)?;
         let out_dir = temp.path().join("rudzio-auto-runner");
         write_runner(&plan, &out_dir)?;
 
         // `cargo check` over `cargo build` keeps the test under one
         // minute: we only need the type-resolution pass to succeed,
         // not the link step.
-        let output = with_cargo_offline(|| -> io::Result<Output> {
-            Command::new("cargo")
-                .arg("check")
-                .arg("--manifest-path")
-                .arg(out_dir.join("Cargo.toml"))
-                .output()
-        })?;
+        let output = Command::new("cargo")
+            .arg("check")
+            .arg("--manifest-path")
+            .arg(out_dir.join("Cargo.toml"))
+            .env("CARGO_NET_OFFLINE", CARGO_NET_OFFLINE)
+            .output()?;
         Ok((temp, output))
     }
 

@@ -127,7 +127,7 @@ fn write_unit_fixture(root: &Path, rudzio_root: &Path, profile: &str) -> io::Res
 /// Wraps `plan_from_manifest` + `write_runner` and returns the manifest text.
 fn generated_aggregator_manifest(root: &Path) -> anyhow::Result<String> {
     let manifest = root.join("Cargo.toml");
-    let plan = plan_from_manifest(&manifest)?;
+    let plan = plan_from_manifest(&manifest, &[])?;
     let out_dir = plan.default_output_dir();
     write_runner(&plan, &out_dir)?;
     Ok(fs::read_to_string(out_dir.join("Cargo.toml"))?)
