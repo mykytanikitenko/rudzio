@@ -389,7 +389,7 @@ mod tests {
             check_row_fits(&format!("running_line @ cols={cols}"), &row, cols)?;
 
             let height = 24_usize;
-            for (idx, line) in running_output_lines(&state, color, cols, height)
+            for (idx, line) in running_output_lines(&state, color, cols, height)?
                 .iter()
                 .enumerate()
             {

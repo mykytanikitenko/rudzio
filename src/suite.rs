@@ -32,6 +32,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::bench::Report;
 use crate::config::Config;
+use crate::errors::TypedError;
 use crate::test_case::BoxError;
 use crate::token::Token as TestToken;
 
@@ -762,7 +763,7 @@ pub async fn run_bench_with_timeout_and_cancel<F, S, Sleep>(
     sleep: Sleep,
 ) -> TestOutcome
 where
-    F: Future<Output = Report>,
+    F: Future<Output = Result<Report, TypedError>>,
     S: Future<Output = ()>,
     Sleep: Fn(Duration) -> S,
 {
@@ -775,9 +776,13 @@ where
     )
     .await
     {
-        PhaseOutcome::Completed(report) => TestOutcome::Benched {
+        PhaseOutcome::Completed(Ok(report)) => TestOutcome::Benched {
             elapsed: Duration::ZERO,
             report,
+        },
+        PhaseOutcome::Completed(Err(err)) => TestOutcome::Failed {
+            elapsed: Duration::ZERO,
+            message: err.to_string(),
         },
         PhaseOutcome::Panicked(_) => TestOutcome::Panicked {
             elapsed: Duration::ZERO,

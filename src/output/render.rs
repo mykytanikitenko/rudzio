@@ -30,6 +30,7 @@ use super::events::{LifecycleEvent, PipeChunk, StdStream, TestId, TestState, Tes
 use crate::bench::{HISTOGRAM_BUCKETS, ProgressSnapshot};
 use crate::common::time::fmt_duration;
 use crate::config::{Format, OutputMode};
+use crate::errors::TypedError;
 use crate::runner::{normalize_module_path, qualified_test_name};
 use crate::suite::{TeardownResult, TestOutcome};
 
@@ -292,7 +293,7 @@ impl Drawer {
         let lhs_naked = format!("{:width$} {display}", "", width = STATUS_TAG_WIDTH);
         let lhs_rendered = format!("{tag_rendered} {display}");
         let term_cols = terminal_width();
-        let header = render_line(&lhs_naked, &lhs_rendered, &trailing, term_cols);
+        let header = render_line(&lhs_naked, &lhs_rendered, &trailing, term_cols)?;
         drop(self.terminal.write_all(header.as_bytes()));
         drop(self.terminal.write_all(b"\n"));
 
@@ -416,7 +417,7 @@ impl Drawer {
                     thread,
                     elapsed,
                     error.map(LifecycleFailure::Error),
-                );
+                )?;
             }
             LifecycleEvent::SuiteTeardownStarted {
                 runtime_name,
@@ -509,7 +510,7 @@ impl Drawer {
         thread: ThreadId,
         elapsed: Duration,
         failure: Option<LifecycleFailure>,
-    ) {
+    ) -> Result<(), TypedError> {
         if let Some(slot) = self.slots.get_mut(&thread) {
             slot.lifecycle = None;
         }
@@ -547,7 +548,7 @@ impl Drawer {
         let trailing = format!("<{runtime_name}, {elapsed:.2?}>");
         let lhs_naked = format!("{:width$} {display}", "", width = STATUS_TAG_WIDTH);
         let lhs_rendered = format!("{tag_rendered} {display}");
-        let header = render_line(&lhs_naked, &lhs_rendered, &trailing, terminal_width());
+        let header = render_line(&lhs_naked, &lhs_rendered, &trailing, terminal_width())?;
         drop(self.terminal.write_all(header.as_bytes()));
         drop(self.terminal.write_all(b"\n"));
 
@@ -573,6 +574,7 @@ impl Drawer {
             });
         }
         self.last_live_rows = 0;
+        Ok(())
     }
 
     /// Mark the slot owning `thread` as running a suite setup or
@@ -646,7 +648,7 @@ impl Drawer {
             thread,
             elapsed,
             failure,
-        );
+        )?;
         Ok(())
     }
 
@@ -710,7 +712,7 @@ impl Drawer {
         } else {
             format!("<{runtime_name}, {reason}>")
         };
-        let line = render_line(&lhs_naked, &lhs_rendered, &trailing, terminal_width());
+        let line = render_line(&lhs_naked, &lhs_rendered, &trailing, terminal_width())?;
         drop(self.terminal.write_all(line.as_bytes()));
         drop(self.terminal.write_all(b"\n"));
         self.last_live_rows = 0;
@@ -792,7 +794,7 @@ impl Drawer {
         let trailing = format!("<{runtime_name}>");
         let lhs_naked = format!("{:width$} {lhs_display}", "", width = STATUS_TAG_WIDTH);
         let lhs_rendered = format!("{tag_rendered} {lhs_display}");
-        let header = render_line(&lhs_naked, &lhs_rendered, &trailing, terminal_width());
+        let header = render_line(&lhs_naked, &lhs_rendered, &trailing, terminal_width())?;
         drop(self.terminal.write_all(header.as_bytes()));
         drop(self.terminal.write_all(b"\n"));
         let body = format!("  {label_text}: {message}\n");
@@ -935,11 +937,11 @@ impl Drawer {
             let (cols, rows_cap) = self.render_size();
             let (status_line, output_lines) = if let Some(lifecycle) = slot.lifecycle {
                 (
-                    lifecycle_line(slot.runtime_name, &lifecycle, self.color, cols),
+                    lifecycle_line(slot.runtime_name, &lifecycle, self.color, cols)?,
                     Vec::new(),
                 )
             } else if let Some(state) = slot.current.and_then(|id| self.tests.get(&id)) {
-                let mut output_lines = running_output_lines(state, self.color, cols, rows_cap);
+                let mut output_lines = running_output_lines(state, self.color, cols, rows_cap)?;
                 if let TestStateKind::Bench { snapshot } = &state.kind {
                     let used = output_lines.len().saturating_add(1);
                     let remaining = rows_cap
@@ -1197,51 +1199,66 @@ fn trailing_info(outcome: &TestOutcome, runtime_name: &str) -> String {
 /// [`MIN_TRAILING_PAD`] spaces between the left side and it. When
 /// `lhs + trailing` already overflow the line, falls back to the
 /// minimum pad (line overflows cleanly to the right).
-fn render_line(lhs_naked: &str, lhs_rendered: &str, trailing: &str, term_cols: usize) -> String {
+fn render_line(
+    lhs_naked: &str,
+    lhs_rendered: &str,
+    trailing: &str,
+    term_cols: usize,
+) -> Result<String, TypedError> {
     let lhs_visible = lhs_naked.chars().count();
     let trailing_visible = trailing.chars().count();
     let pad = term_cols
         .checked_sub(lhs_visible)
         .and_then(|value| value.checked_sub(trailing_visible))
         .map_or(MIN_TRAILING_PAD, |value| value.max(MIN_TRAILING_PAD));
-    let capacity = lhs_rendered
-        .len()
-        .checked_add(pad)
-        .and_then(|value| value.checked_add(trailing.len()))
-        .map_or(0, |value| value);
+    let capacity = status_line_capacity(lhs_rendered.len(), pad, trailing.len())?;
     let mut out = String::with_capacity(capacity);
     out.push_str(lhs_rendered);
     for _ in 0..pad {
         out.push(' ');
     }
     out.push_str(trailing);
-    out
+    Ok(out)
 }
 
-/// Best-effort terminal width for right-aligning. Uses `TIOCGWINSZ`
-/// on Unix against the saved-original stdout (which the drawer's
-/// terminal File wraps), falling back to 100 columns.
+/// Checked `lhs_len + pad + trailing_len` for a status-line `String`
+/// capacity hint. Isolated so the (in-practice unreachable) overflow path
+/// is unit-testable with a boundary input such as `usize::MAX`.
+#[doc(hidden)]
+#[inline]
+pub fn status_line_capacity(
+    lhs_len: usize,
+    pad: usize,
+    trailing_len: usize,
+) -> Result<usize, TypedError> {
+    lhs_len
+        .checked_add(pad)
+        .and_then(|value| value.checked_add(trailing_len))
+        .ok_or(TypedError::StatusLineCapacityOverflow)
+}
+
+/// Best-effort terminal column count for right-aligning, resolved via
+/// `TIOCGWINSZ` against the saved-original stdout. Falls back to 100
+/// columns when no terminal FD answers (e.g. stdout is not a tty).
 #[cfg(unix)]
 fn terminal_width() -> usize {
-    let (cols, _rows) = terminal_size_unix();
-    cols.map_or(100, |value| value)
+    terminal_size_unix().0
 }
 
 /// Best-effort terminal height. Used to bound the live region so it
 /// never grows taller than the viewport — anything that overflows
 /// scrolls permanently into scrollback and the cursor-up clear can't
-/// erase it. Falls back to 24 rows when the ioctl can't reach a
-/// terminal FD.
+/// erase it. Falls back to 24 rows when no terminal FD answers.
 #[cfg(unix)]
 fn terminal_height() -> usize {
-    let (_cols, rows) = terminal_size_unix();
-    rows.map_or(24, |value| value)
+    terminal_size_unix().1
 }
 
 /// Read the terminal `(cols, rows)` via `TIOCGWINSZ`, walking
-/// likely-terminal FDs and returning `(None, None)` when none answer.
+/// likely-terminal FDs and returning the conventional `(100, 24)` when
+/// none answer (or a zero `ws_row` carries no row info).
 #[cfg(unix)]
-fn terminal_size_unix() -> (Option<usize>, Option<usize>) {
+fn terminal_size_unix() -> (usize, usize) {
     #[expect(
         unsafe_code,
         reason = "zero-initialised winsize for FFI; see SAFETY comment below"
@@ -1262,12 +1279,16 @@ fn terminal_size_unix() -> (Option<usize>, Option<usize>) {
         // exclusively owned. Result is read only on success.
         let ioctl_ret = unsafe { libc::ioctl(fd, libc::TIOCGWINSZ, &raw mut ws) };
         if ioctl_ret == 0_i32 && ws.ws_col > 0 {
-            let cols = Some(usize::from(ws.ws_col));
-            let rows = (ws.ws_row > 0).then(|| usize::from(ws.ws_row));
+            let cols = usize::from(ws.ws_col);
+            let rows = if ws.ws_row > 0 {
+                usize::from(ws.ws_row)
+            } else {
+                24
+            };
             return (cols, rows);
         }
     }
-    (None, None)
+    (100, 24)
 }
 
 #[cfg(not(unix))]
@@ -1593,7 +1614,7 @@ pub fn running_line(
         &lhs_rendered,
         &trailing,
         cols.checked_sub(1).map_or(1, |value| value.max(1)),
-    ))
+    )?)
 }
 
 /// Lines emitted below a running test's status row — the test's
@@ -1611,16 +1632,15 @@ pub fn running_line(
 /// the overflow scrolls permanently into scrollback and leaves stale
 /// stripes in the user's scroll history.
 #[doc(hidden)]
-#[must_use]
 #[inline]
 pub fn running_output_lines(
     state: &TestState,
     color: ColorPolicy,
     cols: usize,
     height: usize,
-) -> Vec<String> {
+) -> Result<Vec<String>, TypedError> {
     if state.recent_output.is_empty() {
-        return Vec::new();
+        return Ok(Vec::new());
     }
     let cap_rows = height
         .checked_sub(LIVE_REGION_RESERVED_ROWS)
@@ -1628,14 +1648,19 @@ pub fn running_output_lines(
     // 1 col of right-edge slack — same DECAWM defence as
     // `running_line`'s display clip.
     let line_budget = cols.checked_sub(1).map_or(1, |value| value.max(1));
-    state
+    // Skip the head so only the most recent `cap_rows` lines are painted.
+    // The subtrahend is clamped to the buffer length, so the subtraction
+    // never underflows and the `ok_or` guard is unreachable in practice.
+    let len = state.recent_output.len();
+    let skip = len
+        .checked_sub(len.min(cap_rows))
+        .ok_or(TypedError::Offset)?;
+    Ok(state
         .recent_output
         .iter()
-        .rev()
-        .take(cap_rows)
-        .rev()
+        .skip(skip)
         .map(|line| color.dim(&clip_to_cols(line, line_budget)))
-        .collect()
+        .collect())
 }
 
 /// Mini-histogram rows painted under a `[BENCH]` status row: a row
@@ -1744,7 +1769,7 @@ fn lifecycle_line(
     lifecycle: &SlotLifecycle,
     color: ColorPolicy,
     cols: usize,
-) -> String {
+) -> Result<String, TypedError> {
     let prefix = format!("{runtime:<RUNTIME_PREFIX_WIDTH$}");
     let tag = render_status_tag(StatusLabel::Run, color);
     let phase_word = match lifecycle.kind {
@@ -1754,19 +1779,17 @@ fn lifecycle_line(
     let raw_display = format!("{phase_word} {}", normalize_module_path(lifecycle.suite));
     let elapsed = lifecycle.started_at.elapsed();
     let trailing = format!("<{elapsed:.2?}>");
-    let display = {
-        let prefix_visible = prefix.chars().count();
-        let trailing_visible = trailing.chars().count();
-        let budget = cols
-            .checked_sub(1) // DECAWM right-edge slack
-            .and_then(|value| value.checked_sub(prefix_visible))
-            .and_then(|value| value.checked_sub(STATUS_TAG_WIDTH))
-            .and_then(|value| value.checked_sub(1))
-            .and_then(|value| value.checked_sub(MIN_TRAILING_PAD))
-            .and_then(|value| value.checked_sub(trailing_visible))
-            .map_or(0, |value| value);
-        clip_to_cols(&raw_display, budget)
-    };
+    let prefix_visible = prefix.chars().count();
+    let trailing_visible = trailing.chars().count();
+    let budget = cols
+        .checked_sub(1) // DECAWM right-edge slack
+        .and_then(|value| value.checked_sub(prefix_visible))
+        .and_then(|value| value.checked_sub(STATUS_TAG_WIDTH))
+        .and_then(|value| value.checked_sub(1))
+        .and_then(|value| value.checked_sub(MIN_TRAILING_PAD))
+        .and_then(|value| value.checked_sub(trailing_visible))
+        .unwrap_or(0);
+    let display = clip_to_cols(&raw_display, budget);
     let lhs_naked = format!(
         "{prefix}{pad} {display}",
         pad = " ".repeat(STATUS_TAG_WIDTH),

@@ -4,6 +4,7 @@ pub mod bridge_meta;
 pub mod common;
 pub mod config;
 pub mod context;
+pub mod errors;
 #[doc(hidden)]
 pub mod member_meta;
 pub mod output;
@@ -30,6 +31,7 @@ pub use config::{
     PrintOnly, RUNNER_ARGS_ENV, RunIgnoredMode,
 };
 pub use context::{Suite, Test};
+pub use errors::TypedError;
 pub use futures_util;
 #[doc(hidden)]
 pub use linkme;

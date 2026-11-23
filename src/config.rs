@@ -16,6 +16,7 @@ use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
+use crate::errors::TypedError;
 use crate::parallelism::{HardLimit, HardLimitGuard};
 
 /// Expand to a [`CargoMeta`] populated from the caller crate's
@@ -734,8 +735,8 @@ struct ParsedArgs {
     /// when the user passed the bare flag (defer env+default resolution
     /// to `Config::from_argv_and_env`); `Some(EnsureTimeArg::Explicit)`
     /// when an inline `--ensure-time=<warn,critical>` value was parsed
-    /// (env is ignored). Garbage values fall back to `Default` so the
-    /// flag still has effect (matches libtest's lenient parse).
+    /// (env is ignored). A malformed inline value is a config error
+    /// (`TypedError::InvalidEnsureTime`) rather than a silent fallback.
     ensure_time: Option<EnsureTimeArg>,
     /// `--exact` (libtest compat): switches `filter` and `skip_filters`
     /// from substring matching to exact-equality matching.
@@ -881,21 +882,20 @@ impl Config {
 
     /// Test-friendly parser. Takes argv + env explicitly so unit tests can
     /// exercise parsing without touching the ambient process environment.
-    #[must_use]
     #[inline]
     pub fn from_argv_and_env(
         argv: &[String],
         env: BTreeMap<String, String>,
         cargo: CargoMeta,
-    ) -> Self {
+    ) -> Result<Self, TypedError> {
         // `own` is this runner's argv alone; `parsed` stacks it on top of
         // the inherited ancestor layer (later args override earlier ones
         // in `parse_argv`), so every explicit argv flag outranks its
         // inherited counterpart.
-        let own = parse_argv(argv);
-        let mut layered = inherited_runner_args(&env);
+        let own = parse_argv(argv)?;
+        let mut layered = inherited_runner_args(&env)?;
         layered.extend(argv.iter().cloned());
-        let parsed = parse_argv(&layered);
+        let parsed = parse_argv(&layered)?;
         let runner_args = portable_tokens(&parsed);
 
         // The worker-thread count and the in-flight cap size the process
@@ -916,9 +916,10 @@ impl Config {
         );
 
         // `threads` is guaranteed >= 1 by the resolution chain above
-        // (available_parallelism returns NonZeroUsize); the fallback is
-        // unreachable in practice but keeps us off unwrap/expect.
-        let threads_nz = NonZeroUsize::new(resolved_threads).map_or(NonZeroUsize::MIN, |value| value);
+        // (available_parallelism returns NonZeroUsize); surfacing the
+        // zero case as a typed error keeps us off unwrap/expect without
+        // a silent `MIN` fallback.
+        let threads_nz = threads_nonzero(resolved_threads)?;
         let parallel_hardlimit =
             resolve_parallel_hardlimit(parsed.hardlimit_arg, parsed.bench_mode, threads_nz);
 
@@ -926,7 +927,7 @@ impl Config {
 
         let hardlimit = Arc::new(HardLimit::new(parallel_hardlimit));
 
-        Self {
+        Ok(Self {
             bench_mode: parsed.bench_mode,
             cancel_grace_period: parsed.cancel_grace_period,
             cargo,
@@ -957,7 +958,7 @@ impl Config {
             test_timeout: parsed.test_timeout,
             threads: resolved_threads,
             unparsed: parsed.unparsed,
-        }
+        })
     }
 
     /// Read from `env::args()` and the whole process environment. Unknown
@@ -965,9 +966,8 @@ impl Config {
     /// `cargo` comes from the call site via [`cargo_meta!`](crate::cargo_meta)
     /// because the relevant values are only available as compile-time
     /// `env!(...)` expansions in the user's crate.
-    #[must_use]
     #[inline]
-    pub fn parse(cargo: CargoMeta) -> Self {
+    pub fn parse(cargo: CargoMeta) -> Result<Self, TypedError> {
         let argv: Vec<String> = env::args().skip(1).collect();
         let env_snapshot: BTreeMap<String, String> = env::vars().collect();
         Self::from_argv_and_env(&argv, env_snapshot, cargo)
@@ -1002,12 +1002,12 @@ impl OutputMode {
 /// (filter, `--skip`, `--ignored`, `--logfile`, `--list`) placed in the
 /// variable stays with the runner it was meant for.
 #[inline]
-#[must_use]
-fn inherited_runner_args(env: &BTreeMap<String, String>) -> Vec<String> {
-    env.get(RUNNER_ARGS_ENV).map_or_else(Vec::new, |raw| {
-        let tokens: Vec<String> = raw.split_whitespace().map(str::to_owned).collect();
-        portable_tokens(&parse_argv(&tokens))
-    })
+fn inherited_runner_args(env: &BTreeMap<String, String>) -> Result<Vec<String>, TypedError> {
+    let Some(raw) = env.get(RUNNER_ARGS_ENV) else {
+        return Ok(Vec::new());
+    };
+    let tokens: Vec<String> = raw.split_whitespace().map(str::to_owned).collect();
+    Ok(portable_tokens(&parse_argv(&tokens)?))
 }
 
 /// Serialize the explicitly-set portable flags of one parsed argv layer
@@ -1137,6 +1137,24 @@ fn resolve_threads(local: Option<usize>, inherited: Option<usize>) -> usize {
     thread::available_parallelism().map_or(1, NonZeroUsize::get)
 }
 
+/// Checked `threads -> NonZeroUsize`, surfacing a zero count as a typed
+/// error. Isolated so the (in-practice unreachable) zero path is
+/// unit-testable directly.
+#[doc(hidden)]
+#[inline]
+pub fn threads_nonzero(threads: usize) -> Result<NonZeroUsize, TypedError> {
+    NonZeroUsize::new(threads).ok_or(TypedError::InvalidThreadCount)
+}
+
+/// Checked `index + 1` for an argv cursor. Isolated so the (in-practice
+/// unreachable) overflow path is unit-testable with a boundary input such
+/// as `usize::MAX`.
+#[doc(hidden)]
+#[inline]
+pub fn bump_index(index: usize) -> Result<usize, TypedError> {
+    index.checked_add(1).ok_or(TypedError::ArgumentIndex)
+}
+
 /// Resolve the in-flight cap. Precedence: the child's explicit
 /// `--concurrency-limit`, else (when the child sized its own threads) the
 /// resolved thread count, else the inherited `--concurrency-limit`, else
@@ -1161,11 +1179,12 @@ const fn resolve_concurrency_limit(
 
 /// Parse a `--ensure-time=<warn-ms>,<critical-ms>` value into thresholds.
 ///
-/// Returns `None` for any malformed input — the caller falls back to
-/// [`EnsureTimeArg::Default`] in that case so the flag still has effect
-/// (matches libtest's lenient parse: a garbage `--ensure-time=foo` is
-/// equivalent to a bare `--ensure-time`). Both halves must be unsigned
-/// millisecond counts; pure-integer parse, no fractional ms.
+/// Returns `None` for any malformed input. The inline CLI path maps that
+/// `None` to [`TypedError::InvalidEnsureTime`]; the env-var path
+/// (`RUST_TEST_TIME_INTEGRATION`) still treats it as absent and falls
+/// through to [`EnsureTimes::integration_defaults`], matching libtest's
+/// lenient env parse. Both halves must be unsigned millisecond counts;
+/// pure-integer parse, no fractional ms.
 fn parse_ensure_time_pair(text: &str) -> Option<EnsureTimeArg> {
     let (warn_text, critical_text) = text.split_once(',')?;
     let Ok(warn_ms) = warn_text.parse::<u64>() else {
@@ -1254,15 +1273,15 @@ fn flag_value<'argv>(
     prefix_eq: &str,
     argv: &'argv [String],
     i: &mut usize,
-) -> Option<&'argv str> {
+) -> Result<Option<&'argv str>, TypedError> {
     if let Some(rest) = arg.strip_prefix(prefix_eq) {
-        return Some(rest);
+        return Ok(Some(rest));
     }
     if arg == flag_name {
-        *i = i.checked_add(1)?;
-        return argv.get(*i).map(String::as_str);
+        *i = bump_index(*i)?;
+        return Ok(argv.get(*i).map(String::as_str));
     }
-    None
+    Ok(None)
 }
 
 /// Parse a positive `usize` value from one of the `--flag=<n>` /
@@ -1273,11 +1292,13 @@ fn parse_positive_usize_flag(
     prefix_eq: &str,
     argv: &[String],
     i: &mut usize,
-) -> Option<usize> {
-    let value = flag_value(arg, flag_name, prefix_eq, argv, i)?;
+) -> Result<Option<usize>, TypedError> {
+    let Some(value) = flag_value(arg, flag_name, prefix_eq, argv, i)? else {
+        return Ok(None);
+    };
     match value.parse::<usize>() {
-        Ok(n) if n > 0 => Some(n),
-        Ok(_) | Err(_) => None,
+        Ok(n) if n > 0 => Ok(Some(n)),
+        Ok(_) | Err(_) => Ok(None),
     }
 }
 
@@ -1291,11 +1312,13 @@ fn parse_duration_secs_flag(
     prefix_eq: &str,
     argv: &[String],
     i: &mut usize,
-) -> Option<Duration> {
-    let value = flag_value(arg, flag_name, prefix_eq, argv, i)?;
-    value
+) -> Result<Option<Duration>, TypedError> {
+    let Some(value) = flag_value(arg, flag_name, prefix_eq, argv, i)? else {
+        return Ok(None);
+    };
+    Ok(value
         .parse::<u64>()
-        .map_or(None, |secs| Some(Duration::from_secs(secs)))
+        .map_or(None, |secs| Some(Duration::from_secs(secs))))
 }
 
 /// Parse a `--flag=<secs>` / `--flag <secs>` duration flag where `secs == 0`
@@ -1311,17 +1334,17 @@ fn parse_optional_duration_secs_flag(
     prefix_eq: &str,
     argv: &[String],
     i: &mut usize,
-) -> OptionalDurationParse {
-    let Some(value) = flag_value(arg, flag_name, prefix_eq, argv, i) else {
-        return OptionalDurationParse::NotMatched;
+) -> Result<OptionalDurationParse, TypedError> {
+    let Some(value) = flag_value(arg, flag_name, prefix_eq, argv, i)? else {
+        return Ok(OptionalDurationParse::NotMatched);
     };
     let Ok(secs) = value.parse::<u64>() else {
-        return OptionalDurationParse::NotMatched;
+        return Ok(OptionalDurationParse::NotMatched);
     };
     if secs == 0 {
-        OptionalDurationParse::Disabled
+        Ok(OptionalDurationParse::Disabled)
     } else {
-        OptionalDurationParse::Set(Duration::from_secs(secs))
+        Ok(OptionalDurationParse::Set(Duration::from_secs(secs)))
     }
 }
 
@@ -1332,16 +1355,16 @@ fn handle_concurrency_flag(
     arg: &str,
     argv: &[String],
     i: &mut usize,
-) -> bool {
-    if let Some(n) = parse_positive_usize_flag(arg, "--test-threads", "--test-threads=", argv, i) {
+) -> Result<bool, TypedError> {
+    if let Some(n) = parse_positive_usize_flag(arg, "--test-threads", "--test-threads=", argv, i)? {
         state.threads = Some(n);
-        return true;
+        return Ok(true);
     }
     if let Some(n) =
-        parse_positive_usize_flag(arg, "--concurrency-limit", "--concurrency-limit=", argv, i)
+        parse_positive_usize_flag(arg, "--concurrency-limit", "--concurrency-limit=", argv, i)?
     {
         state.concurrency_limit = Some(n);
-        return true;
+        return Ok(true);
     }
     if let Some(value) = flag_value(
         arg,
@@ -1349,13 +1372,13 @@ fn handle_concurrency_flag(
         "--threads-parallel-hardlimit=",
         argv,
         i,
-    ) {
+    )? {
         if let Some(parsed) = classify_hardlimit(value) {
             state.hardlimit_arg = parsed;
         }
-        return true;
+        return Ok(true);
     }
-    false
+    Ok(false)
 }
 
 /// Parse a `ColorMode` from its CLI string spelling, defaulting unknown
@@ -1375,30 +1398,30 @@ fn handle_presentation_flag(
     arg: &str,
     argv: &[String],
     i: &mut usize,
-) -> bool {
-    if let Some(value) = flag_value(arg, "--color", "--color=", argv, i) {
+) -> Result<bool, TypedError> {
+    if let Some(value) = flag_value(arg, "--color", "--color=", argv, i)? {
         state.color = color_mode_from_str(value);
-        return true;
+        return Ok(true);
     }
-    if let Some(value) = flag_value(arg, "--format", "--format=", argv, i) {
+    if let Some(value) = flag_value(arg, "--format", "--format=", argv, i)? {
         state.format = if value == "terse" {
             Format::Terse
         } else {
             Format::Pretty
         };
-        return true;
+        return Ok(true);
     }
-    if let Some(value) = flag_value(arg, "--output", "--output=", argv, i) {
+    if let Some(value) = flag_value(arg, "--output", "--output=", argv, i)? {
         match value {
             "live" => state.output_mode_explicit = Some(OutputMode::Live),
             "plain" => state.output_mode_explicit = Some(OutputMode::Plain),
             _ => {}
         }
-        return true;
+        return Ok(true);
     }
-    if let Some(value) = flag_value(arg, "--logfile", "--logfile=", argv, i) {
+    if let Some(value) = flag_value(arg, "--logfile", "--logfile=", argv, i)? {
         state.logfile = Some(PathBuf::from(value));
-        return true;
+        return Ok(true);
     }
     // `--report-time` is libtest's per-test elapsed-time switch. Rudzio
     // already prints elapsed for every test in the default pretty
@@ -1409,7 +1432,7 @@ fn handle_presentation_flag(
     // accepted-as-default rather than acted on.
     if arg == "--report-time" {
         state.compat_consumed.push(arg.to_owned());
-        return true;
+        return Ok(true);
     }
     // `--ensure-time [=<WARN-MS>,<CRIT-MS>]` is libtest's tiered
     // wall-clock gate: tests over `warn` log a notice; tests over
@@ -1421,25 +1444,25 @@ fn handle_presentation_flag(
     // at the next argv entry here.
     if arg == "--ensure-time" {
         state.ensure_time = Some(EnsureTimeArg::Default);
-        return true;
+        return Ok(true);
     }
     if let Some(value) = arg.strip_prefix("--ensure-time=") {
         state.ensure_time =
-            Some(parse_ensure_time_pair(value).map_or(EnsureTimeArg::Default, |explicit| explicit));
-        return true;
+            Some(parse_ensure_time_pair(value).ok_or(TypedError::InvalidEnsureTime)?);
+        return Ok(true);
     }
-    if let Some(value) = flag_value(arg, "--shuffle-seed", "--shuffle-seed=", argv, i) {
+    if let Some(value) = flag_value(arg, "--shuffle-seed", "--shuffle-seed=", argv, i)? {
         if let Ok(seed) = value.parse::<u64>() {
             state.shuffle_seed = Some(seed);
             state.shuffle = true;
         }
         // Garbage value: leave shuffle off, leave seed None — matches
         // how libtest treats an unparsable seed (silent fallthrough).
-        return true;
+        return Ok(true);
     }
     if arg == "--shuffle" {
         state.shuffle = true;
-        return true;
+        return Ok(true);
     }
     match arg {
         "--ignored" => state.run_ignored = RunIgnoredMode::Only,
@@ -1451,25 +1474,30 @@ fn handle_presentation_flag(
         "--plain" => state.output_mode_explicit = Some(OutputMode::Plain),
         "--list" => state.print_only = PrintOnly::List,
         "--help" | "-h" => state.print_only = PrintOnly::Help,
-        _ => return false,
+        _ => return Ok(false),
     }
-    true
+    Ok(true)
 }
 
 /// Try to consume one of the `Option<Duration>` timeout flags. Returns
 /// `true` on match.
-fn handle_timeout_flag(state: &mut ParsedArgs, arg: &str, argv: &[String], i: &mut usize) -> bool {
+fn handle_timeout_flag(
+    state: &mut ParsedArgs,
+    arg: &str,
+    argv: &[String],
+    i: &mut usize,
+) -> Result<bool, TypedError> {
     if let Some(duration) =
-        parse_duration_secs_flag(arg, "--test-timeout", "--test-timeout=", argv, i)
+        parse_duration_secs_flag(arg, "--test-timeout", "--test-timeout=", argv, i)?
     {
         state.test_timeout = Some(duration);
-        return true;
+        return Ok(true);
     }
     if let Some(duration) =
-        parse_duration_secs_flag(arg, "--run-timeout", "--run-timeout=", argv, i)
+        parse_duration_secs_flag(arg, "--run-timeout", "--run-timeout=", argv, i)?
     {
         state.run_timeout = Some(duration);
-        return true;
+        return Ok(true);
     }
     if let Some(duration) = parse_duration_secs_flag(
         arg,
@@ -1477,9 +1505,9 @@ fn handle_timeout_flag(state: &mut ParsedArgs, arg: &str, argv: &[String], i: &m
         "--suite-setup-timeout=",
         argv,
         i,
-    ) {
+    )? {
         state.suite_setup_timeout = Some(duration);
-        return true;
+        return Ok(true);
     }
     if let Some(duration) = parse_duration_secs_flag(
         arg,
@@ -1487,9 +1515,9 @@ fn handle_timeout_flag(state: &mut ParsedArgs, arg: &str, argv: &[String], i: &m
         "--suite-teardown-timeout=",
         argv,
         i,
-    ) {
+    )? {
         state.suite_teardown_timeout = Some(duration);
-        return true;
+        return Ok(true);
     }
     if let Some(duration) = parse_duration_secs_flag(
         arg,
@@ -1497,9 +1525,9 @@ fn handle_timeout_flag(state: &mut ParsedArgs, arg: &str, argv: &[String], i: &m
         "--test-setup-timeout=",
         argv,
         i,
-    ) {
+    )? {
         state.test_setup_timeout = Some(duration);
-        return true;
+        return Ok(true);
     }
     if let Some(duration) = parse_duration_secs_flag(
         arg,
@@ -1507,9 +1535,9 @@ fn handle_timeout_flag(state: &mut ParsedArgs, arg: &str, argv: &[String], i: &m
         "--test-teardown-timeout=",
         argv,
         i,
-    ) {
+    )? {
         state.test_teardown_timeout = Some(duration);
-        return true;
+        return Ok(true);
     }
     match parse_optional_duration_secs_flag(
         arg,
@@ -1517,14 +1545,14 @@ fn handle_timeout_flag(state: &mut ParsedArgs, arg: &str, argv: &[String], i: &m
         "--phase-hang-grace=",
         argv,
         i,
-    ) {
+    )? {
         OptionalDurationParse::Set(duration) => {
             state.phase_hang_grace = Some(duration);
-            return true;
+            return Ok(true);
         }
         OptionalDurationParse::Disabled => {
             state.phase_hang_grace = None;
-            return true;
+            return Ok(true);
         }
         OptionalDurationParse::NotMatched => {}
     }
@@ -1534,18 +1562,18 @@ fn handle_timeout_flag(state: &mut ParsedArgs, arg: &str, argv: &[String], i: &m
         "--cancel-grace-period=",
         argv,
         i,
-    ) {
+    )? {
         OptionalDurationParse::Set(duration) => {
             state.cancel_grace_period = Some(duration);
-            return true;
+            return Ok(true);
         }
         OptionalDurationParse::Disabled => {
             state.cancel_grace_period = None;
-            return true;
+            return Ok(true);
         }
         OptionalDurationParse::NotMatched => {}
     }
-    false
+    Ok(false)
 }
 
 /// Try to consume a `--skip` filter, the implicit positional filter, or
@@ -1555,33 +1583,30 @@ fn handle_filter_or_unparsed(
     arg: &str,
     argv: &[String],
     i: &mut usize,
-) -> bool {
+) -> Result<bool, TypedError> {
     if let Some(rest) = arg.strip_prefix("--skip=") {
         state.skip_filters.push(rest.to_owned());
-        return true;
+        return Ok(true);
     }
     if arg == "--skip" {
-        *i = match i.checked_add(1) {
-            Some(next) => next,
-            None => return true,
-        };
+        *i = bump_index(*i)?;
         if let Some(next) = argv.get(*i) {
             state.skip_filters.push(next.clone());
         }
-        return true;
+        return Ok(true);
     }
     if arg.starts_with('-') {
         state.unparsed.push(arg.to_owned());
     } else {
         state.filter = Some(arg.to_owned());
     }
-    true
+    Ok(true)
 }
 
 /// Run the full argv pass, handing each arg to the family-specific
 /// helpers in turn. Returns the populated [`ParsedArgs`] for downstream
 /// resolution.
-fn parse_argv(argv: &[String]) -> ParsedArgs {
+fn parse_argv(argv: &[String]) -> Result<ParsedArgs, TypedError> {
     // Layer-1 process-exit grace defaults to 5s; sync-blocked
     // tasks ignoring SIGINT have always-on protection from
     // `process::exit(2)` so the binary can't hang forever.
@@ -1598,15 +1623,12 @@ fn parse_argv(argv: &[String]) -> ParsedArgs {
         // Every arg is consumed by at least one handler: the final
         // `handle_filter_or_unparsed` is a catch-all that always
         // returns `true`, so this chain never falls through.
-        let _handled = handle_concurrency_flag(&mut state, &arg, argv, &mut i)
-            || handle_presentation_flag(&mut state, &arg, argv, &mut i)
-            || handle_timeout_flag(&mut state, &arg, argv, &mut i)
-            || handle_filter_or_unparsed(&mut state, &arg, argv, &mut i);
-        i = match i.checked_add(1) {
-            Some(next) => next,
-            None => break,
-        };
+        let _handled = handle_concurrency_flag(&mut state, &arg, argv, &mut i)?
+            || handle_presentation_flag(&mut state, &arg, argv, &mut i)?
+            || handle_timeout_flag(&mut state, &arg, argv, &mut i)?
+            || handle_filter_or_unparsed(&mut state, &arg, argv, &mut i)?;
+        i = bump_index(i)?;
     }
 
-    state
+    Ok(state)
 }

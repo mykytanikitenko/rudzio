@@ -70,7 +70,12 @@ mod config_parser {
     use std::process;
     use std::time::{SystemTime, UNIX_EPOCH};
 
+    use rudzio::TypedError;
+    use rudzio::bench::strategy::iteration_increment;
+    use rudzio::config::{bump_index, threads_nonzero};
     use rudzio::output::logfile::Writer as LogfileWriter;
+    use rudzio::output::render::status_line_capacity;
+    use rudzio::runner::filtered_out_count;
     use rudzio::shuffle::permute_with_seed;
 
     use super::{
@@ -96,13 +101,80 @@ mod config_parser {
         Ok(())
     }
 
+    // --- checked-arithmetic / config-error sad paths -----------------
+    // The arithmetic error variants are unreachable through the public
+    // parser (operands are bounded in a real run), so each is exercised
+    // via the `#[doc(hidden)] pub` pure helper that isolates the checked
+    // op, using a boundary input.
+
+    #[rudzio::test]
+    fn ensure_time_garbage_is_a_config_error(_ctx: &Test) -> anyhow::Result<()> {
+        let result = Config::from_argv_and_env(
+            &argv(&["--ensure-time=garbage"]),
+            env_with(None),
+            rudzio::cargo_meta!(),
+        );
+        anyhow::ensure!(
+            matches!(result, Err(TypedError::InvalidEnsureTime)),
+            "expected InvalidEnsureTime, got {result:?}",
+        );
+        Ok(())
+    }
+
+    #[rudzio::test]
+    fn threads_nonzero_rejects_zero(_ctx: &Test) -> anyhow::Result<()> {
+        anyhow::ensure!(matches!(
+            threads_nonzero(0),
+            Err(TypedError::InvalidThreadCount)
+        ));
+        anyhow::ensure!(threads_nonzero(1).map(NonZeroUsize::get) == Ok(1));
+        Ok(())
+    }
+
+    #[rudzio::test]
+    fn bump_index_overflows_at_max(_ctx: &Test) -> anyhow::Result<()> {
+        anyhow::ensure!(matches!(
+            bump_index(usize::MAX),
+            Err(TypedError::ArgumentIndex)
+        ));
+        anyhow::ensure!(bump_index(0) == Ok(1));
+        Ok(())
+    }
+
+    #[rudzio::test]
+    fn iteration_increment_overflows_at_max(_ctx: &Test) -> anyhow::Result<()> {
+        anyhow::ensure!(matches!(
+            iteration_increment(usize::MAX),
+            Err(TypedError::IterationCount)
+        ));
+        anyhow::ensure!(iteration_increment(0) == Ok(1));
+        Ok(())
+    }
+
+    #[rudzio::test]
+    fn filtered_out_count_underflows(_ctx: &Test) -> anyhow::Result<()> {
+        anyhow::ensure!(matches!(filtered_out_count(1, 2), Err(TypedError::Offset)));
+        anyhow::ensure!(filtered_out_count(5, 3) == Ok(2));
+        Ok(())
+    }
+
+    #[rudzio::test]
+    fn status_line_capacity_overflows(_ctx: &Test) -> anyhow::Result<()> {
+        anyhow::ensure!(matches!(
+            status_line_capacity(usize::MAX, 1, 0),
+            Err(TypedError::StatusLineCapacityOverflow)
+        ));
+        anyhow::ensure!(status_line_capacity(3, 2, 1) == Ok(6));
+        Ok(())
+    }
+
     #[rudzio::test]
     fn joined_argv_form_is_parsed(_ctx: &Test) -> anyhow::Result<()> {
         let cfg = Config::from_argv_and_env(
             &argv(&["--test-threads=4"]),
             env_with(None),
             rudzio::cargo_meta!(),
-        );
+        )?;
         anyhow::ensure!(cfg.threads == 4, "threads = {}", cfg.threads);
         Ok(())
     }
@@ -113,14 +185,15 @@ mod config_parser {
             &argv(&["--test-threads", "8"]),
             env_with(None),
             rudzio::cargo_meta!(),
-        );
+        )?;
         anyhow::ensure!(cfg.threads == 8);
         Ok(())
     }
 
     #[rudzio::test]
     fn env_var_alone_is_used(_ctx: &Test) -> anyhow::Result<()> {
-        let cfg = Config::from_argv_and_env(&argv(&[]), env_with(Some("3")), rudzio::cargo_meta!());
+        let cfg =
+            Config::from_argv_and_env(&argv(&[]), env_with(Some("3")), rudzio::cargo_meta!())?;
         anyhow::ensure!(cfg.threads == 3);
         Ok(())
     }
@@ -131,7 +204,7 @@ mod config_parser {
             &argv(&["--test-threads=2"]),
             env_with(Some("7")),
             rudzio::cargo_meta!(),
-        );
+        )?;
         anyhow::ensure!(cfg.threads == 2);
         Ok(())
     }
@@ -142,7 +215,7 @@ mod config_parser {
             &argv(&["--test-threads=0"]),
             env_with(Some("0")),
             rudzio::cargo_meta!(),
-        );
+        )?;
         anyhow::ensure!(cfg.threads >= 1);
         Ok(())
     }
@@ -153,7 +226,7 @@ mod config_parser {
             &argv(&["--test-threads=abc"]),
             env_with(Some("xyz")),
             rudzio::cargo_meta!(),
-        );
+        )?;
         anyhow::ensure!(cfg.threads >= 1);
         Ok(())
     }
@@ -164,7 +237,7 @@ mod config_parser {
             &argv(&["--test-threads=5"]),
             env_with(Some("0")),
             rudzio::cargo_meta!(),
-        );
+        )?;
         anyhow::ensure!(cfg.threads == 5);
         Ok(())
     }
@@ -180,7 +253,7 @@ mod config_parser {
             ]),
             env_with(None),
             rudzio::cargo_meta!(),
-        );
+        )?;
         anyhow::ensure!(cfg.threads == 3);
         anyhow::ensure!(
             cfg.unparsed.iter().any(|item| item == "--nocapture"),
@@ -196,29 +269,32 @@ mod config_parser {
             &argv(&["--test-threads"]),
             env_with(None),
             rudzio::cargo_meta!(),
-        );
+        )?;
         anyhow::ensure!(cfg.threads >= 1);
         Ok(())
     }
 
     #[rudzio::test]
     fn both_unset_uses_available_parallelism(_ctx: &Test) -> anyhow::Result<()> {
-        let cfg = Config::from_argv_and_env(&argv(&[]), env_with(None), rudzio::cargo_meta!());
+        let cfg = Config::from_argv_and_env(&argv(&[]), env_with(None), rudzio::cargo_meta!())?;
         anyhow::ensure!(cfg.threads >= 1);
         Ok(())
     }
 
     #[rudzio::test]
     fn filter_substring_is_captured(_ctx: &Test) -> anyhow::Result<()> {
-        let cfg =
-            Config::from_argv_and_env(&argv(&["my_filter"]), env_with(None), rudzio::cargo_meta!());
+        let cfg = Config::from_argv_and_env(
+            &argv(&["my_filter"]),
+            env_with(None),
+            rudzio::cargo_meta!(),
+        )?;
         anyhow::ensure!(cfg.filter.as_deref() == Some("my_filter"));
         Ok(())
     }
 
     #[rudzio::test]
     fn logfile_absent_is_none(_ctx: &Test) -> anyhow::Result<()> {
-        let cfg = Config::from_argv_and_env(&argv(&[]), env_with(None), rudzio::cargo_meta!());
+        let cfg = Config::from_argv_and_env(&argv(&[]), env_with(None), rudzio::cargo_meta!())?;
         anyhow::ensure!(cfg.logfile.is_none(), "logfile = {:?}", cfg.logfile);
         Ok(())
     }
@@ -229,7 +305,7 @@ mod config_parser {
             &argv(&["--logfile", "out.log"]),
             env_with(None),
             rudzio::cargo_meta!(),
-        );
+        )?;
         anyhow::ensure!(
             cfg.logfile.as_deref() == Some(PathBuf::from("out.log").as_path()),
             "logfile = {:?}",
@@ -244,7 +320,7 @@ mod config_parser {
             &argv(&["--logfile=out.log"]),
             env_with(None),
             rudzio::cargo_meta!(),
-        );
+        )?;
         anyhow::ensure!(
             cfg.logfile.as_deref() == Some(PathBuf::from("out.log").as_path()),
             "logfile = {:?}",
@@ -259,7 +335,7 @@ mod config_parser {
             &argv(&["--logfile", "out.log", "my_filter"]),
             env_with(None),
             rudzio::cargo_meta!(),
-        );
+        )?;
         anyhow::ensure!(cfg.filter.as_deref() == Some("my_filter"));
         anyhow::ensure!(
             cfg.logfile.as_deref() == Some(PathBuf::from("out.log").as_path()),
@@ -309,7 +385,7 @@ mod config_parser {
 
     #[rudzio::test]
     fn shuffle_flag_defaults_to_off(_ctx: &Test) -> anyhow::Result<()> {
-        let cfg = Config::from_argv_and_env(&argv(&[]), env_with(None), rudzio::cargo_meta!());
+        let cfg = Config::from_argv_and_env(&argv(&[]), env_with(None), rudzio::cargo_meta!())?;
         anyhow::ensure!(!cfg.shuffle, "shuffle should default to false");
         anyhow::ensure!(
             cfg.shuffle_seed.is_none(),
@@ -321,8 +397,11 @@ mod config_parser {
 
     #[rudzio::test]
     fn shuffle_flag_alone_enables_shuffle_without_seed(_ctx: &Test) -> anyhow::Result<()> {
-        let cfg =
-            Config::from_argv_and_env(&argv(&["--shuffle"]), env_with(None), rudzio::cargo_meta!());
+        let cfg = Config::from_argv_and_env(
+            &argv(&["--shuffle"]),
+            env_with(None),
+            rudzio::cargo_meta!(),
+        )?;
         anyhow::ensure!(cfg.shuffle, "shuffle should be true");
         anyhow::ensure!(
             cfg.shuffle_seed.is_none(),
@@ -337,7 +416,7 @@ mod config_parser {
             &argv(&["--shuffle-seed=42"]),
             env_with(None),
             rudzio::cargo_meta!(),
-        );
+        )?;
         anyhow::ensure!(cfg.shuffle, "shuffle should be implicitly true");
         anyhow::ensure!(
             cfg.shuffle_seed == Some(42),
@@ -353,7 +432,7 @@ mod config_parser {
             &argv(&["--shuffle-seed", "1234567890"]),
             env_with(None),
             rudzio::cargo_meta!(),
-        );
+        )?;
         anyhow::ensure!(cfg.shuffle);
         anyhow::ensure!(cfg.shuffle_seed == Some(1_234_567_890));
         Ok(())
@@ -403,7 +482,7 @@ mod config_parser {
             &argv(&["--shuffle-seed=not-a-number", "my_filter"]),
             env_with(None),
             rudzio::cargo_meta!(),
-        );
+        )?;
         anyhow::ensure!(
             !cfg.shuffle,
             "garbage shuffle-seed value should not enable shuffle",
@@ -418,7 +497,7 @@ mod config_parser {
             &argv(&["--report-time", "my_filter"]),
             env_with(None),
             rudzio::cargo_meta!(),
-        );
+        )?;
         anyhow::ensure!(cfg.filter.as_deref() == Some("my_filter"));
         anyhow::ensure!(
             !cfg.unparsed.iter().any(|item| item == "--report-time"),
@@ -434,7 +513,7 @@ mod config_parser {
             &argv(&["--report-time", "my_filter"]),
             env_with(None),
             rudzio::cargo_meta!(),
-        );
+        )?;
         anyhow::ensure!(
             cfg.compat_consumed == vec!["--report-time".to_owned()],
             "got {:?}",
@@ -445,8 +524,11 @@ mod config_parser {
 
     #[rudzio::test]
     fn compat_consumed_empty_when_no_silent_compat_flags(_ctx: &Test) -> anyhow::Result<()> {
-        let cfg =
-            Config::from_argv_and_env(&argv(&["my_filter"]), env_with(None), rudzio::cargo_meta!());
+        let cfg = Config::from_argv_and_env(
+            &argv(&["my_filter"]),
+            env_with(None),
+            rudzio::cargo_meta!(),
+        )?;
         anyhow::ensure!(
             cfg.compat_consumed.is_empty(),
             "got {:?}",
@@ -461,7 +543,7 @@ mod config_parser {
             &argv(&["--report-time", "my_filter", "--report-time"]),
             env_with(None),
             rudzio::cargo_meta!(),
-        );
+        )?;
         anyhow::ensure!(
             cfg.compat_consumed == vec!["--report-time".to_owned(), "--report-time".to_owned()],
             "got {:?}",
@@ -476,7 +558,7 @@ mod config_parser {
             &argv(&["--ensure-time", "my_filter"]),
             env_with(None),
             rudzio::cargo_meta!(),
-        );
+        )?;
         anyhow::ensure!(cfg.filter.as_deref() == Some("my_filter"));
         anyhow::ensure!(
             !cfg.unparsed.iter().any(|item| item == "--ensure-time"),
@@ -492,7 +574,7 @@ mod config_parser {
             &argv(&["--ensure-time=1,5", "my_filter"]),
             env_with(None),
             rudzio::cargo_meta!(),
-        );
+        )?;
         anyhow::ensure!(cfg.filter.as_deref() == Some("my_filter"));
         anyhow::ensure!(
             !cfg.unparsed
@@ -506,8 +588,11 @@ mod config_parser {
 
     #[rudzio::test]
     fn ensure_time_absent_means_none(_ctx: &Test) -> anyhow::Result<()> {
-        let cfg =
-            Config::from_argv_and_env(&argv(&["my_filter"]), env_with(None), rudzio::cargo_meta!());
+        let cfg = Config::from_argv_and_env(
+            &argv(&["my_filter"]),
+            env_with(None),
+            rudzio::cargo_meta!(),
+        )?;
         anyhow::ensure!(
             cfg.ensure_time.is_none(),
             "expected None, got {:?}",
@@ -522,7 +607,7 @@ mod config_parser {
             &argv(&["--ensure-time", "my_filter"]),
             env_with(None),
             rudzio::cargo_meta!(),
-        );
+        )?;
         let thresholds = cfg
             .ensure_time
             .as_ref()
@@ -551,7 +636,7 @@ mod config_parser {
             &argv(&["--ensure-time", "my_filter"]),
             env,
             rudzio::cargo_meta!(),
-        );
+        )?;
         let thresholds = cfg
             .ensure_time
             .as_ref()
@@ -580,7 +665,7 @@ mod config_parser {
             &argv(&["--ensure-time=42,84", "my_filter"]),
             env,
             rudzio::cargo_meta!(),
-        );
+        )?;
         let thresholds = cfg
             .ensure_time
             .as_ref()
@@ -599,25 +684,15 @@ mod config_parser {
     }
 
     #[rudzio::test]
-    fn ensure_time_garbage_value_falls_back_to_defaults(_ctx: &Test) -> anyhow::Result<()> {
-        let cfg = Config::from_argv_and_env(
+    fn ensure_time_malformed_value_is_a_config_error(_ctx: &Test) -> anyhow::Result<()> {
+        let result = Config::from_argv_and_env(
             &argv(&["--ensure-time=not-a-pair", "my_filter"]),
             env_with(None),
             rudzio::cargo_meta!(),
         );
-        let thresholds = cfg
-            .ensure_time
-            .as_ref()
-            .ok_or_else(|| anyhow::anyhow!("expected Some, got None"))?;
         anyhow::ensure!(
-            thresholds.warn == Duration::from_millis(500),
-            "warn = {:?}",
-            thresholds.warn,
-        );
-        anyhow::ensure!(
-            thresholds.critical == Duration::from_secs(1),
-            "critical = {:?}",
-            thresholds.critical,
+            matches!(result, Err(TypedError::InvalidEnsureTime)),
+            "expected InvalidEnsureTime, got {result:?}",
         );
         Ok(())
     }
@@ -674,7 +749,7 @@ mod config_parser {
             &argv(&["--ensure-time", "my_filter"]),
             env_with(None),
             rudzio::cargo_meta!(),
-        );
+        )?;
         anyhow::ensure!(
             !cfg.compat_consumed
                 .iter()
@@ -706,8 +781,11 @@ mod config_parser {
 
     #[rudzio::test]
     fn exact_match_defaults_to_false(_ctx: &Test) -> anyhow::Result<()> {
-        let cfg =
-            Config::from_argv_and_env(&argv(&["my_filter"]), env_with(None), rudzio::cargo_meta!());
+        let cfg = Config::from_argv_and_env(
+            &argv(&["my_filter"]),
+            env_with(None),
+            rudzio::cargo_meta!(),
+        )?;
         anyhow::ensure!(!cfg.exact_match);
         Ok(())
     }
@@ -718,7 +796,7 @@ mod config_parser {
             &argv(&["--exact", "my_filter"]),
             env_with(None),
             rudzio::cargo_meta!(),
-        );
+        )?;
         anyhow::ensure!(cfg.exact_match);
         anyhow::ensure!(cfg.filter.as_deref() == Some("my_filter"));
         Ok(())
@@ -727,14 +805,14 @@ mod config_parser {
     #[rudzio::test]
     fn quiet_long_form_selects_terse_format(_ctx: &Test) -> anyhow::Result<()> {
         let cfg =
-            Config::from_argv_and_env(&argv(&["--quiet"]), env_with(None), rudzio::cargo_meta!());
+            Config::from_argv_and_env(&argv(&["--quiet"]), env_with(None), rudzio::cargo_meta!())?;
         anyhow::ensure!(matches!(cfg.format, Format::Terse));
         Ok(())
     }
 
     #[rudzio::test]
     fn quiet_short_form_selects_terse_format(_ctx: &Test) -> anyhow::Result<()> {
-        let cfg = Config::from_argv_and_env(&argv(&["-q"]), env_with(None), rudzio::cargo_meta!());
+        let cfg = Config::from_argv_and_env(&argv(&["-q"]), env_with(None), rudzio::cargo_meta!())?;
         anyhow::ensure!(matches!(cfg.format, Format::Terse));
         Ok(())
     }
@@ -745,7 +823,7 @@ mod config_parser {
             &argv(&["--skip=foo", "--skip", "bar"]),
             env_with(None),
             rudzio::cargo_meta!(),
-        );
+        )?;
         anyhow::ensure!(cfg.skip_filters == vec!["foo".to_owned(), "bar".to_owned()]);
         Ok(())
     }
@@ -756,7 +834,7 @@ mod config_parser {
             &argv(&["--test-threads=4"]),
             env_with(None),
             rudzio::cargo_meta!(),
-        );
+        )?;
         anyhow::ensure!(cfg.threads == 4);
         anyhow::ensure!(cfg.concurrency_limit == 4);
         Ok(())
@@ -768,7 +846,7 @@ mod config_parser {
             &argv(&["--test-threads=8", "--concurrency-limit=2"]),
             env_with(None),
             rudzio::cargo_meta!(),
-        );
+        )?;
         anyhow::ensure!(cfg.threads == 8);
         anyhow::ensure!(cfg.concurrency_limit == 2);
         Ok(())
@@ -780,7 +858,7 @@ mod config_parser {
             &argv(&["--concurrency-limit", "3"]),
             env_with(None),
             rudzio::cargo_meta!(),
-        );
+        )?;
         anyhow::ensure!(cfg.concurrency_limit == 3);
         Ok(())
     }
@@ -791,7 +869,7 @@ mod config_parser {
             &argv(&["--test-threads=8"]),
             env_with(None),
             rudzio::cargo_meta!(),
-        );
+        )?;
         anyhow::ensure!(
             cfg.parallel_hardlimit.map(NonZeroUsize::get) == Some(8),
             "expected Some(8), got {:?}",
@@ -806,7 +884,7 @@ mod config_parser {
             &argv(&["--test-threads=8", "--threads-parallel-hardlimit=3"]),
             env_with(None),
             rudzio::cargo_meta!(),
-        );
+        )?;
         anyhow::ensure!(cfg.parallel_hardlimit.map(NonZeroUsize::get) == Some(3));
         Ok(())
     }
@@ -817,7 +895,7 @@ mod config_parser {
             &argv(&["--test-threads=8", "--threads-parallel-hardlimit", "3"]),
             env_with(None),
             rudzio::cargo_meta!(),
-        );
+        )?;
         anyhow::ensure!(cfg.parallel_hardlimit.map(NonZeroUsize::get) == Some(3));
         Ok(())
     }
@@ -828,7 +906,7 @@ mod config_parser {
             &argv(&["--test-threads=8", "--threads-parallel-hardlimit=none"]),
             env_with(None),
             rudzio::cargo_meta!(),
-        );
+        )?;
         anyhow::ensure!(cfg.parallel_hardlimit.is_none());
         Ok(())
     }
@@ -839,7 +917,7 @@ mod config_parser {
             &argv(&["--test-threads=8", "--threads-parallel-hardlimit", "none"]),
             env_with(None),
             rudzio::cargo_meta!(),
-        );
+        )?;
         anyhow::ensure!(cfg.parallel_hardlimit.is_none());
         Ok(())
     }
@@ -850,7 +928,7 @@ mod config_parser {
             &argv(&["--test-threads=8", "--threads-parallel-hardlimit=threads"]),
             env_with(None),
             rudzio::cargo_meta!(),
-        );
+        )?;
         anyhow::ensure!(cfg.parallel_hardlimit.map(NonZeroUsize::get) == Some(8));
         Ok(())
     }
@@ -861,7 +939,7 @@ mod config_parser {
             &argv(&["--test-threads=8", "--threads-parallel-hardlimit=0"]),
             env_with(None),
             rudzio::cargo_meta!(),
-        );
+        )?;
         anyhow::ensure!(cfg.parallel_hardlimit.map(NonZeroUsize::get) == Some(8));
         Ok(())
     }
@@ -872,7 +950,7 @@ mod config_parser {
             &argv(&["--test-threads=8", "--threads-parallel-hardlimit=foo"]),
             env_with(None),
             rudzio::cargo_meta!(),
-        );
+        )?;
         anyhow::ensure!(cfg.parallel_hardlimit.map(NonZeroUsize::get) == Some(8));
         Ok(())
     }
@@ -883,7 +961,7 @@ mod config_parser {
             &argv(&["--test-threads=8", "--bench"]),
             env_with(None),
             rudzio::cargo_meta!(),
-        );
+        )?;
         anyhow::ensure!(
             cfg.parallel_hardlimit.is_none(),
             "expected None under --bench with no explicit flag, got {:?}",
@@ -902,7 +980,7 @@ mod config_parser {
             ]),
             env_with(None),
             rudzio::cargo_meta!(),
-        );
+        )?;
         anyhow::ensure!(cfg.parallel_hardlimit.map(NonZeroUsize::get) == Some(4));
         Ok(())
     }
@@ -913,7 +991,7 @@ mod config_parser {
             &argv(&["--test-threads=8", "--threads-parallel-hardlimit=none"]),
             env_with(None),
             rudzio::cargo_meta!(),
-        );
+        )?;
         anyhow::ensure!(cfg.parallel_hardlimit.is_none());
         Ok(())
     }
@@ -933,7 +1011,7 @@ mod config_parser {
             rudzio::RUNNER_ARGS_ENV.to_owned(),
             "--threads-parallel-hardlimit=none".to_owned(),
         );
-        let cfg = Config::from_argv_and_env(&argv(&[]), env, rudzio::cargo_meta!());
+        let cfg = Config::from_argv_and_env(&argv(&[]), env, rudzio::cargo_meta!())?;
         anyhow::ensure!(
             cfg.parallel_hardlimit.is_none(),
             "expected inherited --threads-parallel-hardlimit=none, got {:?}",
@@ -953,7 +1031,7 @@ mod config_parser {
             &argv(&["--threads-parallel-hardlimit=2"]),
             env,
             rudzio::cargo_meta!(),
-        );
+        )?;
         anyhow::ensure!(
             cfg.parallel_hardlimit.map(NonZeroUsize::get) == Some(2),
             "explicit CLI --threads-parallel-hardlimit=2 must win over the inherited =none, got {:?}",
@@ -968,7 +1046,7 @@ mod config_parser {
             &argv(&["--threads-parallel-hardlimit=none"]),
             env_with(None),
             rudzio::cargo_meta!(),
-        );
+        )?;
         let expected = vec!["--threads-parallel-hardlimit=none".to_owned()];
         anyhow::ensure!(
             cfg.runner_args == expected.as_slice(),
@@ -981,7 +1059,8 @@ mod config_parser {
 
     #[rudzio::test]
     fn runner_args_are_empty_without_operator_flags(_ctx: &Test) -> anyhow::Result<()> {
-        let cfg = Config::from_argv_and_env(&argv(&[]), env_with(Some("3")), rudzio::cargo_meta!());
+        let cfg =
+            Config::from_argv_and_env(&argv(&[]), env_with(Some("3")), rudzio::cargo_meta!())?;
         anyhow::ensure!(
             cfg.runner_args.is_empty(),
             "RUST_TEST_THREADS and defaults are local resolution, not operator flags, got {:?}",
@@ -1001,7 +1080,7 @@ mod config_parser {
             &argv(&["--test-timeout=7", "--run-timeout=9"]),
             env,
             rudzio::cargo_meta!(),
-        );
+        )?;
         let expected = vec![
             "--threads-parallel-hardlimit=none".to_owned(),
             "--test-timeout=7".to_owned(),
@@ -1024,7 +1103,7 @@ mod config_parser {
             "--threads-parallel-hardlimit=none some_filter --skip=x --ignored --exact --list"
                 .to_owned(),
         );
-        let cfg = Config::from_argv_and_env(&argv(&[]), env, rudzio::cargo_meta!());
+        let cfg = Config::from_argv_and_env(&argv(&[]), env, rudzio::cargo_meta!())?;
         anyhow::ensure!(cfg.filter.is_none(), "filter leaked: {:?}", cfg.filter);
         anyhow::ensure!(
             cfg.skip_filters.is_empty(),
@@ -1045,7 +1124,7 @@ mod config_parser {
             rudzio::RUNNER_ARGS_ENV.to_owned(),
             "--test-threads=16 --concurrency-limit=16".to_owned(),
         );
-        let cfg = Config::from_argv_and_env(&argv(&[]), env, rudzio::cargo_meta!());
+        let cfg = Config::from_argv_and_env(&argv(&[]), env, rudzio::cargo_meta!())?;
         anyhow::ensure!(
             (cfg.threads, cfg.concurrency_limit) == (1, 1),
             "the child's own RUST_TEST_THREADS=1 must outrank the inherited \
@@ -1063,7 +1142,7 @@ mod config_parser {
             rudzio::RUNNER_ARGS_ENV.to_owned(),
             "--test-threads=3 --concurrency-limit=5".to_owned(),
         );
-        let cfg = Config::from_argv_and_env(&argv(&[]), env, rudzio::cargo_meta!());
+        let cfg = Config::from_argv_and_env(&argv(&[]), env, rudzio::cargo_meta!())?;
         anyhow::ensure!(
             (cfg.threads, cfg.concurrency_limit) == (3, 5),
             "inherited thread config applies when the child sets none, got threads={} concurrency={}",
@@ -1081,7 +1160,7 @@ mod config_parser {
             "--run-timeout=3600".to_owned(),
         );
         let cfg =
-            Config::from_argv_and_env(&argv(&["--run-timeout=1"]), env, rudzio::cargo_meta!());
+            Config::from_argv_and_env(&argv(&["--run-timeout=1"]), env, rudzio::cargo_meta!())?;
         anyhow::ensure!(
             cfg.run_timeout == Some(Duration::from_secs(1)),
             "child CLI --run-timeout=1 must win, got {:?}",
@@ -1092,14 +1171,15 @@ mod config_parser {
 
     #[rudzio::test]
     fn env_is_propagated_into_config(_ctx: &Test) -> anyhow::Result<()> {
-        let cfg = Config::from_argv_and_env(&argv(&[]), env_with(Some("4")), rudzio::cargo_meta!());
+        let cfg =
+            Config::from_argv_and_env(&argv(&[]), env_with(Some("4")), rudzio::cargo_meta!())?;
         anyhow::ensure!(cfg.env.get("RUST_TEST_THREADS").map(String::as_str) == Some("4"));
         Ok(())
     }
 
     #[rudzio::test]
     fn bench_mode_defaults_to_smoke(_ctx: &Test) -> anyhow::Result<()> {
-        let cfg = Config::from_argv_and_env(&argv(&[]), env_with(None), rudzio::cargo_meta!());
+        let cfg = Config::from_argv_and_env(&argv(&[]), env_with(None), rudzio::cargo_meta!())?;
         anyhow::ensure!(cfg.bench_mode == BenchMode::Smoke);
         Ok(())
     }
@@ -1107,7 +1187,7 @@ mod config_parser {
     #[rudzio::test]
     fn bench_flag_sets_full_mode(_ctx: &Test) -> anyhow::Result<()> {
         let cfg =
-            Config::from_argv_and_env(&argv(&["--bench"]), env_with(None), rudzio::cargo_meta!());
+            Config::from_argv_and_env(&argv(&["--bench"]), env_with(None), rudzio::cargo_meta!())?;
         anyhow::ensure!(cfg.bench_mode == BenchMode::Full);
         Ok(())
     }
@@ -1118,7 +1198,7 @@ mod config_parser {
             &argv(&["--no-bench"]),
             env_with(None),
             rudzio::cargo_meta!(),
-        );
+        )?;
         anyhow::ensure!(cfg.bench_mode == BenchMode::Skip);
         Ok(())
     }
@@ -1132,7 +1212,7 @@ mod config_parser {
             &argv(&["--suite-setup-timeout=12"]),
             env_with(None),
             rudzio::cargo_meta!(),
-        );
+        )?;
         anyhow::ensure!(
             equals.suite_setup_timeout == Some(Duration::from_secs(12)),
             "equals form: got {:?}",
@@ -1142,7 +1222,7 @@ mod config_parser {
             &argv(&["--suite-setup-timeout", "7"]),
             env_with(None),
             rudzio::cargo_meta!(),
-        );
+        )?;
         anyhow::ensure!(
             split.suite_setup_timeout == Some(Duration::from_secs(7)),
             "split form: got {:?}",
@@ -1159,7 +1239,7 @@ mod config_parser {
             &argv(&["--suite-teardown-timeout=4"]),
             env_with(None),
             rudzio::cargo_meta!(),
-        );
+        )?;
         anyhow::ensure!(
             cfg.suite_teardown_timeout == Some(Duration::from_secs(4)),
             "got {:?}",
@@ -1177,7 +1257,7 @@ mod config_parser {
             &argv(&["--test-setup-timeout=3"]),
             env_with(None),
             rudzio::cargo_meta!(),
-        );
+        )?;
         anyhow::ensure!(
             cfg.test_setup_timeout == Some(Duration::from_secs(3)),
             "got {:?}",
@@ -1194,7 +1274,7 @@ mod config_parser {
             &argv(&["--test-teardown-timeout=9"]),
             env_with(None),
             rudzio::cargo_meta!(),
-        );
+        )?;
         anyhow::ensure!(
             cfg.test_teardown_timeout == Some(Duration::from_secs(9)),
             "got {:?}",
@@ -1214,7 +1294,7 @@ mod config_parser {
             &argv(&["--suite-setup-timeout=banana"]),
             env_with(None),
             rudzio::cargo_meta!(),
-        );
+        )?;
         anyhow::ensure!(
             cfg.suite_setup_timeout.is_none(),
             "non-numeric must not populate field, got {:?}",
@@ -1228,7 +1308,7 @@ mod config_parser {
     /// unbounded behaviour.
     #[rudzio::test]
     fn defaults_are_none_for_all_phase_timeouts(_ctx: &Test) -> anyhow::Result<()> {
-        let cfg = Config::from_argv_and_env(&argv(&[]), env_with(None), rudzio::cargo_meta!());
+        let cfg = Config::from_argv_and_env(&argv(&[]), env_with(None), rudzio::cargo_meta!())?;
         anyhow::ensure!(cfg.suite_setup_timeout.is_none());
         anyhow::ensure!(cfg.suite_teardown_timeout.is_none());
         anyhow::ensure!(cfg.test_setup_timeout.is_none());
@@ -1245,7 +1325,7 @@ mod config_parser {
             &argv(&["--cancel-grace-period=12"]),
             env_with(None),
             rudzio::cargo_meta!(),
-        );
+        )?;
         anyhow::ensure!(
             equals.cancel_grace_period == Some(Duration::from_secs(12)),
             "equals form: got {:?}",
@@ -1255,7 +1335,7 @@ mod config_parser {
             &argv(&["--cancel-grace-period", "7"]),
             env_with(None),
             rudzio::cargo_meta!(),
-        );
+        )?;
         anyhow::ensure!(
             split.cancel_grace_period == Some(Duration::from_secs(7)),
             "split form: got {:?}",
@@ -1274,7 +1354,7 @@ mod config_parser {
             &argv(&["--cancel-grace-period=0"]),
             env_with(None),
             rudzio::cargo_meta!(),
-        );
+        )?;
         anyhow::ensure!(
             cfg.cancel_grace_period.is_none(),
             "zero must disable, got {:?}",
@@ -1290,7 +1370,7 @@ mod config_parser {
     /// allow before they SIGKILL the runner themselves.
     #[rudzio::test]
     fn cancel_grace_period_defaults_to_five_seconds(_ctx: &Test) -> anyhow::Result<()> {
-        let cfg = Config::from_argv_and_env(&argv(&[]), env_with(None), rudzio::cargo_meta!());
+        let cfg = Config::from_argv_and_env(&argv(&[]), env_with(None), rudzio::cargo_meta!())?;
         anyhow::ensure!(
             cfg.cancel_grace_period == Some(Duration::from_secs(5)),
             "default must be Some(5s), got {:?}",
@@ -1307,7 +1387,7 @@ mod config_parser {
             &argv(&["--cancel-grace-period=banana"]),
             env_with(None),
             rudzio::cargo_meta!(),
-        );
+        )?;
         anyhow::ensure!(
             cfg.cancel_grace_period == Some(Duration::from_secs(5)),
             "garbage value must leave default in place, got {:?}",
@@ -1325,7 +1405,7 @@ mod config_parser {
             &argv(&["--phase-hang-grace=4"]),
             env_with(None),
             rudzio::cargo_meta!(),
-        );
+        )?;
         anyhow::ensure!(
             equals.phase_hang_grace == Some(Duration::from_secs(4)),
             "equals form: got {:?}",
@@ -1335,7 +1415,7 @@ mod config_parser {
             &argv(&["--phase-hang-grace", "9"]),
             env_with(None),
             rudzio::cargo_meta!(),
-        );
+        )?;
         anyhow::ensure!(
             split.phase_hang_grace == Some(Duration::from_secs(9)),
             "split form: got {:?}",
@@ -1353,7 +1433,7 @@ mod config_parser {
             &argv(&["--phase-hang-grace=0"]),
             env_with(None),
             rudzio::cargo_meta!(),
-        );
+        )?;
         anyhow::ensure!(
             cfg.phase_hang_grace.is_none(),
             "zero must disable, got {:?}",
@@ -1373,7 +1453,7 @@ mod config_parser {
     /// `--phase-hang-grace=<secs>`.
     #[rudzio::test]
     fn phase_hang_grace_defaults_to_none(_ctx: &Test) -> anyhow::Result<()> {
-        let cfg = Config::from_argv_and_env(&argv(&[]), env_with(None), rudzio::cargo_meta!());
+        let cfg = Config::from_argv_and_env(&argv(&[]), env_with(None), rudzio::cargo_meta!())?;
         anyhow::ensure!(
             cfg.phase_hang_grace.is_none(),
             "default must be None (Layer-2 opt-in), got {:?}",
@@ -1563,7 +1643,7 @@ mod bench_strategies {
                 },
                 |_| {},
             )
-            .await;
+            .await?;
         anyhow::ensure!(count.load(Ordering::SeqCst) == 7);
         anyhow::ensure!(report.iterations == 7, "iterations = {}", report.iterations);
         anyhow::ensure!(report.samples.len() == 7);
@@ -1585,7 +1665,7 @@ mod bench_strategies {
                 },
                 |_| {},
             )
-            .await;
+            .await?;
         anyhow::ensure!(count.load(Ordering::SeqCst) == 5);
         anyhow::ensure!(report.iterations == 5);
         anyhow::ensure!(report.samples.len() == 5);
@@ -1609,7 +1689,7 @@ mod bench_strategies {
                 },
                 |_| {},
             )
-            .await;
+            .await?;
         anyhow::ensure!(report.samples.len() == 2);
         anyhow::ensure!(report.failures.len() == 2);
         anyhow::ensure!(!report.is_success());
@@ -1620,7 +1700,7 @@ mod bench_strategies {
     async fn empty_samples_return_none_for_stats(_ctx: &Test) -> anyhow::Result<()> {
         let report = Sequential::new(0)
             .run(|| async { Ok::<(), BoxError>(()) }, |_| {})
-            .await;
+            .await?;
         anyhow::ensure!(report.min().is_none());
         anyhow::ensure!(report.max().is_none());
         anyhow::ensure!(report.mean().is_none());
@@ -1634,7 +1714,7 @@ mod bench_strategies {
     async fn percentile_clamps_high_permille(_ctx: &Test) -> anyhow::Result<()> {
         let report = Sequential::new(3)
             .run(|| async { Ok::<(), BoxError>(()) }, |_| {})
-            .await;
+            .await?;
         // permille saturates at 1000; well-defined for any non-empty run.
         anyhow::ensure!(report.percentile_permille(0_u32).is_some());
         anyhow::ensure!(report.percentile_permille(1000_u32).is_some());

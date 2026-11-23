@@ -13,9 +13,10 @@ use std::time::{Duration, Instant};
 
 use futures_util::FutureExt as _;
 use futures_util::StreamExt as _;
-use futures_util::stream::{self, FuturesUnordered};
+use futures_util::stream::FuturesUnordered;
 
 use super::{ProgressSnapshot, Report};
+use crate::errors::TypedError;
 use crate::test_case::BoxError;
 
 /// Composable benchmark strategy.
@@ -47,7 +48,11 @@ pub trait Strategy {
     /// Implementations that omit progress should still call it once
     /// at entry — a `|_| ()` no-op closure is acceptable from callers
     /// that don't care.
-    fn run<B, Fut, P>(&self, body: B, on_progress: P) -> impl Future<Output = Report>
+    fn run<B, Fut, P>(
+        &self,
+        body: B,
+        on_progress: P,
+    ) -> impl Future<Output = Result<Report, TypedError>>
     where
         B: FnMut() -> Fut,
         Fut: Future<Output = Result<(), BoxError>>,
@@ -77,7 +82,7 @@ impl Sequential {
 
 impl Strategy for Sequential {
     #[inline]
-    async fn run<B, Fut, P>(&self, mut body: B, mut on_progress: P) -> Report
+    async fn run<B, Fut, P>(&self, mut body: B, mut on_progress: P) -> Result<Report, TypedError>
     where
         B: FnMut() -> Fut,
         Fut: Future<Output = Result<(), BoxError>>,
@@ -87,11 +92,11 @@ impl Strategy for Sequential {
         let stride = iterations.checked_div(100).map_or(1, |value| value.max(1));
         let mut samples = Vec::with_capacity(iterations);
         let mut failures = Vec::new();
-        let mut panics: Vec<()> = Vec::new();
+        let mut panics: usize = 0;
         let start = Instant::now();
         // Iter 0: paint [BENCH] tag immediately, before any sample lands.
         on_progress(ProgressSnapshot::initial(iterations));
-        for done in 1..=iterations {
+        for idx in 0..iterations {
             let fut = body();
             let iter_start = Instant::now();
             let result = AssertUnwindSafe(fut).catch_unwind().await;
@@ -99,21 +104,22 @@ impl Strategy for Sequential {
             match result {
                 Ok(Ok(())) => samples.push(iter_elapsed),
                 Ok(Err(err)) => failures.push(err.to_string()),
-                Err(_payload) => panics.push(()),
+                Err(_payload) => panics = iteration_increment(panics)?,
             }
+            let done = iteration_increment(idx)?;
             if done.checked_rem(stride).is_some_and(|rem| rem == 0) || done == iterations {
                 let snapshot = snapshot_or_initial(&samples, done, iterations);
                 on_progress(snapshot);
             }
         }
-        Report {
+        Ok(Report {
             strategy: format!("Sequential({iterations})"),
             iterations,
             samples,
             failures,
-            panics: panics.len(),
+            panics,
             total_elapsed: start.elapsed(),
-        }
+        })
     }
 }
 
@@ -143,7 +149,7 @@ impl Concurrent {
 
 impl Strategy for Concurrent {
     #[inline]
-    async fn run<B, Fut, P>(&self, mut body: B, mut on_progress: P) -> Report
+    async fn run<B, Fut, P>(&self, mut body: B, mut on_progress: P) -> Result<Report, TypedError>
     where
         B: FnMut() -> Fut,
         Fut: Future<Output = Result<(), BoxError>>,
@@ -158,7 +164,7 @@ impl Strategy for Concurrent {
         // join. `iter_start` is captured inside each wrapped future so
         // the sample measures the body's actual polling time, not the
         // fan-out overhead.
-        let in_flight: FuturesUnordered<_> = iter::repeat_with(|| {
+        let mut in_flight: FuturesUnordered<_> = iter::repeat_with(|| {
             let fut = body();
             async move {
                 let iter_start = Instant::now();
@@ -171,28 +177,29 @@ impl Strategy for Concurrent {
 
         let mut samples = Vec::with_capacity(iterations);
         let mut failures = Vec::new();
-        let mut panics: Vec<()> = Vec::new();
+        let mut panics: usize = 0;
+        let mut done: usize = 0;
         on_progress(ProgressSnapshot::initial(iterations));
-        let mut completions = in_flight.zip(stream::iter(1_usize..));
-        while let Some(((iter_elapsed, result), done)) = completions.next().await {
+        while let Some((iter_elapsed, result)) = in_flight.next().await {
             match result {
                 Ok(Ok(())) => samples.push(iter_elapsed),
                 Ok(Err(err)) => failures.push(err.to_string()),
-                Err(_payload) => panics.push(()),
+                Err(_payload) => panics = iteration_increment(panics)?,
             }
+            done = iteration_increment(done)?;
             if done.is_multiple_of(stride) || done == iterations {
                 let snapshot = snapshot_or_initial(&samples, done, iterations);
                 on_progress(snapshot);
             }
         }
-        Report {
+        Ok(Report {
             strategy: format!("Concurrent({iterations})"),
             iterations,
             samples,
             failures,
-            panics: panics.len(),
+            panics,
             total_elapsed: start.elapsed(),
-        }
+        })
     }
 }
 
@@ -204,4 +211,13 @@ fn snapshot_or_initial(samples: &[Duration], done: usize, iterations: usize) -> 
         return snapshot;
     }
     ProgressSnapshot::initial(iterations)
+}
+
+/// Checked `n + 1` for a benchmark iteration / panic counter. Isolated so
+/// the (in-practice unreachable) overflow path is unit-testable with a
+/// boundary input such as `usize::MAX`.
+#[doc(hidden)]
+#[inline]
+pub fn iteration_increment(n: usize) -> Result<usize, TypedError> {
+    n.checked_add(1).ok_or(TypedError::IterationCount)
 }
