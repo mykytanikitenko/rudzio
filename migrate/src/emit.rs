@@ -11,6 +11,7 @@ use syn::spanned::Spanned as _;
 
 use crate::backup;
 use crate::cli::RuntimeChoice;
+use crate::errors::TypedError;
 use crate::report::Report;
 use crate::rewrite::{self, Outcome};
 use crate::test_context::{self, Resolver as TestContextResolver};
@@ -94,7 +95,7 @@ pub fn process_file(
         opts.test_contexts,
         path,
         report,
-    );
+    )?;
 
     // Even if the file itself had no test-fn rewrites, it may still be
     // the impl_file for one or more test-context plans and need bridge
@@ -298,28 +299,40 @@ fn normalize_snippet_indent(snippet: &str) -> Result<String> {
 
 /// Match a pretty-printed line against the placeholder sentinel form
 /// emitted by the rewriter; return `(indent, idx)` if it matches.
-// NOTE(rs-cleanup): kept `-> Option<...>` (not Result) — a pure
-// pattern-matcher where `None` means "this line is not a sentinel", a
-// normal control-flow outcome, not an error. The internal `?`-on-Option
-// expresses exactly that. Linter-visible per the M-2 visibility policy.
-fn parse_sentinel_line(line: &str) -> Option<(&str, usize)> {
+///
+/// `Ok(None)` means "this line is not a sentinel" — a normal
+/// control-flow outcome, not an error. The arithmetic that computes the
+/// leading-whitespace length is `checked_sub` + `?`, so the theoretical
+/// (in-practice unreachable) underflow surfaces as
+/// [`TypedError::ByteOffset`] rather than being masked.
+fn parse_sentinel_line(line: &str) -> Result<Option<(&str, usize)>, TypedError> {
     let trimmed = line.trim_end_matches(['\n', '\r']);
-    // A line with no non-whitespace char cannot hold a sentinel.
-    let leading_len = trimmed.find(|ch: char| !ch.is_whitespace())?;
-    let (indent, body) = trimmed.split_at_checked(leading_len)?;
+    let leading_len = trimmed
+        .len()
+        .checked_sub(trimmed.trim_start().len())
+        .ok_or(TypedError::ByteOffset)?;
+    let (indent, body) = trimmed
+        .split_at_checked(leading_len)
+        .ok_or(TypedError::ByteOffset)?;
     // Accept both `/// <sentinel>` and `///<sentinel>` forms; the
     // former is what prettyplease emits when the doc string starts with
     // a leading space, the latter without.
-    let after_triple_raw = body.strip_prefix("///")?;
+    let Some(after_triple_raw) = body.strip_prefix("///") else {
+        return Ok(None);
+    };
     let after_triple = after_triple_raw
         .strip_prefix(' ')
         .map_or(after_triple_raw, |value| value);
-    let after_prefix = after_triple.strip_prefix(SENTINEL_INNER_PREFIX)?;
-    let digits = after_prefix.strip_suffix(SENTINEL_INNER_SUFFIX)?;
-    let Ok(idx) = digits.parse::<usize>() else {
-        return None;
+    let Some(after_prefix) = after_triple.strip_prefix(SENTINEL_INNER_PREFIX) else {
+        return Ok(None);
     };
-    Some((indent, idx))
+    let Some(digits) = after_prefix.strip_suffix(SENTINEL_INNER_SUFFIX) else {
+        return Ok(None);
+    };
+    let Ok(idx) = digits.parse::<usize>() else {
+        return Ok(None);
+    };
+    Ok(Some((indent, idx)))
 }
 
 /// Append a `/* pre-migration (rudzio-migrate): … */` block comment
@@ -520,7 +533,7 @@ fn splice_preserved_originals(output: &str, originals: &[String]) -> Result<Stri
         .context("splice_preserved_originals: capacity overflow")?;
     let mut out = String::with_capacity(capacity);
     for line in output.split_inclusive('\n') {
-        if let Some((indent, idx)) = parse_sentinel_line(line)
+        if let Some((indent, idx)) = parse_sentinel_line(line)?
             && let Some(snippet) = originals.get(idx)
         {
             push_block_comment(&mut out, indent, snippet)?;

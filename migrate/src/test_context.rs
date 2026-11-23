@@ -34,6 +34,12 @@ use syn::{ImplItem, Type, Visibility};
 
 use crate::detect::{as_test_context, path_to_string};
 use crate::discovery::Package;
+use crate::errors::TypedError;
+
+#[cfg(any(test, rudzio_test))]
+use rudzio::common::context::{Suite, Test};
+#[cfg(any(test, rudzio_test))]
+use rudzio::runtime::futures::ThreadPool;
 
 /// Plan for a single resolved `#[test_context(Ctx)]` use-site.
 #[derive(Debug, Clone)]
@@ -248,28 +254,30 @@ fn last_segment(path_str: &str) -> String {
 /// Compute `Some("crate::foo::bar")` when `impl_file` maps to a
 /// reachable position in the lib's module tree.
 ///
-/// Returns `None` for impl files under `tests/` or anywhere else
+/// Returns `Ok(None)` for impl files under `tests/` or anywhere else
 /// (e.g. `examples/`, `benches/`) where the test binary's module tree
 /// isn't derivable from the path alone and the user needs to tell us
 /// via a custom `mod` declaration.
-fn infer_module_path(impl_file: &Path, pkg_root: &Path) -> Option<String> {
+fn infer_module_path(impl_file: &Path, pkg_root: &Path) -> Result<Option<String>, TypedError> {
     let Ok(rel) = impl_file.strip_prefix(pkg_root) else {
-        return None;
+        return Ok(None);
     };
     let components: Vec<&str> = rel
         .components()
         .filter_map(|component| component.as_os_str().to_str())
         .collect();
-    let (first, rest) = components.split_first()?;
+    let Some((first, rest)) = components.split_first() else {
+        return Ok(None);
+    };
     if *first != "src" {
-        return None;
+        return Ok(None);
     }
     match rest {
-        [] => None,
-        ["lib.rs" | "main.rs"] => Some("crate".to_owned()),
-        [single] => single
+        [] => Ok(None),
+        ["lib.rs" | "main.rs"] => Ok(Some("crate".to_owned())),
+        [single] => Ok(single
             .strip_suffix(".rs")
-            .map(|stem| format!("crate::{stem}")),
+            .map(|stem| format!("crate::{stem}"))),
         deeper => render_deeper_module_path(deeper),
     }
 }
@@ -296,23 +304,36 @@ fn render_visibility(vis: Option<&Visibility>) -> String {
 }
 
 /// Render `crate::a::b::c` for a module whose impl file lies deeper
-/// than the lib root (the components after `src/`). Returns `None` when
-/// the leaf doesn't end in `.rs`.
-fn render_deeper_module_path(components: &[&str]) -> Option<String> {
+/// than the lib root (the components after `src/`). Returns `Ok(None)`
+/// when the leaf doesn't end in `.rs`.
+///
+/// The `len - 1` "last index" arithmetic is `checked_sub` + `?`, so an
+/// (in-practice unreachable — callers only pass `deeper` slices of
+/// length ≥ 2) empty slice surfaces as [`TypedError::ByteOffset`]
+/// instead of being masked.
+fn render_deeper_module_path(components: &[&str]) -> Result<Option<String>, TypedError> {
     let mut segments: Vec<String> = Vec::new();
-    if let Some((leaf, dirs)) = components.split_last() {
-        for dir in dirs {
-            segments.push((*dir).to_owned());
-        }
-        if *leaf != "mod.rs" {
-            let stem = leaf.strip_suffix(".rs")?;
+    let last_idx = components
+        .len()
+        .checked_sub(1)
+        .ok_or(TypedError::ByteOffset)?;
+    for (idx, comp) in components.iter().enumerate() {
+        if idx == last_idx {
+            if *comp == "mod.rs" {
+                break;
+            }
+            let Some(stem) = comp.strip_suffix(".rs") else {
+                return Ok(None);
+            };
             segments.push(stem.to_owned());
+        } else {
+            segments.push((*comp).to_owned());
         }
     }
     if segments.is_empty() {
-        Some("crate".to_owned())
+        Ok(Some("crate".to_owned()))
     } else {
-        Some(format!("crate::{}", segments.join("::")))
+        Ok(Some(format!("crate::{}", segments.join("::"))))
     }
 }
 
@@ -349,7 +370,7 @@ fn resolve_package(pkg: &Package, resolver: &mut Resolver) -> Result<()> {
                 let ctx_ident = last_segment(key);
                 let bridge_ident = format!("{ctx_ident}RudzioBridge");
                 let suite_ident = format!("{ctx_ident}RudzioSuite");
-                let module_path = infer_module_path(impl_file, &pkg.root);
+                let module_path = infer_module_path(impl_file, &pkg.root)?;
                 let visibility = render_visibility(ctx_visibility.get(&ctx_ident));
                 let plan = Plan {
                     bridge_ident,
@@ -519,4 +540,35 @@ where
 }}
 "
     )
+}
+
+#[cfg(any(test, rudzio_test))]
+#[rudzio::suite([(runtime = ThreadPool::new, suite = Suite, test = Test)])]
+mod tests {
+    use super::{Test, TypedError, render_deeper_module_path};
+
+    #[rudzio::test]
+    async fn render_deeper_module_path_empty_slice_reports_overflow(
+        _ctx: &Test,
+    ) -> anyhow::Result<()> {
+        // `len - 1` on an empty slice underflows; surfaced as a typed
+        // error rather than a saturating floor.
+        anyhow::ensure!(matches!(
+            render_deeper_module_path(&[]),
+            Err(TypedError::ByteOffset)
+        ));
+        Ok(())
+    }
+
+    #[rudzio::test]
+    async fn render_deeper_module_path_maps_leaf_and_dirs(_ctx: &Test) -> anyhow::Result<()> {
+        anyhow::ensure!(
+            render_deeper_module_path(&["a", "b.rs"])? == Some("crate::a::b".to_owned())
+        );
+        anyhow::ensure!(
+            render_deeper_module_path(&["a", "mod.rs"])? == Some("crate::a".to_owned())
+        );
+        anyhow::ensure!(render_deeper_module_path(&["a", "b"])? == None);
+        Ok(())
+    }
 }
