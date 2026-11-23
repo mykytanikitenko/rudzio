@@ -6,9 +6,11 @@
 # needs a newer nightly (and update the matching `RUDZIO_NIGHTLY_TOOLCHAIN`
 # export in flake.nix).
 #
-# This is a SEPARATE file from rust-toolchain.toml (stable 1.100.0) because
-# rustup auto-selects a single directory toolchain file; the nightly channel
-# is selected explicitly via `cargo +nightly-2026-10-29` in the recipe.
+# This is a SEPARATE file from rust-toolchain.toml (stable 1.100.0) because a
+# single directory toolchain file can only pin one channel. The stable file
+# (rust-toolchain.toml) is auto-selected; this nightly file is read explicitly
+# by flake.nix via `rust-bin.fromRustupToolchainFile` and exposed to the
+# `just check-minimal-versions` recipe through `RUDZIO_NIGHTLY_CARGO`.
 [toolchain]
 channel = "nightly-2026-10-29"
 components = ["rustfmt", "clippy", "rust-src"]
