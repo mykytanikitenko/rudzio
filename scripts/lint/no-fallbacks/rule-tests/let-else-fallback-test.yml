@@ -1,0 +1,18 @@
+id: let-else-fallback
+valid:
+  - "let Some(v) = opt else { return Err(e) };"
+  - "let Some(v) = opt else { bail!(\"missing\") };"
+  - "let Some(v) = opt else { anyhow::bail!(\"missing\") };"
+  - "let Some(v) = opt else { unreachable!() };"
+  - "let Some(v) = opt else { return None };"
+  - "let Ok(v) = r else { continue };"
+  - "let Ok(v) = r else { break };"
+  - "let Some(v) = opt else { return };"
+  - "let Some(v) = opt else { return false };"
+  - "let Some(v) = opt else { return Vec::new() };"
+  - "let Some(v) = get().ok_or(Error::Missing)? else { return Err(e) };"
+invalid:
+  - "let Some(raw) = env.get(K) else { return Ok(Vec::new()) };"
+  - "let Some(v) = opt else { return Ok(()) };"
+  - "let Some(v) = opt else { return Ok(None) };"
+  - "let Some(v) = opt else { return Ok(false) };"

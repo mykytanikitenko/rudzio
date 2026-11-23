@@ -1,0 +1,10 @@
+id: or-pattern-discard
+valid:
+  - "match r { Ok(v) => v, Ok(_) | Err(e) => Err(e) }"
+  - "match r { Ok(v) => v, Ok(_) | Err(_) => bail!(\"boom\") }"
+  - "match r { Ok(v) => v, Ok(_) | Err(_) => unreachable!() }"
+  - "match r { Ok(v) => v, Ok(_) | Err(_) => return Err(e) }"
+invalid:
+  - "match r { Ok(v) => v, Ok(_) | Err(_) => Ok(None) }"
+  - "match r { Ok(v) => v, Ok(_) | Err(_) => None }"
+  - "match r { Ok(v) => v, Err(_) | Ok(_) => Ok(None) }"

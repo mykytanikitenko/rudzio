@@ -1,0 +1,22 @@
+id: or-pattern-discard
+language: Rust
+severity: error
+message: "an `Ok(..) | Err(..)` arm treats success and failure identically and returns a non-propagating value; handle `Err` separately and propagate it (return `Err(..)`, `bail!`, or use `?`)"
+rule:
+  all:
+    - kind: match_arm
+    - any:
+        - regex: '^Ok\s*\([^)]*\)\s*\|\s*Err\s*\('
+        - regex: '^Err\s*\([^)]*\)\s*\|\s*Ok\s*\('
+    - not:
+        has:
+          field: value
+          any:
+            - kind: try_expression
+            - pattern: "return Err($$$)"
+            - pattern: "Err($$$)"
+            - pattern: "bail!($$$)"
+            - pattern: "panic!($$$)"
+            - pattern: "unreachable!($$$)"
+            - pattern: "todo!($$$)"
+            - pattern: "unimplemented!($$$)"
