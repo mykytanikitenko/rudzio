@@ -57,12 +57,18 @@ check-udeps:
 # `-Z minimal-versions` would also force unrelated transitive crates to
 # their own minimal versions and report breakage we do not control.
 #
+# The nightly binary comes from `$RUDZIO_NIGHTLY_CARGO` (a rust-overlay
+# `fromRustupToolchainFile ./rust-toolchain-nightly.toml` derivation exposed
+# by flake.nix) rather than `cargo +nightly` — there is no rustup in the
+# devShell, so the `+` channel selector cannot resolve. Fall back to the
+# ambient `cargo` when the env var is unset (e.g. outside `nix develop`).
+#
 # The throwaway copy keeps the repo's Cargo.lock untouched: a fresh lock is
 # resolved inside `$tmp`, so this gate never mutates the checked-in lock.
 check-minimal-versions:
     #!/usr/bin/env bash
     set -euo pipefail
-    NIGHTLY="${RUDZIO_NIGHTLY_TOOLCHAIN:-nightly-2026-10-29}"
+    NIGHTLY_CARGO="${RUDZIO_NIGHTLY_CARGO:-cargo}"
     tmp="$(mktemp -d)"
     trap 'rm -rf "$tmp"' EXIT
     # Copy tracked sources (excludes target/, .git, and nix caches) into the
@@ -72,7 +78,7 @@ check-minimal-versions:
     cd "$tmp"
     # `-Z direct-minimal-versions` resolves each direct dep to its `^` floor
     # and writes a NEW Cargo.lock inside the copy; the repo's lock is intact.
-    cargo "+$NIGHTLY" -Z direct-minimal-versions check --workspace --all-features --all-targets
+    "$NIGHTLY_CARGO" -Z direct-minimal-versions check --workspace --all-features --all-targets
 
 # Run all custom code-audit linters under `linters/`.
 #

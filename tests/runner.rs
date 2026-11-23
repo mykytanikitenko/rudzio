@@ -287,8 +287,7 @@ mod config_parser {
             process::id(),
             SystemTime::now()
                 .duration_since(UNIX_EPOCH)
-                .map(|elapsed| elapsed.as_nanos())
-                .unwrap_or_default(),
+                .map_or_default(|elapsed| elapsed.as_nanos()),
         ));
         let writer = LogfileWriter::open(Some(&path));
         anyhow::ensure!(
@@ -693,8 +692,7 @@ mod config_parser {
             process::id(),
             SystemTime::now()
                 .duration_since(UNIX_EPOCH)
-                .map(|elapsed| elapsed.as_nanos())
-                .unwrap_or_default(),
+                .map_or_default(|elapsed| elapsed.as_nanos()),
         ));
         fs::write(&path, "stale content from a previous run\n")?;
         let writer = LogfileWriter::open(Some(&path));

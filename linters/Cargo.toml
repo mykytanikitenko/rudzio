@@ -24,7 +24,7 @@ edition = "2024"
 publish = false
 
 [workspace.dependencies]
-anyhow = "=1.0.104"
+anyhow = "=1.0.105"
 proc-macro2 = { version = "=1.0.107", features = ["span-locations"] }
 quote = "=1.0.47"
 serde = { version = "=1.0.229", features = ["derive"] }

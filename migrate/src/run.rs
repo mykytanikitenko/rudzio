@@ -26,7 +26,6 @@ const TESTS_MAIN_EXISTS_WARNING: &str = "tests/main.rs already exists; leaving i
 
 /// Drive the migrator using the ambient process argv.
 #[inline]
-#[must_use]
 pub fn entry() -> ExitCode {
     entry_with_args(env::args().collect())
 }
@@ -35,7 +34,6 @@ pub fn entry() -> ExitCode {
 /// the `cargo-rudzio migrate` subcommand) can drive the migrator
 /// without relying on the ambient process argv.
 #[inline]
-#[must_use]
 pub fn entry_with_args(args: Vec<String>) -> ExitCode {
     let parsed = match cli::parse(args) {
         Ok(parsed_cli) => parsed_cli,

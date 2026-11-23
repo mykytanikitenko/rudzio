@@ -6,6 +6,14 @@
     # Includes: fish, starship, atuin, sccache, just, taplo, nixfmt, jq, podman
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     flake-utils.url = "github:numtide/flake-utils";
+    # Rust toolchains (stable + nightly) provided as pre-built derivations
+    # rather than `pkgs.rustup`, so the `rust-toolchain.toml` pin is actually
+    # honoured (rustup would defer to a network install at first use and the
+    # default nix cargo 1.95 would otherwise win on PATH).
+    rust-overlay = {
+      url = "github:oxalica/rust-overlay";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     # Opencode with pre-built binaries (auto-updating)
     opencode-flake = {
       url = "github:dan-online/opencode-nix";
@@ -17,30 +25,40 @@
       self,
       nixpkgs,
       flake-utils,
+      rust-overlay,
       opencode-flake,
       ...
     }:
     flake-utils.lib.eachDefaultSystem (
       system:
       let
+        overlays = [ rust-overlay.overlays.default ];
         pkgs = import nixpkgs {
           inherit system;
+          overlays = overlays;
           config.allowUnsupportedSystem = true;
         };
         opencode-pkg = opencode-flake.packages.${system}.opencode;
         isDarwin = pkgs.stdenv.isDarwin;
+
+        # Stable Rust toolchain, pinned via rust-toolchain.toml (1.100.0).
+        # `fromRustupToolchainFile` honours the `components` list (rustfmt,
+        # clippy, rust-src, rust-analyzer, llvm-tools) so cargo, clippy,
+        # rustfmt, rust-analyzer and the llvm-tools needed by cargo-llvm-cov
+        # all come from the same pinned toolchain.
+        stableToolchain = pkgs.rust-bin.fromRustupToolchainFile ./rust-toolchain.toml;
+
+        # Nightly toolchain for `just check-minimal-versions`, pinned via
+        # rust-toolchain-nightly.toml (nightly-2026-10-29). Exposed as a
+        # distinct binary (RUDZIO_NIGHTLY_CARGO) instead of `cargo +nightly`
+        # because there is no rustup to resolve the `+` channel selector.
+        nightlyToolchain = pkgs.rust-bin.fromRustupToolchainFile ./rust-toolchain-nightly.toml;
       in
       {
         devShells.default = pkgs.mkShell {
           buildInputs = [
-            # Rust toolchain (managed by rustup, pinned via rust-toolchain.toml)
-            pkgs.rustup
-
-            # Pinned nightly for `just check-minimal-versions` (REL020-DEPRANGES).
-            # The exact date is pinned in rust-toolchain-nightly.toml; rustup
-            # provides the toolchain (same mechanism as the stable 1.99.1 pin).
-            # `RUDZIO_NIGHTLY_TOOLCHAIN` keeps the recipe and shell in lockstep
-            # — no floating "latest".
+            # Stable Rust toolchain (1.100.0), pinned via rust-toolchain.toml.
+            stableToolchain
 
             # Task runner
             pkgs.just
@@ -53,8 +71,9 @@
             pkgs.sccache
 
             # LLVM source-based coverage (`just coverage`); the backing
-            # llvm-cov/llvm-profdata binaries come from the rustup-managed
-            # `llvm-tools` component pinned via rust-toolchain.toml.
+            # llvm-cov/llvm-profdata binaries come from the `llvm-tools`
+            # component of `stableToolchain` (pinned via rust-toolchain.toml),
+            # resolved through `rustc --print sysroot` by cargo-llvm-cov.
             pkgs.cargo-llvm-cov
 
             # Security + policy auditors required by `just ci` aggregate
@@ -90,9 +109,13 @@
             export SCCACHE_DIRECT=true
             export SCCACHE_COMPRESS=true
 
-            # Pinned nightly channel for `just check-minimal-versions`
-            # (REL020-DEPRANGES). Must match rust-toolchain-nightly.toml.
+            # Pinned nightly for `just check-minimal-versions` (REL020-DEPRANGES).
+            # The exact date is pinned in rust-toolchain-nightly.toml and
+            # `RUDZIO_NIGHTLY_TOOLCHAIN` keeps the human-readable date in
+            # lockstep with it. `RUDZIO_NIGHTLY_CARGO` points the recipe at
+            # the nightly cargo binary (no rustup `+` selector).
             export RUDZIO_NIGHTLY_TOOLCHAIN="nightly-2026-10-29"
+            export RUDZIO_NIGHTLY_CARGO="${nightlyToolchain}/bin/cargo"
 
             # Stamp the source revision into the cargo-rudzio binary so a
             # build from a git-less source tree (nix store copy, tarball)

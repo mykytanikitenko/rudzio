@@ -127,15 +127,20 @@ where
     F: FnOnce() -> T,
 {
     struct Restore {
-        prev: Option<String>,
+        prev: Option<std::ffi::OsString>,
     }
     impl Drop for Restore {
         fn drop(&mut self) {
             apply_cargo_offline(self.prev.as_deref());
         }
     }
-    let prev = env::var("CARGO_NET_OFFLINE").ok();
-    apply_cargo_offline(Some("true"));
+    // `var_os` (not `var`) returns the raw value as `Option<OsString>` with
+    // no UTF-8 error to swallow: an unset var is `None` (normal), while a set
+    // var is faithfully captured byte-for-byte so the restore is exact. The
+    // previous `.ok()` on `env::var` silently discarded a non-UTF-8 value and
+    // then restored nothing — a real silent failure the linter rightly flags.
+    let prev = env::var_os("CARGO_NET_OFFLINE");
+    apply_cargo_offline(Some(std::ffi::OsStr::new("true")));
     let _guard = Restore { prev };
     body()
 }
@@ -152,7 +157,7 @@ where
 /// call `with_cargo_offline` around an in-process `plan_from_manifest`
 /// / `cargo metadata` call, and the restore runs on the same thread
 /// that set the value. No concurrent env reader exists.
-fn apply_cargo_offline(value: Option<&str>) {
+fn apply_cargo_offline(value: Option<&std::ffi::OsStr>) {
     #[expect(
         unsafe_code,
         reason = "single-threaded env-guard: set/remove happen on the same thread around a synchronous body, no concurrent env reader"

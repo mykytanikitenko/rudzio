@@ -51,7 +51,7 @@ rudzio = { path = "..", features = [
   "runtime-smol",
   "runtime-monoio",
 ] }
-anyhow = "=1.0.104"
+anyhow = "=1.0.105"
 
 [[test]]
 name = "main"

@@ -1460,7 +1460,6 @@ fn spawn_watchdogs(config: &Config, root_token: &CancellationToken) {
     }
 }
 
-#[must_use]
 #[inline]
 pub fn run(cargo: CargoMeta) -> ExitCode {
     // Default `RUST_BACKTRACE=full` (and `RUST_LIB_BACKTRACE`) **only
