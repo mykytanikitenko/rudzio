@@ -49,9 +49,9 @@ enum AttrAction {
 /// caller can mark the file as changed when at least one fired.
 #[non_exhaustive]
 struct CfgAttrTestRewriter {
-    /// Number of attributes successfully broadened. The caller treats
-    /// any non-zero value as "this file changed".
-    rewrites: usize,
+    /// True once at least one attribute was broadened. The caller
+    /// treats it as "this file changed".
+    rewrote_any: bool,
 }
 
 /// Outcome of running [`apply_to_file`] over a single source file.
@@ -90,7 +90,7 @@ struct Rewriter<'res, 'rep> {
     /// be attributed to a real on-disk location.
     file_path: PathBuf,
     /// Forced runtimes observed on converted file-scope test fns
-    /// (`mod_depth` == 0 at conversion time). Used to pick the runtime
+    /// (`mod_stack` empty at conversion time). Used to pick the runtime
     /// for the synthesised wrapping mod in the post-pass: if every
     /// file-scope fn agrees, honor that choice; otherwise fall back
     /// to `--runtime`.
@@ -102,9 +102,9 @@ struct Rewriter<'res, 'rep> {
     /// fn sigs were already rewritten to take `&mut CtxBridge`, so
     /// falling back to common types would produce a type mismatch.
     file_scope_test_context_plan: Option<TestContextPlan>,
-    /// Depth of the current `mod { ... }` nesting relative to the file
-    /// root. 0 means top-level (file scope).
-    mod_depth: usize,
+    /// Names of the `mod { ... }` blocks currently being walked,
+    /// outermost first. Empty means top-level (file scope).
+    mod_stack: Vec<Ident>,
     /// True when the caller asked to keep the pre-rewrite source of
     /// every converted fn as a doc-comment sentinel.
     preserve_originals: bool,
@@ -237,7 +237,7 @@ impl Rewriter<'_, '_> {
                 ),
             ])]
         };
-        let mut child_items: Vec<Item> = Vec::with_capacity(fns.len().checked_add(2).unwrap_or(0));
+        let mut child_items: Vec<Item> = Vec::with_capacity(fns.len());
         child_items.push(syn::parse_quote! {
             use super::*;
         });
@@ -530,19 +530,19 @@ impl Rewriter<'_, '_> {
         let _stripped: bool = self.strip_companion_test_attrs(&mut func.attrs);
         if let Some(plan) = resolved_plan.as_ref() {
             rewrite_ctx_param_to_bridge(func, &plan.ctx_ident, &plan.bridge_ident);
-            if self.mod_depth == 0 && self.file_scope_test_context_plan.is_none() {
+            if self.mod_stack.is_empty() && self.file_scope_test_context_plan.is_none() {
                 self.file_scope_test_context_plan = Some(plan.clone());
             }
         }
         self.apply_signature_rewrite(func, had_resolved_test_context);
 
         // Pick the runtime: forced by detected kind > file's default.
-        let runtime = detected
-            .kind
-            .forced_runtime()
-            .unwrap_or(self.default_runtime);
+        let runtime = match detected.kind.forced_runtime() {
+            Some(forced) => forced,
+            None => self.default_runtime,
+        };
         let _: bool = self.rewrite.runtimes_used.insert(runtime);
-        if self.mod_depth == 0
+        if self.mod_stack.is_empty()
             && let Some(forced) = detected.kind.forced_runtime()
         {
             let _: bool = self.file_scope_runtimes.insert(forced);
@@ -614,7 +614,10 @@ impl Rewriter<'_, '_> {
         // forces the same runtime (e.g. all `#[tokio::test(flavor = ...)]`
         // with the same flavor), honor that unanimous choice;
         // otherwise fall back to `--runtime`.
-        let runtime = unanimous_inner_runtime(module).unwrap_or(self.default_runtime);
+        let runtime = match unanimous_inner_runtime(module) {
+            Some(unanimous) => unanimous,
+            None => self.default_runtime,
+        };
         let runtime_path = make_static_path(runtime.suite_path());
 
         // Mixed-context handling: when a single `mod tests` holds both
@@ -694,7 +697,7 @@ impl Rewriter<'_, '_> {
     fn warn_span(&mut self, span: Span, message: impl Into<String>) {
         let range = span.byte_range();
         let offset = range.start;
-        let len = range.end.saturating_sub(range.start);
+        let len = range.len();
         self.report.warn_with_span(
             self.file_path.clone(),
             span.start().line,
@@ -734,14 +737,12 @@ impl Rewriter<'_, '_> {
         }
         fns.reverse();
 
-        let runtime = if self.file_scope_runtimes.len() == 1 {
-            self.file_scope_runtimes
-                .iter()
-                .next()
-                .copied()
-                .unwrap_or(self.default_runtime)
-        } else {
-            self.default_runtime
+        // Honor the file-scope runtime only when exactly one distinct
+        // forced runtime was observed; zero or several -> `--runtime`.
+        let mut forced_runtimes = self.file_scope_runtimes.iter().copied();
+        let runtime = match (forced_runtimes.next(), forced_runtimes.next()) {
+            (Some(only), None) => only,
+            (Some(_), Some(_)) | (None, _) => self.default_runtime,
         };
         let runtime_path = make_static_path(runtime.suite_path());
         // If any of the wrapped fns had a resolved `#[test_context(T)]`,
@@ -781,8 +782,7 @@ impl Rewriter<'_, '_> {
             })
             .collect();
 
-        let mut synth_items: Vec<Item> =
-            Vec::with_capacity(cleaned_fns.len().checked_add(3).unwrap_or(0));
+        let mut synth_items: Vec<Item> = Vec::with_capacity(cleaned_fns.len());
         synth_items.push(syn::parse_quote! {
             use super::*;
         });
@@ -828,7 +828,7 @@ impl VisitMut for CfgAttrTestRewriter {
     #[inline]
     fn visit_attribute_mut(&mut self, i: &mut Attribute) {
         if rewrite_cfg_attr_test_attr(i) {
-            self.rewrites = self.rewrites.saturating_add(1);
+            self.rewrote_any = true;
         }
         visit_mut::visit_attribute_mut(self, i);
     }
@@ -876,9 +876,9 @@ impl VisitMut for Rewriter<'_, '_> {
     #[inline]
     fn visit_item_mod_mut(&mut self, i: &mut ItemMod) {
         self.try_promote_cfg_test_mod(i);
-        self.mod_depth = self.mod_depth.saturating_add(1);
+        self.mod_stack.push(i.ident.clone());
         visit_mut::visit_item_mod_mut(self, i);
-        self.mod_depth = self.mod_depth.saturating_sub(1);
+        let _popped: Option<Ident> = self.mod_stack.pop();
         prune_unused_test_context_import(i);
         if self.stripped_any_test_context_attr
             && let Some((_, items)) = &mut i.content
@@ -910,7 +910,7 @@ pub fn apply(
         file_path: file_path.to_path_buf(),
         file_scope_runtimes: BTreeSet::new(),
         file_scope_test_context_plan: None,
-        mod_depth: 0,
+        mod_stack: Vec::new(),
         preserve_originals,
         report,
         rewrite: Outcome {
@@ -924,8 +924,7 @@ pub fn apply(
         test_contexts,
     };
     walker.visit_file_mut(file);
-    let cfg_attr_rewrites = rewrite_cfg_attr_test_in_file(file);
-    if cfg_attr_rewrites > 0 {
+    if rewrite_cfg_attr_test_in_file(file) {
         walker.rewrite.changed = true;
     }
     walker.rewrite
@@ -1165,14 +1164,15 @@ fn is_cfg_test_attr(attr: &Attribute) -> bool {
 /// `tests/<suite>/mod.rs`. Anything deeper is a submodule and inherits
 /// its main from the root via `mod` declarations.
 fn is_tests_binary_root(path: &Path) -> bool {
-    let mut components: Vec<&OsStr> = path.components().map(Component::as_os_str).collect();
-    let Some(tests_idx) = components
-        .iter()
-        .position(|seg| *seg == OsStr::new("tests"))
-    else {
+    let components: Vec<&OsStr> = path.components().map(Component::as_os_str).collect();
+    if !components.iter().any(|seg| *seg == OsStr::new("tests")) {
         return false;
-    };
-    let rel = components.split_off(tests_idx.checked_add(1).unwrap_or(0));
+    }
+    let rel: Vec<&OsStr> = components
+        .into_iter()
+        .skip_while(|seg| *seg != OsStr::new("tests"))
+        .skip(1)
+        .collect();
     // `tests/<stem>.rs`: exactly one `.rs` component after `tests/`.
     if let [single] = rel.as_slice() {
         return Path::new(single).extension().is_some_and(|ext| ext == "rs");
@@ -1210,7 +1210,7 @@ fn item_is_fn_main(item: &Item) -> bool {
 /// suffix for split-child module names (`tests_with_db_ctx`).
 fn last_segment_snake(path: &str) -> String {
     let last = path.rsplit("::").next().map_or(path, |segment| segment);
-    let mut out = String::with_capacity(last.len().checked_add(4).unwrap_or(0));
+    let mut out = String::with_capacity(last.len());
     for (i, ch) in last.chars().enumerate() {
         if ch.is_ascii_uppercase() {
             if i > 0 {
@@ -1351,12 +1351,12 @@ fn rewrite_cfg_attr_test_attr(attr: &mut Attribute) -> bool {
 /// Only the bare `cfg_attr(test, ...)` shape is rewritten. Compound
 /// predicates (`all(test, ...)`, `any(test, ...)`, feature gates) are
 /// left alone — same v1-scope policy as
-/// [`rewrite_cfg_test_to_cfg_any`]. Returns the number of attributes
+/// [`rewrite_cfg_test_to_cfg_any`]. Returns whether any attribute was
 /// rewritten so the caller can mark the file as changed.
-fn rewrite_cfg_attr_test_in_file(file: &mut syn::File) -> usize {
-    let mut walker = CfgAttrTestRewriter { rewrites: 0 };
+fn rewrite_cfg_attr_test_in_file(file: &mut syn::File) -> bool {
+    let mut walker = CfgAttrTestRewriter { rewrote_any: false };
     walker.visit_file_mut(file);
-    walker.rewrites
+    walker.rewrote_any
 }
 
 /// Rewrite every bare `#[cfg(test)]` in `attrs` to
