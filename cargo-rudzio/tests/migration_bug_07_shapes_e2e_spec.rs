@@ -210,18 +210,7 @@ mod tests {
         anyhow::ensure!(output.status.success(), "expected exit 0, output:\n{text}");
         assert_summary(
             &text,
-            RunSummary {
-                passed: 1,
-                failed: 0,
-                panicked: 0,
-                timed_out: 0,
-                cancelled: 0,
-                ignored: 0,
-                teardown_failed: 0,
-                measured: 0,
-                total: 1,
-                filtered_out: 0,
-            },
+            RunSummary::builder().passed(1).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(1).filtered_out(0).build()?,
         )?;
         assert_exact_test_names(&text, &["selfmod::x::self_named_shape_answer"])?;
         Ok(())
@@ -240,18 +229,7 @@ mod tests {
         anyhow::ensure!(output.status.success(), "expected exit 0, output:\n{text}");
         assert_summary(
             &text,
-            RunSummary {
-                passed: 1,
-                failed: 0,
-                panicked: 0,
-                timed_out: 0,
-                cancelled: 0,
-                ignored: 0,
-                teardown_failed: 0,
-                measured: 0,
-                total: 1,
-                filtered_out: 0,
-            },
+            RunSummary::builder().passed(1).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(1).filtered_out(0).build()?,
         )?;
         assert_exact_test_names(&text, &["selfmod::x::self_named_shape_answer"])?;
         Ok(())

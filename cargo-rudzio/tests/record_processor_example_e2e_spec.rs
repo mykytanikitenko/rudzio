@@ -33,10 +33,10 @@ use cargo_rudzio_test_helpers::{
 use rudzio::runtime::tokio::Multithread as TokioMultithread;
 
 /// The vendored example workspace, relative to the repo root.
-fn example_workspace() -> PathBuf {
-    repo_root()
+fn example_workspace() -> anyhow::Result<PathBuf> {
+    Ok(repo_root()?
         .join("example-projects")
-        .join("record-processor")
+        .join("record-processor"))
 }
 
 /// Spawn `cargo rudzio test` against `root` with the isolated cargo env.
@@ -70,7 +70,7 @@ mod tests {
     fn vendored_record_processor_runs_full_suite_green(
         ctx: &IsolatedCargoTest,
     ) -> anyhow::Result<()> {
-        let root = example_workspace();
+        let root = example_workspace()?;
 
         let output = run_cargo_rudzio(&root, ctx.cargo_home(), ctx.cargo_target_dir())?;
         let text = combined_output(&output);
@@ -80,18 +80,7 @@ mod tests {
         );
         assert_summary(
             &text,
-            RunSummary {
-                passed: 158,
-                failed: 0,
-                panicked: 0,
-                timed_out: 0,
-                cancelled: 0,
-                ignored: 0,
-                teardown_failed: 0,
-                measured: 0,
-                total: 158,
-                filtered_out: 0,
-            },
+            RunSummary::builder().passed(158).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(158).filtered_out(0).build()?,
         )?;
         Ok(())
     }

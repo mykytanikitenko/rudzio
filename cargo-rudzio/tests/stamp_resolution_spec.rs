@@ -27,7 +27,7 @@ const VERSION_KEY: &str = "CARGO_RUDZIO_BUILD_VERSION";
 
 /// Compile the real `build.rs` into `dir` and return the executable path.
 fn compile_build_script(dir: &Path) -> anyhow::Result<PathBuf> {
-    let source = repo_root().join("cargo-rudzio").join("build.rs");
+    let source = repo_root()?.join("cargo-rudzio").join("build.rs");
     let exe = dir.join("stamp_build_script");
     let rustc = env::var_os("RUSTC").unwrap_or_else(|| "rustc".into());
     let output = Command::new(rustc)
@@ -112,7 +112,7 @@ mod tests {
         let exe = compile_build_script(ctx.suite_tempdir())?;
         let got = run_script(
             &exe,
-            &repo_root().join("cargo-rudzio"),
+            &repo_root()?.join("cargo-rudzio"),
             "7.8.9",
             &[
                 ("CARGO_RUDZIO_BUILD_GIT_HEAD", OVERRIDE_SHA),
@@ -128,12 +128,11 @@ mod tests {
 
     #[rudzio::test]
     fn git_is_used_without_override(ctx: &IsolatedCargoTest) -> anyhow::Result<()> {
-        let head = current_git_head()
-            .ok_or_else(|| anyhow::anyhow!("checkout has no resolvable git HEAD"))?;
+        let head = current_git_head()?;
         let exe = compile_build_script(ctx.suite_tempdir())?;
         let got = run_script(
             &exe,
-            &repo_root().join("cargo-rudzio"),
+            &repo_root()?.join("cargo-rudzio"),
             "0.2.0",
             &[("CARGO_RUDZIO_BUILD_GIT_DIRTY", "clean")],
         )?;
@@ -146,12 +145,11 @@ mod tests {
 
     #[rudzio::test]
     fn empty_override_falls_through_to_git(ctx: &IsolatedCargoTest) -> anyhow::Result<()> {
-        let head = current_git_head()
-            .ok_or_else(|| anyhow::anyhow!("checkout has no resolvable git HEAD"))?;
+        let head = current_git_head()?;
         let exe = compile_build_script(ctx.suite_tempdir())?;
         let got = run_script(
             &exe,
-            &repo_root().join("cargo-rudzio"),
+            &repo_root()?.join("cargo-rudzio"),
             "0.2.0",
             &[
                 ("CARGO_RUDZIO_BUILD_GIT_HEAD", "  "),

@@ -68,17 +68,16 @@ use rudzio::runtime::tokio::Multithread;
 /// The checkout's real HEAD SHA, used as the `rev` pin so the git dependency
 /// builds the rudzio code under test rather than a published version.
 fn rudzio_git_rev() -> anyhow::Result<String> {
-    current_git_head()
-        .ok_or_else(|| anyhow::anyhow!("git HEAD must resolve for a faithful git-dep repro"))
+    current_git_head().map_err(anyhow::Error::from)
 }
 
 /// The absolute `file://` git URL for the rudzio repo this test lives in.
-fn rudzio_git_url() -> String {
-    format!("file://{}", repo_root().display())
+fn rudzio_git_url() -> anyhow::Result<String> {
+    Ok(format!("file://{}", repo_root()?.display()))
 }
 
 /// Materialise the operator's exact `lexer` workspace under `parent/workspace`.
-fn write_fixture(parent: &Path, rev: &str) -> io::Result<PathBuf> {
+fn write_fixture(parent: &Path, rev: &str) -> anyhow::Result<PathBuf> {
     let root = parent.join("workspace");
     let lexer = root.join("crates").join("lexer");
     fs::create_dir_all(lexer.join("src"))?;
@@ -91,7 +90,7 @@ fn write_fixture(parent: &Path, rev: &str) -> io::Result<PathBuf> {
         "[build]\nbuild-dir = \"tmp/build-dir\"\n",
     )?;
 
-    let git_url = rudzio_git_url();
+    let git_url = rudzio_git_url()?;
     fs::write(
         root.join("Cargo.toml"),
         format!(
@@ -353,18 +352,7 @@ mod tests {
         );
         assert_summary(
             &text,
-            RunSummary {
-                passed: 4,
-                failed: 0,
-                panicked: 0,
-                timed_out: 0,
-                cancelled: 0,
-                ignored: 0,
-                teardown_failed: 0,
-                measured: 0,
-                total: 4,
-                filtered_out: 0,
-            },
+            RunSummary::builder().passed(4).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(4).filtered_out(0).build()?,
         )?;
         assert_exact_test_names(
             &text,
@@ -400,18 +388,7 @@ mod tests {
         );
         assert_summary(
             &text,
-            RunSummary {
-                passed: 4,
-                failed: 0,
-                panicked: 0,
-                timed_out: 0,
-                cancelled: 0,
-                ignored: 0,
-                teardown_failed: 0,
-                measured: 0,
-                total: 4,
-                filtered_out: 0,
-            },
+            RunSummary::builder().passed(4).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(4).filtered_out(0).build()?,
         )?;
         assert_exact_test_names(
             &text,

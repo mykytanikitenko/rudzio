@@ -63,14 +63,13 @@ use tempfile::TempDir;
 /// the operator's shape without requiring network access. The `rev` pin
 /// is the checkout's real HEAD so any future full-subprocess run (not
 /// just `cargo metadata --no-deps`) resolves to a real commit.
-fn rudzio_git_url() -> String {
-    format!("file://{}", repo_root().display())
+fn rudzio_git_url() -> anyhow::Result<String> {
+    Ok(format!("file://{}", repo_root()?.display()))
 }
 
 /// The checkout's real HEAD SHA, used as the `rev` pin.
 fn rudzio_git_rev() -> anyhow::Result<String> {
-    current_git_head()
-        .ok_or_else(|| anyhow::anyhow!("git HEAD must resolve for a faithful git-dep repro"))
+    current_git_head().map_err(anyhow::Error::from)
 }
 
 /// Materialise a synthetic single-member workspace at `root` whose
@@ -148,7 +147,7 @@ mod tests {
     /// fixture and return `(workspace_root, out_dir)`.
     fn drive_pipeline() -> anyhow::Result<(TempDir, PathBuf)> {
         let temp = tempfile::tempdir()?;
-        let git_url = rudzio_git_url();
+        let git_url = rudzio_git_url()?;
         let rev = rudzio_git_rev()?;
         write_fixture(temp.path(), &git_url, &rev)?;
         let manifest = temp.path().join("Cargo.toml");
@@ -160,7 +159,7 @@ mod tests {
 
     #[rudzio::test]
     fn bridge_preserves_git_rev_on_direct_git_rudzio_dependency() -> anyhow::Result<()> {
-        let git_url = rudzio_git_url();
+        let git_url = rudzio_git_url()?;
         let rev = rudzio_git_rev()?;
         let (_temp, out_dir) = drive_pipeline()?;
         let bridge = out_dir.join("members").join("consumer").join("Cargo.toml");

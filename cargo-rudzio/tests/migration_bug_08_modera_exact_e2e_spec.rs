@@ -336,8 +336,7 @@ mod tests {
         ctx: &IsolatedCargoTest,
     ) -> anyhow::Result<()> {
         let workspace = ctx.suite_tempdir().join("modera-exact");
-        let git_rev = current_git_head()
-            .ok_or_else(|| anyhow::anyhow!("git HEAD must resolve for a faithful git-dep repro"))?;
+        let git_rev = current_git_head().map_err(anyhow::Error::from)?;
         write_modera_crate(&workspace, &git_rev)?;
 
         let cargo_build_dir = cargo_build_dir_for(ctx.cargo_target_dir())?;
@@ -357,18 +356,7 @@ mod tests {
         );
         assert_summary(
             &text,
-            RunSummary {
-                passed: 3,
-                failed: 0,
-                panicked: 0,
-                timed_out: 0,
-                cancelled: 0,
-                ignored: 0,
-                teardown_failed: 0,
-                measured: 0,
-                total: 3,
-                filtered_out: 0,
-            },
+            RunSummary::builder().passed(3).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(3).filtered_out(0).build()?,
         )?;
         assert_exact_test_names(
             &text,
@@ -389,8 +377,7 @@ mod tests {
         ctx: &IsolatedCargoTest,
     ) -> anyhow::Result<()> {
         let workspace = ctx.suite_tempdir().join("modera-exact-ws");
-        let git_rev = current_git_head()
-            .ok_or_else(|| anyhow::anyhow!("git HEAD must resolve for a faithful git-dep repro"))?;
+        let git_rev = current_git_head().map_err(anyhow::Error::from)?;
         write_modera_crate(&workspace, &git_rev)?;
 
         let cargo_build_dir = cargo_build_dir_for(ctx.cargo_target_dir())?;
@@ -410,18 +397,7 @@ mod tests {
         );
         assert_summary(
             &text,
-            RunSummary {
-                passed: 3,
-                failed: 0,
-                panicked: 0,
-                timed_out: 0,
-                cancelled: 0,
-                ignored: 0,
-                teardown_failed: 0,
-                measured: 0,
-                total: 3,
-                filtered_out: 0,
-            },
+            RunSummary::builder().passed(3).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(3).filtered_out(0).build()?,
         )?;
         assert_exact_test_names(
             &text,
