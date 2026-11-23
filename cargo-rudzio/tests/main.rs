@@ -67,6 +67,7 @@ mod parallel_invocations_shared_target_dir_spec;
 mod path_attribute_helper_spec;
 mod per_binary_helper_isolation_spec;
 mod proper_architecture_spec;
+mod record_processor_example_e2e_spec;
 mod registry_preservation_spec;
 mod silent_member_drop_invariant_spec;
 mod stale_binary_shared_cache_spec;

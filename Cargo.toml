@@ -14,6 +14,11 @@ categories = ["development-tools::testing", "asynchronous"]
 # own test binary.
 autotests = false
 
+# Nested example workspaces (own lints, own toolchain, own dep graph) must not
+# leak into the published crate. `example-projects/record-processor` is a
+# standalone nested workspace with its own incompatible lint table.
+exclude = ["example-projects/record-processor"]
+
 [dependencies]
 # Error chains for runtime-internal fallible paths (renderer UTF-8
 # decoding, future Result-cleanup phases — see PLAN.md M-2). Kept in
@@ -148,6 +153,12 @@ members = [
   "macro",
   "macro-internals",
   "migrate",
+]
+exclude = [
+  # Standalone nested example workspace — carries its own [workspace.lints]
+  # table (unsafe_code/variant_size_differences allowances) incompatible with
+  # this workspace's table, and its own path-pinned dep graph.
+  "example-projects/record-processor",
 ]
 
 [workspace.package]
