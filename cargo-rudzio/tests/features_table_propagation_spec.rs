@@ -29,7 +29,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use cargo_rudzio::generate::{plan_from_manifest, write_runner};
-use cargo_rudzio_test_helpers::with_cargo_offline;
+use cargo_rudzio_test_helpers::CARGO_NET_OFFLINE_ENV;
 use rudzio::common::context::Suite;
 use rudzio::runtime::tokio::Multithread as TokioMultithread;
 
@@ -81,7 +81,7 @@ fn write_fixture(root: &Path, rudzio_root: &Path) -> io::Result<()> {
 ])]
 mod tests {
     use super::{
-        fs, plan_from_manifest, rudzio_source_root, with_cargo_offline, write_fixture, write_runner,
+        fs, plan_from_manifest, rudzio_source_root, CARGO_NET_OFFLINE_ENV, write_fixture, write_runner,
     };
 
     #[rudzio::test]
@@ -90,7 +90,7 @@ mod tests {
         let rudzio_root = rudzio_source_root();
         write_fixture(temp.path(), &rudzio_root)?;
         let manifest = temp.path().join("Cargo.toml");
-        let plan = with_cargo_offline(|| plan_from_manifest(&manifest))?;
+        let plan = plan_from_manifest(&manifest, CARGO_NET_OFFLINE_ENV)?;
         let out_dir = plan.default_output_dir();
         write_runner(&plan, &out_dir)?;
         let agg = fs::read_to_string(out_dir.join("Cargo.toml"))?;
@@ -150,7 +150,7 @@ mod tests {
             "// rudzio_test marker\n#[rudzio::main]\nfn main() {}\n",
         )?;
         let manifest = temp.path().join("Cargo.toml");
-        let plan = with_cargo_offline(|| plan_from_manifest(&manifest))?;
+        let plan = plan_from_manifest(&manifest, CARGO_NET_OFFLINE_ENV)?;
         let out_dir = plan.default_output_dir();
         write_runner(&plan, &out_dir)?;
         let agg = fs::read_to_string(out_dir.join("Cargo.toml"))?;
@@ -220,7 +220,7 @@ mod tests {
             "// rudzio_test marker\n#[rudzio::main]\nfn main() {}\n",
         )?;
         let manifest = temp.path().join("Cargo.toml");
-        let plan = with_cargo_offline(|| plan_from_manifest(&manifest))?;
+        let plan = plan_from_manifest(&manifest, CARGO_NET_OFFLINE_ENV)?;
         let out_dir = plan.default_output_dir();
         write_runner(&plan, &out_dir)?;
         let agg = fs::read_to_string(out_dir.join("Cargo.toml"))?;
@@ -299,7 +299,7 @@ mod tests {
             )?;
         }
         let manifest = temp.path().join("Cargo.toml");
-        let plan = with_cargo_offline(|| plan_from_manifest(&manifest))?;
+        let plan = plan_from_manifest(&manifest, CARGO_NET_OFFLINE_ENV)?;
         let out_dir = plan.default_output_dir();
         write_runner(&plan, &out_dir)?;
         let agg = fs::read_to_string(out_dir.join("Cargo.toml"))?;

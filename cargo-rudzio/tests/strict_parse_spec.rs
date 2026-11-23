@@ -31,8 +31,8 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use cargo_rudzio_test_helpers::with_cargo_offline;
 use cargo_rudzio_test_helpers::ANYHOW_VERSION;
+use cargo_rudzio_test_helpers::CARGO_NET_OFFLINE_ENV;
 use rudzio::common::context::Suite;
 use rudzio::runtime::tokio::Multithread as TokioMultithread;
 
@@ -175,7 +175,7 @@ fn write_fixture_with_type_mismatch(root: &Path, rudzio_root: &Path) -> io::Resu
 ])]
 mod tests {
     use super::{
-        rudzio_source_root, with_cargo_offline, write_fixture_with_type_mismatch,
+        rudzio_source_root, CARGO_NET_OFFLINE_ENV, write_fixture_with_type_mismatch,
         write_fixture_with_unknown_dep_key, write_fixture_with_unknown_ws_key,
     };
     use cargo_rudzio::generate::plan_from_manifest;
@@ -187,7 +187,7 @@ mod tests {
         let rudzio_root = rudzio_source_root();
         write_fixture_with_unknown_dep_key(temp.path(), &rudzio_root)?;
         let manifest = temp.path().join("Cargo.toml");
-        let result = with_cargo_offline(|| plan_from_manifest(&manifest));
+        let result = plan_from_manifest(&manifest, CARGO_NET_OFFLINE_ENV);
         let Err(err) = result else {
             anyhow::bail!("unknown key must bail; got Ok");
         };
@@ -209,7 +209,7 @@ mod tests {
         let rudzio_root = rudzio_source_root();
         write_fixture_with_unknown_ws_key(temp.path(), &rudzio_root)?;
         let manifest = temp.path().join("Cargo.toml");
-        let result = with_cargo_offline(|| plan_from_manifest(&manifest));
+        let result = plan_from_manifest(&manifest, CARGO_NET_OFFLINE_ENV);
         let Err(err) = result else {
             anyhow::bail!("unknown key in workspace dep must bail; got Ok");
         };
@@ -231,7 +231,7 @@ mod tests {
         let rudzio_root = rudzio_source_root();
         write_fixture_with_type_mismatch(temp.path(), &rudzio_root)?;
         let manifest = temp.path().join("Cargo.toml");
-        let result = with_cargo_offline(|| plan_from_manifest(&manifest));
+        let result = plan_from_manifest(&manifest, CARGO_NET_OFFLINE_ENV);
         let Err(err) = result else {
             anyhow::bail!("type mismatch on known key must bail; got Ok");
         };

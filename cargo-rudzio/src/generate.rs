@@ -11,8 +11,13 @@ use std::io::Result as IoResult;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context as _, Result, anyhow, bail};
+
 use cargo_metadata::camino::Utf8PathBuf;
 use cargo_metadata::{Metadata, MetadataCommand, Package, TargetKind};
+#[cfg(any(test, rudzio_test))]
+use rudzio::common::context::{Suite, Test};
+#[cfg(any(test, rudzio_test))]
+use rudzio::runtime::tokio::Multithread;
 use syn::meta::ParseNestedMeta;
 use syn::spanned::Spanned as _;
 use syn::visit_mut::{self, VisitMut};
@@ -4277,7 +4282,7 @@ pub fn build_bridge_build_rs(member: &MemberPlan) -> Result<String> {
 
     // Forwarded member build.rs: splice its body into a nested module at
     // module scope; its `main()` is invoked at the tail of the synth main().
-    emit_member_build_mod(&mut out, member);
+    emit_member_build_mod(&mut out, member)?;
 
     if member.bin_targets.is_empty() {
         // Bin-less bridge — no path arithmetic needed.
@@ -4374,15 +4379,16 @@ pub fn build_bridge_build_rs(member: &MemberPlan) -> Result<String> {
 /// The member build.rs is compiled as part of the synth build script, so
 /// any `[build-dependencies]` re-emitted on the bridge manifest resolve
 /// for its `use` statements.
-fn emit_member_build_mod(out: &mut String, member: &MemberPlan) {
+fn emit_member_build_mod(out: &mut String, member: &MemberPlan) -> Result<()> {
     let Some(build_rs) = &member.build_rs else {
-        return;
+        return Ok(());
     };
-    let path_lit = escape_rust_string_literal(&build_rs.to_string_lossy());
+    let path_lit = escape_rust_string_literal(&build_rs.to_string_lossy())?;
     let _mod_emit: FmtResult = writeln!(
         out,
         "mod __member_build {{\n    include!({path_lit});\n\n    pub fn __run() {{\n        let _ = main();\n    }}\n}}"
     );
+    Ok(())
 }
 
 /// Emit one `std::env::set_var` line (4-space indented, `unsafe`-wrapped
@@ -5041,7 +5047,7 @@ fn build_bridge_lib_rs(member: &MemberPlan, proxies: &[&TestBinaryProxy]) -> Res
         };
     }
 
-    emit_proxy_mounts(&mut out, proxies);
+    emit_proxy_mounts(&mut out, proxies)?;
 
     Ok(out)
 }
@@ -5072,10 +5078,10 @@ fn stub_bridge_lib_body(member: &MemberPlan) -> String {
 /// lib-bearing and bin-only bridge-lib paths so both mount the same
 /// test surface (Bug #8: bin-only members previously emitted a stub
 /// with zero mounts, dropping their integration tests).
-fn emit_proxy_mounts(out: &mut String, proxies: &[&TestBinaryProxy]) {
+fn emit_proxy_mounts(out: &mut String, proxies: &[&TestBinaryProxy]) -> Result<()> {
     for proxy in proxies {
         for (synth_name, proxy_path) in &proxy.helper_mods {
-            let path_lit = escape_rust_string_literal(&proxy_path.to_string_lossy());
+            let path_lit = escape_rust_string_literal(&proxy_path.to_string_lossy())?;
             let _helper_emit: FmtResult = writeln!(
                 out,
                 "#[cfg(rudzio_test)]\n\
@@ -5085,7 +5091,7 @@ fn emit_proxy_mounts(out: &mut String, proxies: &[&TestBinaryProxy]) {
             );
         }
         let test_mod_name = format!("__rudzio_test_{binary_id}", binary_id = proxy.binary_id);
-        let path_lit = escape_rust_string_literal(&proxy.proxy_test_root.to_string_lossy());
+        let path_lit = escape_rust_string_literal(&proxy.proxy_test_root.to_string_lossy())?;
         let _test_emit: FmtResult = writeln!(
             out,
             "#[cfg(rudzio_test)]\n\
@@ -5094,6 +5100,7 @@ fn emit_proxy_mounts(out: &mut String, proxies: &[&TestBinaryProxy]) {
              mod {test_mod_name};",
         );
     }
+    Ok(())
 }
 
 /// True iff `bin` is a self-aggregating standalone `#[rudzio::main]`
@@ -6824,12 +6831,17 @@ pub fn build_build_rs(_plan: &Plan) -> String {
 /// would but without tripping the workspace-wide `clippy::use_debug`
 /// forbid. Used by the bridge-lib codegen path that splices member-side
 /// proxy paths into `#[path = …]` attributes.
-fn escape_rust_string_literal(value: &str) -> String {
-    let mut buf = String::with_capacity(value.len().checked_add(2).unwrap_or(0));
+fn escape_rust_string_literal(value: &str) -> Result<String> {
+    let mut buf = String::with_capacity(
+        value
+            .len()
+            .checked_add(2)
+            .ok_or_else(|| anyhow::anyhow!("string literal length overflow"))?,
+    );
     buf.push('"');
     buf.push_str(&escape_str_literal(value));
     buf.push('"');
-    buf
+    Ok(buf)
 }
 
 /// Escape `value` for safe inclusion inside a Rust `&str` literal whose
@@ -6969,22 +6981,27 @@ pub fn plan_from_cwd() -> Result<Plan> {
 /// Used when the user invokes `cargo rudzio test --manifest-path PATH`
 /// to operate on a workspace other than the current directory's.
 ///
+/// `env` supplies extra `KEY=VALUE` pairs for the `cargo metadata`
+/// subprocess ONLY — the parent process environment is never mutated.
+/// Pass `&[]` when the subprocess needs no additional environment.
+///
 /// # Errors
 ///
 /// Returns an error when `cargo metadata` fails or when reconciling
 /// member metadata into a `Plan` fails.
 #[inline]
-pub fn plan_from_manifest(manifest_path: &Path) -> Result<Plan> {
-    let metadata = MetadataCommand::new()
-        .manifest_path(manifest_path)
-        .no_deps()
-        .exec()
-        .with_context(|| {
-            format!(
-                "failed to run `cargo metadata --no-deps --manifest-path {}`",
-                manifest_path.display(),
-            )
-        })?;
+pub fn plan_from_manifest(manifest_path: &Path, env: &[(&str, &str)]) -> Result<Plan> {
+    let mut cmd = MetadataCommand::new();
+    cmd.manifest_path(manifest_path).no_deps();
+    for (key, value) in env {
+        cmd.env(*key, *value);
+    }
+    let metadata = cmd.exec().with_context(|| {
+        format!(
+            "failed to run `cargo metadata --no-deps --manifest-path {}`",
+            manifest_path.display(),
+        )
+    })?;
     build_plan(&metadata)
 }
 
@@ -7042,6 +7059,63 @@ mod self_named_root_detection_tests {
     fn lexical_fallback_does_not_false_positive_on_other_mod() -> anyhow::Result<()> {
         let source = "mod other;\n\npub struct Cfg { pub n: u32 = 7 }\n";
         assert!(!crate_root_declares_ident(source, "selfmod"));
+        Ok(())
+    }
+}
+
+#[rudzio::suite([
+    (runtime = Multithread::new, suite = Suite, test = Test),
+])]
+#[cfg(any(test, rudzio_test))]
+mod escape_literal_tests {
+    use super::{Test, escape_rust_string_literal};
+
+    /// Plain input is wrapped in the two surrounding quotes.
+    #[rudzio::test]
+    async fn wraps_plain(_ctx: &Test) -> anyhow::Result<()> {
+        assert_eq!(
+            escape_rust_string_literal("abc")?,
+            "\"abc\"",
+            "plain input is wrapped in quotes"
+        );
+        Ok(())
+    }
+
+    /// Empty input yields a bare `""`.
+    #[rudzio::test]
+    async fn wraps_empty(_ctx: &Test) -> anyhow::Result<()> {
+        assert_eq!(
+            escape_rust_string_literal("")?,
+            "\"\"",
+            "empty input yields a bare empty literal"
+        );
+        Ok(())
+    }
+
+    /// `"` and `\` are escaped the same way `{value:?}` would.
+    #[rudzio::test]
+    async fn escapes_quote_and_backslash(_ctx: &Test) -> anyhow::Result<()> {
+        assert_eq!(
+            escape_rust_string_literal("a\"b\\c")?,
+            "\"a\\\"b\\\\c\"",
+            "quotes and backslashes are escaped",
+        );
+        Ok(())
+    }
+
+    /// Control characters are rendered as Rust escape sequences.
+    #[rudzio::test]
+    async fn escapes_control_characters(_ctx: &Test) -> anyhow::Result<()> {
+        assert_eq!(
+            escape_rust_string_literal("line\nbreak")?,
+            "\"line\\nbreak\"",
+            "newline is rendered as an escape sequence",
+        );
+        assert_eq!(
+            escape_rust_string_literal("tab\there")?,
+            "\"tab\\there\"",
+            "tab is rendered as an escape sequence"
+        );
         Ok(())
     }
 }

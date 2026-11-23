@@ -185,7 +185,7 @@ fn dispatch(argv: &[String]) -> Result<ExitCode> {
         }
         Some("generate-runner") => run_generate(&rest).map(|()| ExitCode::SUCCESS),
         Some("test") => run_test(&rest),
-        Some("migrate") => Ok(run_migrate(&rest)),
+        Some("migrate") => run_migrate(&rest),
         Some("--build-id" | "build-id") => {
             write_stdout(&format!("{}\n", build_id::line()));
             Ok(ExitCode::SUCCESS)
@@ -264,7 +264,7 @@ fn run_test(rest: &[String]) -> Result<ExitCode> {
     let manifest_str = manifest.to_str().ok_or_else(|| {
         anyhow::anyhow!("manifest path is not valid UTF-8: {}", manifest.display())
     })?;
-    let argv = aggregator_cargo_args(&parsed, manifest_str, &panic_profile_overrides(&plan));
+    let argv = aggregator_cargo_args(&parsed, manifest_str, &panic_profile_overrides(&plan))?;
     let mut cmd = Command::new(env::var_os("CARGO").unwrap_or_else(|| "cargo".into()));
     // Anchor the spawned cargo at the consumer's workspace root so cargo
     // resolves `.cargo/config.toml` from the same place a plain
@@ -412,7 +412,7 @@ fn run_test(rest: &[String]) -> Result<ExitCode> {
             runner_path = runner_path.display(),
         )
     })?;
-    match runner_exit(runner_status.code()) {
+    match runner_exit(runner_status.code())? {
         RunnerExit::Code(code) => Ok(ExitCode::from(code)),
         // Abort (signal-terminated runner) and any future [`RunnerExit`]
         // variant: propagate the abnormal termination by aborting so the
@@ -564,18 +564,22 @@ fn emit_diagnostic_warnings(plan: &generate::Plan) {
 /// Resolve the workspace [`generate::Plan`] from the user's `--manifest-path`
 /// (or the current directory when absent).
 fn resolve_plan(parsed: &ParsedTestArgs) -> Result<generate::Plan> {
-    parsed
-        .manifest_path
-        .as_deref()
-        .map_or_else(generate::plan_from_cwd, generate::plan_from_manifest)
+    parsed.manifest_path.as_deref().map_or_else(
+        generate::plan_from_cwd,
+        |manifest| generate::plan_from_manifest(manifest, &[]),
+    )
 }
 
 /// Handler for `cargo rudzio migrate`: forward every arg verbatim into `rudzio_migrate::run::entry_with_args`.
-fn run_migrate(rest: &[String]) -> ExitCode {
-    let mut argv: Vec<String> = Vec::with_capacity(rest.len().checked_add(1).unwrap_or(0));
+fn run_migrate(rest: &[String]) -> Result<ExitCode> {
+    let mut argv: Vec<String> = Vec::with_capacity(
+        rest.len()
+            .checked_add(1)
+            .ok_or_else(|| anyhow::anyhow!("argv capacity overflow in run_migrate"))?,
+    );
     argv.push("rudzio-migrate".to_owned());
     argv.extend(rest.iter().cloned());
-    rudzio_migrate_entry(argv)
+    Ok(rudzio_migrate_entry(argv))
 }
 
 /// Parse the `--output DIR` / `-o DIR` / `--output=DIR` flag from the args list.

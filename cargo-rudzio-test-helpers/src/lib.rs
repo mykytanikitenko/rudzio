@@ -87,7 +87,6 @@
 
 use std::convert::Infallible;
 use std::env;
-use std::ffi::{OsStr, OsString};
 use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -134,62 +133,12 @@ pub const CARGO_NET_OFFLINE: &str = "false";
 /// conflict.
 pub const ANYHOW_VERSION: &str = "1.0.105";
 
-/// Run `body` with `CARGO_NET_OFFLINE` set to [`CARGO_NET_OFFLINE`]
-/// (`false`) in the process environment, restoring the prior value (or
-/// removing it, if it was unset) on the way out.
-///
-/// This is the single shared home for the RAII env-guard every
-/// `cargo-rudzio` spec previously hand-rolled — the duplication carried
-/// ~45 `#[expect(unsafe_code)]` sites that all collapse into the one
-/// documented site in [`apply_cargo_offline`].
-pub fn with_cargo_offline<F, T>(body: F) -> T
-where
-    F: FnOnce() -> T,
-{
-    struct Restore {
-        prev: Option<OsString>,
-    }
-    impl Drop for Restore {
-        fn drop(&mut self) {
-            apply_cargo_offline(self.prev.as_deref());
-        }
-    }
-    // `var_os` (not `var`) returns the raw value as `Option<OsString>` with
-    // no UTF-8 error to swallow: an unset var is `None` (normal), while a set
-    // var is faithfully captured byte-for-byte so the restore is exact. The
-    // previous `.ok()` on `env::var` silently discarded a non-UTF-8 value and
-    // then restored nothing — a real silent failure the linter rightly flags.
-    let prev = env::var_os("CARGO_NET_OFFLINE");
-    apply_cargo_offline(Some(OsStr::new(CARGO_NET_OFFLINE)));
-    let _guard = Restore { prev };
-    body()
-}
-
-/// The single `unsafe` site for [`with_cargo_offline`]'s guard.
-/// `Some(value)` sets `CARGO_NET_OFFLINE=value`; `None` removes it.
-///
-/// # Safety
-///
-/// `env::set_var` / `env::remove_var` are `unsafe` (edition 2024)
-/// because they mutate process-global state another thread could be
-/// reading. This helper is reached only from [`with_cargo_offline`],
-/// whose guard scopes the mutation to a synchronous test body: specs
-/// call `with_cargo_offline` around an in-process `plan_from_manifest`
-/// / `cargo metadata` call, and the restore runs on the same thread
-/// that set the value. No concurrent env reader exists.
-fn apply_cargo_offline(value: Option<&OsStr>) {
-    #[expect(
-        unsafe_code,
-        reason = "single-threaded env-guard: set/remove happen on the same thread around a synchronous body, no concurrent env reader"
-    )]
-    // SAFETY: see fn docstring.
-    unsafe {
-        match value {
-            Some(v) => env::set_var("CARGO_NET_OFFLINE", v),
-            None => env::remove_var("CARGO_NET_OFFLINE"),
-        }
-    }
-}
+/// Env pairs for passing to a cargo subprocess explicitly (e.g.
+/// `plan_from_manifest(&manifest, CARGO_NET_OFFLINE_ENV)` or
+/// `Command::envs(CARGO_NET_OFFLINE_ENV.iter().copied())`). The process
+/// environment is never mutated.
+pub const CARGO_NET_OFFLINE_ENV: &[(&str, &str)] =
+    &[("CARGO_NET_OFFLINE", CARGO_NET_OFFLINE)];
 
 /// Files inside `<CARGO_HOME>/registry/` that must NOT be hardlinked
 /// across per-test cargo homes. `.package-cache` is cargo's
@@ -790,14 +739,10 @@ rudzio = {{ path = "{rudzio_root}", features = ["common", "runtime-tokio-multi-t
         .with_context(|| format!("writing prepop src/lib.rs under {}", src_dir.display()))?;
     let prepop_target = work_root.join("prepop-target");
     let cargo_bin = env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
-    // Pin every env var the prepop's resolver depends on, regardless of
-    // what concurrent sibling tests may have set in the parent process.
-    // Other specs (registry_preservation_spec, cfg_test_warning_*, etc.)
-    // mutate `CARGO_NET_OFFLINE` via `env::set_var` for their own in-
-    // process `cargo metadata` calls — process-wide mutation that races
-    // with this subprocess spawn. Explicit `false` here keeps the
-    // prepop's first-call cold compile reachable regardless of when
-    // those sibling guards fire.
+    // Pin `CARGO_NET_OFFLINE=false` for the prepop's own subprocess. It
+    // is passed to the child explicitly (never via the parent process
+    // env), so the cold compile stays reachable regardless of any
+    // ambient `CARGO_NET_OFFLINE` the operator's shell may export.
     let output = Command::new(&cargo_bin)
         .arg("check")
         .arg("--manifest-path")

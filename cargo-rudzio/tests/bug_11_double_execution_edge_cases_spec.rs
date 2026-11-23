@@ -27,7 +27,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use cargo_rudzio::generate::{plan_from_manifest, write_runner};
-use cargo_rudzio_test_helpers::with_cargo_offline;
+use cargo_rudzio_test_helpers::CARGO_NET_OFFLINE_ENV;
 use rudzio::common::context::Suite;
 use rudzio::runtime::tokio::Multithread as TokioMultithread;
 
@@ -147,7 +147,7 @@ fn write_two_binary_workspace(root: &Path, rudzio_root: &Path) -> io::Result<(Pa
 /// every bridge's lib.rs.
 fn emit_combined(temp: &Path) -> anyhow::Result<String> {
     let manifest = temp.join("Cargo.toml");
-    let plan = with_cargo_offline(|| plan_from_manifest(&manifest))?;
+    let plan = plan_from_manifest(&manifest, CARGO_NET_OFFLINE_ENV)?;
     let out_dir = plan.default_output_dir();
     write_runner(&plan, &out_dir)?;
     let main_rs = fs::read_to_string(out_dir.join("src").join("main.rs"))?;

@@ -33,7 +33,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use cargo_rudzio::generate::{plan_from_manifest, scan_unbroadened_cfg_test_mods_in_plan};
-use cargo_rudzio_test_helpers::with_cargo_offline;
+use cargo_rudzio_test_helpers::CARGO_NET_OFFLINE_ENV;
 use rudzio::common::context::Suite;
 use rudzio::runtime::tokio::Multithread as TokioMultithread;
 
@@ -125,12 +125,13 @@ fn write_fixture_with_lib_content(
 }
 
 /// Build a plan for the fixture at `root` and return its warning
-/// vector. Centralises the chain of `plan_from_manifest`,
-/// `with_cargo_offline`, and `scan_unbroadened_cfg_test_mods_in_plan`,
-/// so each test fn stays focused on its assertion.
+/// vector. Centralises the chain of `plan_from_manifest` (offline env
+/// threaded to the subprocess) and
+/// `scan_unbroadened_cfg_test_mods_in_plan`, so each test fn stays
+/// focused on its assertion.
 fn warnings_for(root: &Path) -> anyhow::Result<Vec<String>> {
     let manifest = root.join("Cargo.toml");
-    let plan = with_cargo_offline(|| plan_from_manifest(&manifest))?;
+    let plan = plan_from_manifest(&manifest, CARGO_NET_OFFLINE_ENV)?;
     Ok(scan_unbroadened_cfg_test_mods_in_plan(&plan))
 }
 
@@ -140,7 +141,7 @@ fn warnings_for(root: &Path) -> anyhow::Result<Vec<String>> {
 mod tests {
     use super::{
         fs, plan_from_manifest, rudzio_source_root, scan_unbroadened_cfg_test_mods_in_plan,
-        warnings_for, with_cargo_offline, write_fixture, write_fixture_with_lib_content,
+        warnings_for, CARGO_NET_OFFLINE_ENV, write_fixture, write_fixture_with_lib_content,
         write_workspace_skeleton,
     };
 
@@ -150,7 +151,7 @@ mod tests {
         let rudzio_root = rudzio_source_root();
         write_fixture(temp.path(), &rudzio_root)?;
         let manifest = temp.path().join("Cargo.toml");
-        let plan = with_cargo_offline(|| plan_from_manifest(&manifest))?;
+        let plan = plan_from_manifest(&manifest, CARGO_NET_OFFLINE_ENV)?;
         let warnings = scan_unbroadened_cfg_test_mods_in_plan(&plan);
         // Pre-fix: 2 warnings (one per `#[cfg(test)] mod`).
         // Post-fix: 1 warning (only the test-bearing `mod tests`).
@@ -171,7 +172,7 @@ mod tests {
         let rudzio_root = rudzio_source_root();
         write_fixture(temp.path(), &rudzio_root)?;
         let manifest = temp.path().join("Cargo.toml");
-        let plan = with_cargo_offline(|| plan_from_manifest(&manifest))?;
+        let plan = plan_from_manifest(&manifest, CARGO_NET_OFFLINE_ENV)?;
         let warnings = scan_unbroadened_cfg_test_mods_in_plan(&plan);
         // `mod tests` carries `#[test] fn`. The warning still fires
         // because under `cargo rudzio test` the function would
@@ -234,7 +235,7 @@ mod tests {
         let rudzio_root = rudzio_source_root();
         write_fixture(temp.path(), &rudzio_root)?;
         let manifest = temp.path().join("Cargo.toml");
-        let plan = with_cargo_offline(|| plan_from_manifest(&manifest))?;
+        let plan = plan_from_manifest(&manifest, CARGO_NET_OFFLINE_ENV)?;
         let warnings = scan_unbroadened_cfg_test_mods_in_plan(&plan);
         let tests_warning = warnings
             .iter()

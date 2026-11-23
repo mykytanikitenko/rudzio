@@ -43,7 +43,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use cargo_rudzio::generate::plan_from_manifest;
-use cargo_rudzio_test_helpers::with_cargo_offline;
+use cargo_rudzio_test_helpers::CARGO_NET_OFFLINE_ENV;
 use rudzio::common::context::Suite;
 use rudzio::runtime::tokio::Multithread as TokioMultithread;
 
@@ -154,7 +154,7 @@ fn write_fixture(root: &Path, rudzio_root: &Path) -> io::Result<()> {
 mod tests {
     use std::collections::BTreeSet;
 
-    use super::{plan_from_manifest, rudzio_source_root, with_cargo_offline, write_fixture};
+    use super::{plan_from_manifest, rudzio_source_root, CARGO_NET_OFFLINE_ENV, write_fixture};
 
     #[rudzio::test]
     fn restrict_to_packages_accepts_transitive_path_dep_member() -> anyhow::Result<()> {
@@ -162,7 +162,7 @@ mod tests {
         let rudzio_root = rudzio_source_root();
         write_fixture(temp.path(), &rudzio_root)?;
         let outer_manifest = temp.path().join("outer").join("Cargo.toml");
-        let mut plan = with_cargo_offline(|| plan_from_manifest(&outer_manifest))?;
+        let mut plan = plan_from_manifest(&outer_manifest, CARGO_NET_OFFLINE_ENV)?;
         // The aggregator pulls `inner-lib` into the runner without
         // `-p`; `Plan::restrict_to_packages` must enumerate the same
         // set. If `inner-lib` is absent from `plan.members` already,
@@ -207,7 +207,7 @@ mod tests {
         let rudzio_root = rudzio_source_root();
         write_fixture(temp.path(), &rudzio_root)?;
         let outer_manifest = temp.path().join("outer").join("Cargo.toml");
-        let mut plan = with_cargo_offline(|| plan_from_manifest(&outer_manifest))?;
+        let mut plan = plan_from_manifest(&outer_manifest, CARGO_NET_OFFLINE_ENV)?;
         plan.restrict_to_packages(&["app".to_owned(), "inner-lib".to_owned()])?;
         let retained: BTreeSet<String> = plan
             .members
@@ -234,7 +234,7 @@ mod tests {
         let rudzio_root = rudzio_source_root();
         write_fixture(temp.path(), &rudzio_root)?;
         let outer_manifest = temp.path().join("outer").join("Cargo.toml");
-        let mut plan = with_cargo_offline(|| plan_from_manifest(&outer_manifest))?;
+        let mut plan = plan_from_manifest(&outer_manifest, CARGO_NET_OFFLINE_ENV)?;
         let result = plan.restrict_to_packages(&["definitely_not_a_real_member".to_owned()]);
         let Err(err) = result else {
             anyhow::bail!("`-p definitely_not_a_real_member` must error; got Ok");
@@ -257,7 +257,7 @@ mod tests {
         let rudzio_root = rudzio_source_root();
         write_fixture(temp.path(), &rudzio_root)?;
         let outer_manifest = temp.path().join("outer").join("Cargo.toml");
-        let mut plan = with_cargo_offline(|| plan_from_manifest(&outer_manifest))?;
+        let mut plan = plan_from_manifest(&outer_manifest, CARGO_NET_OFFLINE_ENV)?;
         // Pre-filter sanity: inner-lib must be in the plan (else
         // the exclude test is trivially passing).
         let pre_filter: BTreeSet<String> = plan

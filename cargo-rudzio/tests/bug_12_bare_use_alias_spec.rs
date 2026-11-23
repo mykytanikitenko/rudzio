@@ -32,8 +32,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 use cargo_rudzio::generate::{plan_from_manifest, write_runner};
-use cargo_rudzio_test_helpers::with_cargo_offline;
 use cargo_rudzio_test_helpers::ANYHOW_VERSION;
+use cargo_rudzio_test_helpers::{CARGO_NET_OFFLINE, CARGO_NET_OFFLINE_ENV};
 use rudzio::common::context::Suite;
 use rudzio::runtime::tokio::Multithread as TokioMultithread;
 use tempfile::TempDir;
@@ -151,7 +151,7 @@ fn write_fixture(root: &Path, rudzio_root: &Path) -> io::Result<()> {
 mod tests {
     use super::{
         Command, Output, Path, PathBuf, TempDir, fs, io, plan_from_manifest, rudzio_source_root,
-        with_cargo_offline, write_fixture, write_runner,
+        CARGO_NET_OFFLINE, CARGO_NET_OFFLINE_ENV, write_fixture, write_runner,
     };
 
     /// Drive `plan_from_manifest` + `write_runner` against the
@@ -163,7 +163,7 @@ mod tests {
         let rudzio_root = rudzio_source_root();
         write_fixture(temp.path(), &rudzio_root)?;
         let manifest = temp.path().join("Cargo.toml");
-        let plan = with_cargo_offline(|| plan_from_manifest(&manifest))?;
+        let plan = plan_from_manifest(&manifest, CARGO_NET_OFFLINE_ENV)?;
         let out_dir = temp.path().join("rudzio-auto-runner");
         write_runner(&plan, &out_dir)?;
         Ok((temp, out_dir))
@@ -213,13 +213,12 @@ mod tests {
 
     /// Run `cargo check` against the aggregator's Cargo.toml.
     fn cargo_check(out_dir: &Path) -> io::Result<Output> {
-        with_cargo_offline(|| -> io::Result<Output> {
-            Command::new("cargo")
-                .arg("check")
-                .arg("--manifest-path")
-                .arg(out_dir.join("Cargo.toml"))
-                .output()
-        })
+        Command::new("cargo")
+            .arg("check")
+            .arg("--manifest-path")
+            .arg(out_dir.join("Cargo.toml"))
+            .env("CARGO_NET_OFFLINE", CARGO_NET_OFFLINE)
+            .output()
     }
 
     /// **Bug #12 core**: bare `use crate::common;` must produce a

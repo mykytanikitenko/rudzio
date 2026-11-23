@@ -40,8 +40,8 @@ use std::path::{Path, PathBuf};
 
 use anyhow::Context as _;
 use cargo_rudzio::generate::{plan_from_manifest, write_runner};
-use cargo_rudzio_test_helpers::with_cargo_offline;
 use cargo_rudzio_test_helpers::ANYHOW_VERSION;
+use cargo_rudzio_test_helpers::CARGO_NET_OFFLINE_ENV;
 use rudzio::common::context::Suite;
 use rudzio::runtime::async_std::Runtime as AsyncStdRuntime;
 use rudzio::runtime::compio::Runtime as CompioRuntime;
@@ -82,8 +82,8 @@ fn write_fixture(root: &Path, rudzio_root: &Path) -> io::Result<()> {
     fs::create_dir_all(root.join(".cargo"))?;
     // `index = "sparse+https://example.invalid/"` is never reached:
     // `cargo metadata --no-deps` validates the registry name against
-    // the config but does not fetch the index. `CARGO_NET_OFFLINE`
-    // (set by the test body) is belt-and-suspenders.
+    // the config but does not fetch the index. `CARGO_NET_OFFLINE=false`
+    // is passed to the subprocess by the test body as belt-and-suspenders.
     fs::write(
         root.join(".cargo").join("config.toml"),
         "[registries.fthm]\n\
@@ -247,7 +247,7 @@ fn read_dependencies_section(path: &Path) -> anyhow::Result<BTreeMap<String, Str
 mod tests {
     use super::{
         Path, PathBuf, TempDir, fs, plan_from_manifest, read_dependencies_section,
-        rudzio_source_root, with_cargo_offline, write_fixture,
+        rudzio_source_root, CARGO_NET_OFFLINE_ENV, write_fixture,
         write_fixture_with_rudzio_on_registry, write_runner,
     };
 
@@ -263,7 +263,7 @@ mod tests {
         let temp = tempfile::tempdir()?;
         setup(temp.path())?;
         let manifest = temp.path().join("Cargo.toml");
-        let plan = with_cargo_offline(|| plan_from_manifest(&manifest))?;
+        let plan = plan_from_manifest(&manifest, CARGO_NET_OFFLINE_ENV)?;
         let out_dir = temp.path().join("rudzio-auto-runner");
         write_runner(&plan, &out_dir)?;
         Ok((temp, out_dir))

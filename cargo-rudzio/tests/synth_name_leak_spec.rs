@@ -37,7 +37,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use cargo_rudzio::generate::{plan_from_manifest, write_runner};
-use cargo_rudzio_test_helpers::with_cargo_offline;
+use cargo_rudzio_test_helpers::CARGO_NET_OFFLINE_ENV;
 use cargo_rudzio_test_helpers::{IsolatedCargoSuite, IsolatedCargoTest};
 use rudzio::runtime::tokio::Multithread as TokioMultithread;
 use rudzio::{normalize_module_path, qualified_test_name};
@@ -260,7 +260,7 @@ mod tests {
     use super::{
         Command, IsolatedCargoTest, Path, SYNTH_MARKER, collect_string_literals, customize_fixture,
         env, fs, is_cargo_build_line, is_rust_backtrace_line, normalize_module_path,
-        plan_from_manifest, qualified_test_name, read_emitted_sources, with_cargo_offline,
+        plan_from_manifest, qualified_test_name, read_emitted_sources, CARGO_NET_OFFLINE_ENV,
         write_runner,
     };
 
@@ -277,11 +277,10 @@ mod tests {
         let manifest = workspace.join("Cargo.toml");
         // `plan_from_manifest` runs `cargo metadata --no-deps`
         // in-process; `--no-deps` skips registry reads, so the
-        // inherited (system) `CARGO_HOME` is fine here. The
-        // `with_cargo_offline` guard is belt-and-suspenders for
-        // environments where cargo might still try to refresh the
-        // index.
-        let plan = with_cargo_offline(|| plan_from_manifest(&manifest))?;
+        // inherited (system) `CARGO_HOME` is fine here. Pass
+        // `CARGO_NET_OFFLINE=false` to the subprocess so cargo won't
+        // try to refresh the index, without mutating the process env.
+        let plan = plan_from_manifest(&manifest, CARGO_NET_OFFLINE_ENV)?;
         let out_dir = plan.default_output_dir();
         write_runner(&plan, &out_dir)?;
         let emitted = read_emitted_sources(&out_dir)?;
