@@ -70,6 +70,7 @@ use anyhow::Context as _;
 use cargo_rudzio_test_helpers::{
     IsolatedCargoSuite, IsolatedCargoTest, current_git_head, repo_root,
 };
+use cargo_rudzio_test_helpers::ANYHOW_VERSION;
 use rudzio::runtime::tokio::Multithread;
 
 /// Repo root = parent of `cargo-rudzio/` (the rudzio workspace). The
@@ -288,7 +289,7 @@ fn write_token_fixture(workspace: &Path, git_url: &str, rev: &str) -> anyhow::Re
              edition = \"2024\"\n\
              \n\
              [workspace.dependencies]\n\
-             anyhow = \"=1.0.104\"\n\
+             anyhow = \"={ANYHOW_VERSION}\"\n\
              thiserror = \"=2.0.21\"\n\
              rudzio = {{ git = \"{git_url}\", rev = \"{rev}\", features = [\"runtime-futures\", \"runtime-compio\", \"common\"] }}\n\
              \n\

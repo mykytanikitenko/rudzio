@@ -60,6 +60,7 @@ use std::process::{Command, Output, Stdio};
 
 use anyhow::Context as _;
 use cargo_rudzio_test_helpers::{IsolatedCargoSuite, IsolatedCargoTest};
+use cargo_rudzio_test_helpers::ANYHOW_VERSION;
 use rudzio::runtime::tokio::Multithread;
 
 /// Repo root = parent of `cargo-rudzio/` (the rudzio workspace). The
@@ -314,7 +315,7 @@ fn rewrite_consumer_to_direct_path_dep(workspace: &Path) -> anyhow::Result<()> {
          \n\
          [dev-dependencies]\n\
          rudzio = {{ path = \"{rudzio}\", features = [\"common\", \"runtime-tokio-multi-thread\", \"runtime-tokio-current-thread\"] }}\n\
-         anyhow = \"=1.0.104\"\n",
+         anyhow = \"={ANYHOW_VERSION}\"\n",
         rudzio = repo_root().display(),
     );
     fs::write(&manifest, contents)

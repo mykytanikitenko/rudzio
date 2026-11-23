@@ -24,6 +24,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 use cargo_rudzio_test_helpers::{IsolatedCargoSuite, IsolatedCargoTest};
+use cargo_rudzio_test_helpers::ANYHOW_VERSION;
 use rudzio::runtime::tokio::Multithread as TokioMultithread;
 
 // ---------------------------------------------------------------------------
@@ -371,7 +372,7 @@ fn write_workspace(root: &Path, members: &str) -> io::Result<()> {
     fs::write(
         root.join("Cargo.toml"),
         format!(
-            "[workspace]\nmembers = {members}\nresolver = \"3\"\n\n[workspace.dependencies]\nrudzio = {{ path = \"{rudzio}\", features = [\"runtime-tokio-multi-thread\", \"common\"] }}\nanyhow = \"=1.0.104\"\n",
+            "[workspace]\nmembers = {members}\nresolver = \"3\"\n\n[workspace.dependencies]\nrudzio = {{ path = \"{rudzio}\", features = [\"runtime-tokio-multi-thread\", \"common\"] }}\nanyhow = \"={ANYHOW_VERSION}\"\n",
             rudzio = rudzio.display(),
         ),
     )
@@ -578,6 +579,7 @@ mod tests {
         find_aggregator_subdir, manifest, manifest_with_build, passed_leaf_names,
         plain_lib_manifest, run, run_generate_runner, write_file, write_member, write_workspace,
     };
+    use cargo_rudzio_test_helpers::ANYHOW_VERSION;
     use tempfile::TempDir;
 
     /// Build a [`CargoEnv`] from a test context. A macro (not a fn)
@@ -735,7 +737,7 @@ mod tests {
             &manifest_with_build(
                 "d",
                 "tools/gen.rs",
-                "[build-dependencies]\nanyhow = \"=1.0.104\"\n",
+                &format!("[build-dependencies]\nanyhow = \"={ANYHOW_VERSION}\"\n"),
             ),
             A8_LIB_RS,
         )?;

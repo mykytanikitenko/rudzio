@@ -28,6 +28,7 @@ use cargo_rudzio_test_helpers::{
     IsolatedCargoSuite, IsolatedCargoTest, RunSummary, assert_exact_test_names,
     assert_fresh_binary, assert_summary, combined_output, current_git_head, repo_root,
 };
+use cargo_rudzio_test_helpers::ANYHOW_VERSION;
 use rudzio::runtime::tokio::Multithread;
 
 /// The `#[rudzio::suite]` preamble shared by every fixture test file:
@@ -73,7 +74,7 @@ fn write_workspace_manifest(root: &Path, git_rev: &str) -> io::Result<()> {
              resolver = \"2\"\n\
              \n\
              [workspace.dependencies]\n\
-             anyhow = \"=1.0.104\"\n\
+             anyhow = \"={ANYHOW_VERSION}\"\n\
              rudzio = {{ git = \"{git_url}\", rev = \"{git_rev}\", features = [\"runtime-futures\", \"runtime-compio\", \"common\"] }}\n\
              \n\
              [workspace.package]\n\

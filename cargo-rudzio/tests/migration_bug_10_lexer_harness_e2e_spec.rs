@@ -33,6 +33,7 @@ use std::path::Path;
 use std::process::Command;
 
 use cargo_rudzio_test_helpers::{IsolatedCargoSuite, IsolatedCargoTest};
+use cargo_rudzio_test_helpers::ANYHOW_VERSION;
 use rudzio::runtime::tokio::Multithread as TokioMultithread;
 use tempfile::TempDir;
 
@@ -62,7 +63,7 @@ fn write_fixture(root: &Path) -> io::Result<()> {
              \n\
              [workspace.dependencies]\n\
              rudzio = {{ path = \"{rudzio}\", features = [\"runtime-tokio-multi-thread\", \"common\"] }}\n\
-             anyhow = \"=1.0.104\"\n",
+             anyhow = \"={ANYHOW_VERSION}\"\n",
             rudzio = rudzio_root.display(),
         ),
     )?;

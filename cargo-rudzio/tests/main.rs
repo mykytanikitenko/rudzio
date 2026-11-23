@@ -76,6 +76,7 @@ mod strict_parse_spec;
 mod surface_visibility_invariant_spec;
 mod synth_name_leak_spec;
 mod test_filter_spec;
+mod workspace_pin_drift_spec;
 
 #[rudzio::main]
 fn main() {}

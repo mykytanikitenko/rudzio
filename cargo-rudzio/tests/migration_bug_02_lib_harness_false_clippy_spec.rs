@@ -45,6 +45,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use cargo_rudzio_test_helpers::{IsolatedCargoSuite, IsolatedCargoTest};
+use cargo_rudzio_test_helpers::ANYHOW_VERSION;
 use rudzio::runtime::tokio::Multithread as TokioMultithread;
 use tempfile::TempDir;
 
@@ -109,7 +110,7 @@ harness = false
 
 [dev-dependencies]
 rudzio = {{ path = "{rudzio}", features = ["runtime-tokio-multi-thread", "common"] }}
-anyhow = "=1.0.104"
+anyhow = "={ANYHOW_VERSION}"
 "#,
             rudzio = rudzio_root.display(),
         ),
@@ -166,7 +167,7 @@ test = false
 
 [dev-dependencies]
 rudzio = {{ path = "{rudzio}", features = ["common", "runtime-tokio-multi-thread"] }}
-anyhow = "=1.0.104"
+anyhow = "={ANYHOW_VERSION}"
 
 [lints.rust]
 unexpected_cfgs = {{ level = "warn", check-cfg = ["cfg(rudzio_test)"] }}
@@ -225,7 +226,7 @@ harness = false
 
 [dev-dependencies]
 rudzio = {{ path = "{rudzio}", features = ["runtime-tokio-multi-thread", "common"] }}
-anyhow = "=1.0.104"
+anyhow = "={ANYHOW_VERSION}"
 "#,
             rudzio = rudzio_root.display(),
         ),
@@ -286,7 +287,7 @@ test = false
 
 [dev-dependencies]
 rudzio = {{ path = "{rudzio}", features = ["runtime-tokio-multi-thread", "common"] }}
-anyhow = "=1.0.104"
+anyhow = "={ANYHOW_VERSION}"
 "#,
             rudzio = rudzio_root.display(),
         ),
@@ -357,7 +358,7 @@ harness = false
 
 [dev-dependencies]
 rudzio = {{ path = "{rudzio}", features = ["runtime-tokio-multi-thread", "common"] }}
-anyhow = "=1.0.104"
+anyhow = "={ANYHOW_VERSION}"
 "#,
             rudzio = rudzio_root.display(),
         ),

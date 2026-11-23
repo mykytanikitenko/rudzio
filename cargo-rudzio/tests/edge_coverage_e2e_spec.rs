@@ -63,6 +63,7 @@ use anyhow::Context as _;
 use cargo_rudzio_test_helpers::{
     IsolatedCargoSuite, IsolatedCargoTest, current_git_head, repo_root,
 };
+use cargo_rudzio_test_helpers::ANYHOW_VERSION;
 use rudzio::runtime::tokio::Multithread;
 
 /// `[dev-dependencies]` footer shared by every member manifest.
@@ -404,7 +405,7 @@ fn write_workspace_root(root: &Path, git_url: &str, rev: &str) -> anyhow::Result
              edition = \"2024\"\n\
              \n\
              [workspace.dependencies]\n\
-             anyhow = \"=1.0.104\"\n\
+             anyhow = \"={ANYHOW_VERSION}\"\n\
              rudzio = {{ git = \"{git_url}\", rev = \"{rev}\", features = [\"runtime-futures\", \"common\"] }}\n\
              \n\
              [workspace.lints.rust]\n\

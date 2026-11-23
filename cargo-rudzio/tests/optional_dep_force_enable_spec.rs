@@ -37,6 +37,7 @@ use std::path::{Path, PathBuf};
 use anyhow::Context as _;
 use cargo_rudzio::generate::{plan_from_manifest, write_runner};
 use cargo_rudzio_test_helpers::with_cargo_offline;
+use cargo_rudzio_test_helpers::ANYHOW_VERSION;
 use rudzio::common::context::Suite;
 use rudzio::runtime::tokio::Multithread as TokioMultithread;
 use tempfile::TempDir;
@@ -70,7 +71,7 @@ fn write_fixture(root: &Path, rudzio_root: &Path) -> io::Result<()> {
     fs::create_dir_all(root.join("consumer").join("tests"))?;
     fs::write(
         root.join("consumer").join("Cargo.toml"),
-        "[package]\n\
+        format!("[package]\n\
          name = \"consumer\"\n\
          version = \"0.0.0\"\n\
          edition = \"2024\"\n\
@@ -85,11 +86,11 @@ fn write_fixture(root: &Path, rudzio_root: &Path) -> io::Result<()> {
          test = [\"dep:fake_test_dep\"]\n\
          \n\
          [dependencies]\n\
-         fake_test_dep = { version = \"=0.0.1\", optional = true }\n\
+         fake_test_dep = {{ version = \"=0.0.1\", optional = true }}\n\
          \n\
          [dev-dependencies]\n\
-         rudzio = { workspace = true }\n\
-         anyhow = \"=1.0.104\"\n",
+         rudzio = {{ workspace = true }}\n\
+         anyhow = \"={ANYHOW_VERSION}\"\n"),
     )?;
     fs::write(
         root.join("consumer").join("src").join("lib.rs"),

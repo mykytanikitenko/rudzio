@@ -56,6 +56,7 @@ use cargo_rudzio_test_helpers::{
     IsolatedCargoSuite, IsolatedCargoTest, RunSummary, assert_exact_test_names,
     assert_fresh_binary, assert_summary, combined_output, current_git_head, repo_root,
 };
+use cargo_rudzio_test_helpers::ANYHOW_VERSION;
 use rudzio::runtime::tokio::Multithread;
 
 /// The `[[test]] name = "main" path = "tests/main.rs" harness = false`
@@ -110,7 +111,7 @@ fn write_workspace_manifest(root: &Path, rev: &str) -> io::Result<()> {
              resolver = \"2\"\n\
              \n\
              [workspace.dependencies]\n\
-             anyhow = \"=1.0.104\"\n\
+             anyhow = \"={ANYHOW_VERSION}\"\n\
              rudzio = {{ git = \"{git_url}\", rev = \"{rev}\", features = [\"runtime-futures\", \"runtime-compio\", \"common\"] }}\n\
              \n\
              [workspace.package]\n\

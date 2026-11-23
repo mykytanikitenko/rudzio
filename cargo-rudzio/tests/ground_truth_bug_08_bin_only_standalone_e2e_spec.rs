@@ -43,6 +43,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
 use cargo_rudzio_test_helpers::{IsolatedCargoSuite, IsolatedCargoTest};
+use cargo_rudzio_test_helpers::ANYHOW_VERSION;
 use rudzio::runtime::tokio::Multithread;
 
 /// Repo root = parent of `cargo-rudzio/` (the rudzio workspace).
@@ -122,7 +123,7 @@ fn write_standalone_bin_only_crate(crate_dir: &Path, rudzio_root: &Path) -> io::
              \n\
              [dev-dependencies]\n\
              rudzio = {{ path = \"{rudzio}\", features = [\"runtime-tokio-multi-thread\", \"common\"] }}\n\
-             anyhow = \"=1.0.104\"\n",
+             anyhow = \"={ANYHOW_VERSION}\"\n",
             rudzio = rudzio_root.display(),
         ),
     )?;

@@ -49,6 +49,7 @@ use std::path::{Path, PathBuf};
 
 use cargo_rudzio::generate::{plan_from_manifest, write_runner};
 use cargo_rudzio_test_helpers::{current_git_head, repo_root};
+use cargo_rudzio_test_helpers::ANYHOW_VERSION;
 use rudzio::common::context::Suite;
 use rudzio::runtime::tokio::{
     CurrentThread as TokioCurrentThread, Multithread as TokioMultithread,
@@ -108,7 +109,7 @@ fn write_fixture(root: &Path, git_url: &str, rev: &str) -> io::Result<()> {
              \n\
              [dev-dependencies]\n\
              rudzio = {{ git = \"{git_url}\", rev = \"{rev}\", features = [\"common\", \"runtime-tokio-multi-thread\"] }}\n\
-             anyhow = \"=1.0.104\"\n"
+             anyhow = \"={ANYHOW_VERSION}\"\n"
         ),
     )?;
     fs::write(

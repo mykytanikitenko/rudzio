@@ -32,6 +32,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use cargo_rudzio_test_helpers::with_cargo_offline;
+use cargo_rudzio_test_helpers::ANYHOW_VERSION;
 use rudzio::common::context::Suite;
 use rudzio::runtime::tokio::Multithread as TokioMultithread;
 
@@ -63,7 +64,7 @@ fn write_fixture_with_unknown_dep_key(root: &Path, rudzio_root: &Path) -> io::Re
     fs::create_dir_all(root.join("consumer").join("src"))?;
     fs::write(
         root.join("consumer").join("Cargo.toml"),
-        "[package]\n\
+        format!("[package]\n\
          name = \"consumer\"\n\
          version = \"0.0.0\"\n\
          edition = \"2024\"\n\
@@ -74,11 +75,11 @@ fn write_fixture_with_unknown_dep_key(root: &Path, rudzio_root: &Path) -> io::Re
          path = \"src/lib.rs\"\n\
          \n\
          [dependencies]\n\
-         some_dep = { version = \"=1.0.0\", mystery_key = \"x\" }\n\
+         some_dep = {{ version = \"=1.0.0\", mystery_key = \"x\" }}\n\
          \n\
          [dev-dependencies]\n\
-         rudzio = { workspace = true }\n\
-         anyhow = \"=1.0.104\"\n",
+         rudzio = {{ workspace = true }}\n\
+         anyhow = \"={ANYHOW_VERSION}\"\n"),
     )?;
     fs::write(
         root.join("consumer").join("src").join("lib.rs"),
@@ -106,7 +107,7 @@ fn write_fixture_with_unknown_ws_key(root: &Path, rudzio_root: &Path) -> io::Res
     fs::create_dir_all(root.join("consumer").join("src"))?;
     fs::write(
         root.join("consumer").join("Cargo.toml"),
-        "[package]\n\
+        format!("[package]\n\
          name = \"consumer\"\n\
          version = \"0.0.0\"\n\
          edition = \"2024\"\n\
@@ -117,8 +118,8 @@ fn write_fixture_with_unknown_ws_key(root: &Path, rudzio_root: &Path) -> io::Res
          path = \"src/lib.rs\"\n\
          \n\
          [dev-dependencies]\n\
-         rudzio = { workspace = true }\n\
-         anyhow = \"=1.0.104\"\n",
+         rudzio = {{ workspace = true }}\n\
+         anyhow = \"={ANYHOW_VERSION}\"\n"),
     )?;
     fs::write(
         root.join("consumer").join("src").join("lib.rs"),
@@ -145,7 +146,7 @@ fn write_fixture_with_type_mismatch(root: &Path, rudzio_root: &Path) -> io::Resu
     fs::create_dir_all(root.join("consumer").join("src"))?;
     fs::write(
         root.join("consumer").join("Cargo.toml"),
-        "[package]\n\
+        format!("[package]\n\
          name = \"consumer\"\n\
          version = \"0.0.0\"\n\
          edition = \"2024\"\n\
@@ -156,11 +157,11 @@ fn write_fixture_with_type_mismatch(root: &Path, rudzio_root: &Path) -> io::Resu
          path = \"src/lib.rs\"\n\
          \n\
          [dependencies]\n\
-         some_dep = { version = 42 }\n\
+         some_dep = {{ version = 42 }}\n\
          \n\
          [dev-dependencies]\n\
-         rudzio = { workspace = true }\n\
-         anyhow = \"=1.0.104\"\n",
+         rudzio = {{ workspace = true }}\n\
+         anyhow = \"={ANYHOW_VERSION}\"\n"),
     )?;
     fs::write(
         root.join("consumer").join("src").join("lib.rs"),
