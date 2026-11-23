@@ -19,6 +19,7 @@ pub mod cli;
 pub mod detect;
 pub mod discovery;
 pub mod emit;
+pub mod errors;
 pub mod manifest;
 pub mod phrase;
 pub mod preflight;

@@ -23,8 +23,14 @@ use syn::{
 
 use crate::cli::RuntimeChoice;
 use crate::detect;
+use crate::errors::TypedError;
 use crate::report::Report;
 use crate::test_context::{Plan as TestContextPlan, Resolver as TestContextResolver};
+
+#[cfg(any(test, rudzio_test))]
+use rudzio::common::context::{Suite, Test};
+#[cfg(any(test, rudzio_test))]
+use rudzio::runtime::futures::ThreadPool;
 
 /// Per-attribute decision used by [`Rewriter::strip_companion_test_attrs`]
 /// while it walks the fn's attribute list. Two-phase classification keeps
@@ -49,9 +55,13 @@ enum AttrAction {
 /// caller can mark the file as changed when at least one fired.
 #[non_exhaustive]
 struct CfgAttrTestRewriter {
-    /// True once at least one attribute was broadened. The caller
-    /// treats it as "this file changed".
-    rewrote_any: bool,
+    /// First `checked_*` arithmetic failure encountered during the
+    /// walk. `VisitMut` methods cannot return `Result`, so the driving
+    /// fn surfaces it as `Err` after the visit completes.
+    first_error: Option<TypedError>,
+    /// Number of attributes broadened. The caller treats a non-zero
+    /// count as "this file changed" and returns it.
+    rewrites: usize,
 }
 
 /// Outcome of running [`apply_to_file`] over a single source file.
@@ -90,7 +100,7 @@ struct Rewriter<'res, 'rep> {
     /// be attributed to a real on-disk location.
     file_path: PathBuf,
     /// Forced runtimes observed on converted file-scope test fns
-    /// (`mod_stack` empty at conversion time). Used to pick the runtime
+    /// (`mod_depth == 0` at conversion time). Used to pick the runtime
     /// for the synthesised wrapping mod in the post-pass: if every
     /// file-scope fn agrees, honor that choice; otherwise fall back
     /// to `--runtime`.
@@ -102,9 +112,13 @@ struct Rewriter<'res, 'rep> {
     /// fn sigs were already rewritten to take `&mut CtxBridge`, so
     /// falling back to common types would produce a type mismatch.
     file_scope_test_context_plan: Option<TestContextPlan>,
-    /// Names of the `mod { ... }` blocks currently being walked,
-    /// outermost first. Empty means top-level (file scope).
-    mod_stack: Vec<Ident>,
+    /// First `checked_*` arithmetic failure encountered during the
+    /// walk. `VisitMut` methods cannot return `Result`, so the driving
+    /// fn surfaces it as `Err` after the visit completes.
+    first_error: Option<TypedError>,
+    /// Nesting depth of the `mod { ... }` blocks currently being
+    /// walked. `0` means top-level (file scope).
+    mod_depth: usize,
     /// True when the caller asked to keep the pre-rewrite source of
     /// every converted fn as a doc-comment sentinel.
     preserve_originals: bool,
@@ -152,7 +166,11 @@ impl Rewriter<'_, '_> {
     /// them in at expansion time); non-empty lists without a resolved
     /// `#[test_context]` get a verbatim warning. Non-Result, non-unit
     /// returns get wrapped.
-    fn apply_signature_rewrite(&mut self, func: &mut ItemFn, had_resolved_test_context: bool) {
+    fn apply_signature_rewrite(
+        &mut self,
+        func: &mut ItemFn,
+        had_resolved_test_context: bool,
+    ) -> Result<(), TypedError> {
         if func.sig.asyncness.is_none() {
             func.sig.asyncness = Some(token::Async(func.sig.fn_token.span));
         }
@@ -171,7 +189,7 @@ impl Rewriter<'_, '_> {
             self.warn_span(
                 func.sig.ident.span(),
                 "test fn has a non-trivial parameter list; preserved verbatim \u{2014} verify the suite's `test = ...` path matches the intended context type",
-            );
+            )?;
         } else {
             // Resolved test_context already rewrote the param to the
             // generated bridge — nothing to warn about.
@@ -188,7 +206,7 @@ impl Rewriter<'_, '_> {
                 self.warn_span(
                     func.sig.ident.span(),
                     "test fn returned a non-Result, non-unit type; wrapping in `Result<(), ::rudzio::BoxError>` and discarding the return value",
-                );
+                )?;
                 let inner: syn::Block = func.block.as_ref().clone();
                 let new_block: syn::Block = syn::parse_quote! {{
                     let _unused = { #inner };
@@ -199,6 +217,7 @@ impl Rewriter<'_, '_> {
                     syn::parse_quote! { -> ::core::result::Result<(), ::rudzio::BoxError> };
             }
         }
+        Ok(())
     }
 
     /// Build one of the per-ctx wrapper modules emitted by
@@ -211,7 +230,7 @@ impl Rewriter<'_, '_> {
         ctx_key: Option<&str>,
         runtime_path: &syn::Path,
         fns: Vec<Item>,
-    ) -> ItemMod {
+    ) -> Result<ItemMod, TypedError> {
         let outer_plan = ctx_key.and_then(|key| self.test_contexts.plan_for(key));
         let (suite_path, test_path) = outer_plan.map_or_else(
             || {
@@ -237,7 +256,7 @@ impl Rewriter<'_, '_> {
                 ),
             ])]
         };
-        let mut child_items: Vec<Item> = Vec::with_capacity(fns.len());
+        let mut child_items: Vec<Item> = Vec::with_capacity(capacity_hint(fns.len(), 2)?);
         child_items.push(syn::parse_quote! {
             use super::*;
         });
@@ -260,7 +279,7 @@ impl Rewriter<'_, '_> {
             mod #mod_ident {}
         };
         child.content = Some((token::Brace::default(), child_items));
-        child
+        Ok(child)
     }
 
     /// Capture the original source bytes spanning the fn so the
@@ -291,21 +310,22 @@ impl Rewriter<'_, '_> {
     /// they're pulled in via `mod` declarations from a root file, so
     /// adding a `fn main` to each would be meaningless at best and
     /// produce double linkme registration at worst.
-    fn ensure_tests_binary_has_main(&self, file: &mut syn::File) {
-        if !is_tests_binary_root(&self.file_path) {
-            return;
+    fn ensure_tests_binary_has_main(&self, file: &mut syn::File) -> Result<(), TypedError> {
+        if !is_tests_binary_root(&self.file_path)? {
+            return Ok(());
         }
         if !self.rewrite.changed {
-            return;
+            return Ok(());
         }
         if file.items.iter().any(item_is_fn_main) {
-            return;
+            return Ok(());
         }
         let main_fn: Item = syn::parse_quote! {
             #[::rudzio::main]
             fn main() {}
         };
         file.items.push(main_fn);
+        Ok(())
     }
 
     /// Look up the resolved `#[test_context(T)]` plan on a fn (if any).
@@ -334,9 +354,9 @@ impl Rewriter<'_, '_> {
         groups: &BTreeSet<Option<String>>,
         runtime: RuntimeChoice,
         runtime_path: &syn::Path,
-    ) {
+    ) -> Result<(), TypedError> {
         let Some((brace, items)) = module.content.take() else {
-            return;
+            return Ok(());
         };
         // Bucket items: non-test items stay in the outer mod;
         // test fns get bucketed by their ctx group.
@@ -392,11 +412,12 @@ impl Rewriter<'_, '_> {
             if fns.is_empty() {
                 continue;
             }
-            let child_ident = key.as_deref().map_or_else(
-                || "tests_default".to_owned(),
-                |key_str| format!("tests_with_{}", last_segment_snake(key_str)),
-            );
-            let child = self.build_split_child_mod(&child_ident, key.as_deref(), runtime_path, fns);
+            let child_ident = match key.as_deref() {
+                None => "tests_default".to_owned(),
+                Some(key_str) => format!("tests_with_{}", last_segment_snake(key_str)?),
+            };
+            let child =
+                self.build_split_child_mod(&child_ident, key.as_deref(), runtime_path, fns)?;
             new_items.push(Item::Mod(child));
         }
 
@@ -411,7 +432,8 @@ impl Rewriter<'_, '_> {
         self.warn_span(
             module.ident.span(),
             "module mixed `#[test_context(...)]` and plain tests; split into per-context child modules so each suite tuple has the right `test = ...` path. Suite blocks remain inside the original `#[cfg(test)] mod` for dev-dep visibility.",
-        );
+        )?;
+        Ok(())
     }
 
     /// Strip companion attributes (`#[should_panic]`,
@@ -419,7 +441,10 @@ impl Rewriter<'_, '_> {
     /// resolved `#[test_context]` was stripped — the caller uses that
     /// to decide whether to rewrite the fn's first param into a
     /// generated bridge.
-    fn strip_companion_test_attrs(&mut self, attrs: &mut Vec<Attribute>) -> bool {
+    fn strip_companion_test_attrs(
+        &mut self,
+        attrs: &mut Vec<Attribute>,
+    ) -> Result<bool, TypedError> {
         // Two-phase: first classify each attr and record the warnings
         // we'd emit, then retain. This avoids borrowing `self` inside
         // the `retain` closure.
@@ -453,32 +478,32 @@ impl Rewriter<'_, '_> {
         }
         for action in &actions {
             if let AttrAction::DropWithWarning(Some((span, msg))) = action {
-                self.warn_span(*span, msg.clone());
+                self.warn_span(*span, msg.clone())?;
             }
         }
         let mut iter = actions.into_iter();
         attrs.retain(|_attr| matches!(iter.next(), Some(AttrAction::Keep)));
-        had_resolved_test_context
+        Ok(had_resolved_test_context)
     }
 
     /// Convert a single `#[...test...]` fn into a `#[::rudzio::test]`
     /// fn: rewrite the test attribute, strip companion attrs, possibly
     /// rewrite the ctx parameter, normalise the signature shape.
-    fn try_convert_fn(&mut self, func: &mut ItemFn) {
+    fn try_convert_fn(&mut self, func: &mut ItemFn) -> Result<(), TypedError> {
         let matched_idx_and_kind = func
             .attrs
             .iter()
             .enumerate()
             .find_map(|(i, attr)| detect::classify_test_attr(attr).map(|kind| (i, kind)));
         let Some((idx, detected)) = matched_idx_and_kind else {
-            return;
+            return Ok(());
         };
         if has_self_receiver(func) {
             self.warn_span(
                 func.sig.ident.span(),
                 "test fn takes `self` receiver; rudzio tests are free fns \u{2014} skipping",
-            );
-            return;
+            )?;
+            return Ok(());
         }
         // Any rstest marker on the fn (or its params) → skip. The
         // rstest model spreads across multiple attribute sites (the
@@ -492,8 +517,8 @@ impl Rewriter<'_, '_> {
             self.warn_span(
                 func.sig.ident.span(),
                 "test fn uses rstest (`#[rstest]` / `#[case]` / `#[values]`); left unchanged \u{2014} rudzio has no parameterised-test equivalent, rewrite by hand",
-            );
-            return;
+            )?;
+            return Ok(());
         }
         // Multi-param or non-reference-param test fns are almost
         // certainly `rstest`-style parameterised tests (the `#[case]`
@@ -506,18 +531,18 @@ impl Rewriter<'_, '_> {
             self.warn_span(
                 func.sig.ident.span(),
                 "test fn has parameters that don't look like a single `&T` / `&mut T` context borrow (likely rstest #[case] / #[values]); left unchanged \u{2014} rudzio has no parameterised-test equivalent, rewrite by hand",
-            );
-            return;
+            )?;
+            return Ok(());
         }
 
         for extra in &detected.extra_tokio_args {
             self.warn_span(
                 func.sig.ident.span(),
                 format!("#[tokio::test] arg `{extra}` dropped; rudzio does not forward it"),
-            );
+            )?;
         }
         if let Some(msg) = detected.kind.needs_compat_warning() {
-            self.warn_span(func.sig.ident.span(), msg);
+            self.warn_span(func.sig.ident.span(), msg)?;
         }
 
         let original_snippet = self
@@ -527,14 +552,14 @@ impl Rewriter<'_, '_> {
         replace_attr_with_rudzio_test(&mut func.attrs, idx);
         let resolved_plan = self.pop_resolved_test_context_plan(&func.attrs);
         let had_resolved_test_context = resolved_plan.is_some();
-        let _stripped: bool = self.strip_companion_test_attrs(&mut func.attrs);
+        let _stripped: bool = self.strip_companion_test_attrs(&mut func.attrs)?;
         if let Some(plan) = resolved_plan.as_ref() {
             rewrite_ctx_param_to_bridge(func, &plan.ctx_ident, &plan.bridge_ident);
-            if self.mod_stack.is_empty() && self.file_scope_test_context_plan.is_none() {
+            if self.mod_depth == 0 && self.file_scope_test_context_plan.is_none() {
                 self.file_scope_test_context_plan = Some(plan.clone());
             }
         }
-        self.apply_signature_rewrite(func, had_resolved_test_context);
+        self.apply_signature_rewrite(func, had_resolved_test_context)?;
 
         // Pick the runtime: forced by detected kind > file's default.
         let runtime = match detected.kind.forced_runtime() {
@@ -542,7 +567,7 @@ impl Rewriter<'_, '_> {
             None => self.default_runtime,
         };
         let _: bool = self.rewrite.runtimes_used.insert(runtime);
-        if self.mod_stack.is_empty()
+        if self.mod_depth == 0
             && let Some(forced) = detected.kind.forced_runtime()
         {
             let _: bool = self.file_scope_runtimes.insert(forced);
@@ -560,6 +585,7 @@ impl Rewriter<'_, '_> {
 
         self.rewrite.changed = true;
         self.report.add_converted(1);
+        Ok(())
     }
 
     /// If the module is a `#[cfg(test)]`-gated test module containing
@@ -570,12 +596,12 @@ impl Rewriter<'_, '_> {
     /// (multiple `#[test_context]` types, or `test_context` mixed with
     /// plain tests) get split via
     /// [`Self::split_module_by_ctx_groups`] instead.
-    fn try_promote_cfg_test_mod(&mut self, module: &mut ItemMod) {
+    fn try_promote_cfg_test_mod(&mut self, module: &mut ItemMod) -> Result<(), TypedError> {
         // Declaration-only `mod tests;` (no inline body) can't be
         // wrapped with `#[rudzio::suite]` — the macro expects an
         // inline block to descend into.
         if module.content.is_none() {
-            return;
+            return Ok(());
         }
         // Only promote modules that actually contain at least one
         // recognized test fn. A `#[cfg(test)]` module with just helper
@@ -583,10 +609,10 @@ impl Rewriter<'_, '_> {
         // wrapping it with `#[rudzio::suite]` would fail the macro's
         // "at least one #[rudzio::test]" assertion.
         if !module_has_any_test_fn(module) {
-            return;
+            return Ok(());
         }
         if has_rudzio_suite(&module.attrs) {
-            return;
+            return Ok(());
         }
         // Only promote modules whose OWN attrs include `#[cfg(test)]`.
         // A plain `pub mod outer { #[cfg(test)] mod tests { ... } }`
@@ -596,7 +622,7 @@ impl Rewriter<'_, '_> {
         // the normal lib build. The recursive visit descends into
         // `outer` and catches the inner cfg(test) mod there.
         if !module.attrs.iter().any(is_cfg_test_attr) {
-            return;
+            return Ok(());
         }
         // Expand bare `#[cfg(test)]` to `#[cfg(any(test, rudzio_test))]`
         // so the module compiles under BOTH per-crate `cargo test` AND
@@ -627,8 +653,8 @@ impl Rewriter<'_, '_> {
         // instead.
         let groups = group_test_fns_by_ctx(module, self.test_contexts);
         if groups.len() > 1 {
-            self.split_module_by_ctx_groups(module, &groups, runtime, &runtime_path);
-            return;
+            self.split_module_by_ctx_groups(module, &groups, runtime, &runtime_path)?;
+            return Ok(());
         }
 
         // Choose suite/test paths based on whether any fn inside uses
@@ -645,7 +671,7 @@ impl Rewriter<'_, '_> {
                         plan.impl_file.display(),
                         plan.suite_ident,
                     ),
-                );
+                )?;
             }
             (
                 make_static_path(&format!("{base}::{}", plan.suite_ident)),
@@ -690,14 +716,18 @@ impl Rewriter<'_, '_> {
         module.attrs.push(suite_attr);
         let _: bool = self.rewrite.runtimes_used.insert(runtime);
         self.rewrite.changed = true;
+        Ok(())
     }
 
     /// Surface a span-attached warning to the report sink. Centralises
     /// the byte-range translation so callers don't repeat it.
-    fn warn_span(&mut self, span: Span, message: impl Into<String>) {
+    fn warn_span(&mut self, span: Span, message: impl Into<String>) -> Result<(), TypedError> {
         let range = span.byte_range();
         let offset = range.start;
-        let len = range.len();
+        let len = range
+            .end
+            .checked_sub(range.start)
+            .ok_or(TypedError::ByteOffset)?;
         self.report.warn_with_span(
             self.file_path.clone(),
             span.start().line,
@@ -706,6 +736,7 @@ impl Rewriter<'_, '_> {
             Arc::clone(&self.source),
             message,
         );
+        Ok(())
     }
 
     /// Post-pass: pull every converted file-scope `#[rudzio::test]`
@@ -713,7 +744,7 @@ impl Rewriter<'_, '_> {
     /// tests { ... }` so rudzio's runner actually sees them (a bare
     /// `#[rudzio::test]` at file scope registers no tokens and leaves
     /// the `Test` type unresolved).
-    fn wrap_file_scope_test_fns(&mut self, file: &mut syn::File) {
+    fn wrap_file_scope_test_fns(&mut self, file: &mut syn::File) -> Result<(), TypedError> {
         let indices: Vec<usize> = file
             .items
             .iter()
@@ -729,7 +760,7 @@ impl Rewriter<'_, '_> {
             })
             .collect();
         let Some(&first_idx) = indices.first() else {
-            return;
+            return Ok(());
         };
         let mut fns: Vec<Item> = Vec::with_capacity(indices.len());
         for &i in indices.iter().rev() {
@@ -782,7 +813,7 @@ impl Rewriter<'_, '_> {
             })
             .collect();
 
-        let mut synth_items: Vec<Item> = Vec::with_capacity(cleaned_fns.len());
+        let mut synth_items: Vec<Item> = Vec::with_capacity(capacity_hint(cleaned_fns.len(), 3)?);
         synth_items.push(syn::parse_quote! {
             use super::*;
         });
@@ -821,14 +852,24 @@ impl Rewriter<'_, '_> {
 
         let _: bool = self.rewrite.runtimes_used.insert(runtime);
         self.rewrite.changed = true;
+        Ok(())
     }
 }
 
 impl VisitMut for CfgAttrTestRewriter {
     #[inline]
     fn visit_attribute_mut(&mut self, i: &mut Attribute) {
+        if self.first_error.is_some() {
+            return;
+        }
         if rewrite_cfg_attr_test_attr(i) {
-            self.rewrote_any = true;
+            match count_increment(self.rewrites) {
+                Ok(next) => self.rewrites = next,
+                Err(err) => {
+                    self.first_error = Some(err);
+                    return;
+                }
+            }
         }
         visit_mut::visit_attribute_mut(self, i);
     }
@@ -837,14 +878,26 @@ impl VisitMut for CfgAttrTestRewriter {
 impl VisitMut for Rewriter<'_, '_> {
     #[inline]
     fn visit_file_mut(&mut self, i: &mut syn::File) {
+        if self.first_error.is_some() {
+            return;
+        }
         for item in &mut i.items {
-            if let Item::Mod(module) = item {
-                self.try_promote_cfg_test_mod(module);
+            if let Item::Mod(module) = item
+                && let Err(err) = self.try_promote_cfg_test_mod(module)
+            {
+                self.first_error = Some(err);
+                return;
             }
         }
         visit_mut::visit_file_mut(self, i);
-        self.wrap_file_scope_test_fns(i);
-        self.ensure_tests_binary_has_main(i);
+        if let Err(err) = self.wrap_file_scope_test_fns(i) {
+            self.first_error = Some(err);
+            return;
+        }
+        if let Err(err) = self.ensure_tests_binary_has_main(i) {
+            self.first_error = Some(err);
+            return;
+        }
         if self.stripped_any_test_context_attr {
             prune_test_context_macro_imports(i);
         }
@@ -852,6 +905,9 @@ impl VisitMut for Rewriter<'_, '_> {
 
     #[inline]
     fn visit_item_fn_mut(&mut self, i: &mut ItemFn) {
+        if self.first_error.is_some() {
+            return;
+        }
         // Warn on rstest-family markers independently of whether a
         // `#[test]` attribute is also present — rstest sometimes
         // replaces `#[test]` outright, and those fns would otherwise
@@ -859,26 +915,50 @@ impl VisitMut for Rewriter<'_, '_> {
         if i.attrs.iter().any(detect::is_rstest_attr)
             || i.sig.inputs.iter().any(fn_arg_has_rstest_attr)
         {
-            self.warn_span(
+            if let Err(err) = self.warn_span(
                 i.sig.ident.span(),
                 "test fn uses rstest (`#[rstest]` / `#[case]` / `#[values]`); left unchanged \u{2014} rudzio has no parameterised-test equivalent, rewrite by hand",
-            );
+            ) {
+                self.first_error = Some(err);
+                return;
+            }
             return;
         }
         // File-scope test fns are now converted and later wrapped in
         // a synthesised `#[cfg(test)] #[rudzio::suite(...)] mod { ... }`
         // by the post-pass in `visit_file_mut`. See
         // `wrap_file_scope_test_fns`.
-        self.try_convert_fn(i);
+        if let Err(err) = self.try_convert_fn(i) {
+            self.first_error = Some(err);
+            return;
+        }
         visit_mut::visit_item_fn_mut(self, i);
     }
 
     #[inline]
     fn visit_item_mod_mut(&mut self, i: &mut ItemMod) {
-        self.try_promote_cfg_test_mod(i);
-        self.mod_stack.push(i.ident.clone());
+        if self.first_error.is_some() {
+            return;
+        }
+        if let Err(err) = self.try_promote_cfg_test_mod(i) {
+            self.first_error = Some(err);
+            return;
+        }
+        match depth_increment(self.mod_depth) {
+            Ok(depth) => self.mod_depth = depth,
+            Err(err) => {
+                self.first_error = Some(err);
+                return;
+            }
+        }
         visit_mut::visit_item_mod_mut(self, i);
-        let _popped: Option<Ident> = self.mod_stack.pop();
+        match depth_decrement(self.mod_depth) {
+            Ok(depth) => self.mod_depth = depth,
+            Err(err) => {
+                self.first_error = Some(err);
+                return;
+            }
+        }
         prune_unused_test_context_import(i);
         if self.stripped_any_test_context_attr
             && let Some((_, items)) = &mut i.content
@@ -904,13 +984,14 @@ pub fn apply(
     test_contexts: &TestContextResolver,
     file_path: &Path,
     report: &mut Report,
-) -> Outcome {
+) -> Result<Outcome, TypedError> {
     let mut walker = Rewriter {
         default_runtime,
         file_path: file_path.to_path_buf(),
         file_scope_runtimes: BTreeSet::new(),
         file_scope_test_context_plan: None,
-        mod_stack: Vec::new(),
+        first_error: None,
+        mod_depth: 0,
         preserve_originals,
         report,
         rewrite: Outcome {
@@ -924,10 +1005,14 @@ pub fn apply(
         test_contexts,
     };
     walker.visit_file_mut(file);
-    if rewrite_cfg_attr_test_in_file(file) {
+    if let Some(err) = walker.first_error {
+        return Err(err);
+    }
+    let cfg_attr_rewrites = rewrite_cfg_attr_test_in_file(file)?;
+    if cfg_attr_rewrites > 0 {
         walker.rewrite.changed = true;
     }
-    walker.rewrite
+    Ok(walker.rewrite)
 }
 
 /// Collect every `forced_runtime()` reported by `classify_test_attr` on
@@ -1159,26 +1244,50 @@ fn is_cfg_test_attr(attr: &Attribute) -> bool {
     list.tokens.to_string().trim() == "test"
 }
 
+/// Checked `len + extra` capacity-hint computation. Isolated so the
+/// (in-practice unreachable) overflow path is unit-testable with
+/// boundary inputs such as `usize::MAX`.
+fn capacity_hint(len: usize, extra: usize) -> Result<usize, TypedError> {
+    len.checked_add(extra).ok_or(TypedError::CapacityHint)
+}
+
+/// Checked `count + 1` for the `cfg_attr` rewrite counter. Isolated so
+/// the overflow path is unit-testable with a boundary input.
+fn count_increment(count: usize) -> Result<usize, TypedError> {
+    count.checked_add(1).ok_or(TypedError::RewriteCount)
+}
+
+/// Checked `depth + 1` for [`Rewriter::mod_depth`]. Isolated for
+/// boundary testing.
+fn depth_increment(depth: usize) -> Result<usize, TypedError> {
+    depth.checked_add(1).ok_or(TypedError::ModuleDepth)
+}
+
+/// Checked `depth - 1` for [`Rewriter::mod_depth`]. Isolated for
+/// boundary testing.
+fn depth_decrement(depth: usize) -> Result<usize, TypedError> {
+    depth.checked_sub(1).ok_or(TypedError::ModuleDepth)
+}
+
 /// True if `path` is a test-binary root under `tests/`. Two shapes
 /// count: a direct child `tests/<stem>.rs`, or a suite-dir
 /// `tests/<suite>/mod.rs`. Anything deeper is a submodule and inherits
 /// its main from the root via `mod` declarations.
-fn is_tests_binary_root(path: &Path) -> bool {
-    let components: Vec<&OsStr> = path.components().map(Component::as_os_str).collect();
-    if !components.iter().any(|seg| *seg == OsStr::new("tests")) {
-        return false;
-    }
-    let rel: Vec<&OsStr> = components
-        .into_iter()
-        .skip_while(|seg| *seg != OsStr::new("tests"))
-        .skip(1)
-        .collect();
+fn is_tests_binary_root(path: &Path) -> Result<bool, TypedError> {
+    let mut components: Vec<&OsStr> = path.components().map(Component::as_os_str).collect();
+    let Some(tests_idx) = components
+        .iter()
+        .position(|seg| *seg == OsStr::new("tests"))
+    else {
+        return Ok(false);
+    };
+    let rel = components.split_off(tests_idx.checked_add(1).ok_or(TypedError::ByteOffset)?);
     // `tests/<stem>.rs`: exactly one `.rs` component after `tests/`.
     if let [single] = rel.as_slice() {
-        return Path::new(single).extension().is_some_and(|ext| ext == "rs");
+        return Ok(Path::new(single).extension().is_some_and(|ext| ext == "rs"));
     }
     // `tests/<suite>/mod.rs`: exactly two components, last is `mod.rs`.
-    matches!(rel.as_slice(), [_, last] if *last == OsStr::new("mod.rs"))
+    Ok(matches!(rel.as_slice(), [_, last] if *last == OsStr::new("mod.rs")))
 }
 
 /// True if any sub-tree of `item` (recursively, descending into
@@ -1208,9 +1317,9 @@ fn item_is_fn_main(item: &Item) -> bool {
 
 /// Convert `crate::foo::DbCtx` → `db_ctx`. Used to derive a snake-case
 /// suffix for split-child module names (`tests_with_db_ctx`).
-fn last_segment_snake(path: &str) -> String {
+fn last_segment_snake(path: &str) -> Result<String, TypedError> {
     let last = path.rsplit("::").next().map_or(path, |segment| segment);
-    let mut out = String::with_capacity(last.len());
+    let mut out = String::with_capacity(capacity_hint(last.len(), 4)?);
     for (i, ch) in last.chars().enumerate() {
         if ch.is_ascii_uppercase() {
             if i > 0 {
@@ -1221,7 +1330,7 @@ fn last_segment_snake(path: &str) -> String {
             out.push(ch);
         }
     }
-    out
+    Ok(out)
 }
 
 /// Parse a path string we synthesised ourselves. Returns the literal
@@ -1351,12 +1460,18 @@ fn rewrite_cfg_attr_test_attr(attr: &mut Attribute) -> bool {
 /// Only the bare `cfg_attr(test, ...)` shape is rewritten. Compound
 /// predicates (`all(test, ...)`, `any(test, ...)`, feature gates) are
 /// left alone — same v1-scope policy as
-/// [`rewrite_cfg_test_to_cfg_any`]. Returns whether any attribute was
+/// [`rewrite_cfg_test_to_cfg_any`]. Returns the number of attributes
 /// rewritten so the caller can mark the file as changed.
-fn rewrite_cfg_attr_test_in_file(file: &mut syn::File) -> bool {
-    let mut walker = CfgAttrTestRewriter { rewrote_any: false };
+fn rewrite_cfg_attr_test_in_file(file: &mut syn::File) -> Result<usize, TypedError> {
+    let mut walker = CfgAttrTestRewriter {
+        first_error: None,
+        rewrites: 0,
+    };
     walker.visit_file_mut(file);
-    walker.rewrote_any
+    if let Some(err) = walker.first_error {
+        return Err(err);
+    }
+    Ok(walker.rewrites)
 }
 
 /// Rewrite every bare `#[cfg(test)]` in `attrs` to
@@ -1418,5 +1533,69 @@ fn unanimous_inner_runtime(module: &ItemMod) -> Option<RuntimeChoice> {
         runtimes.into_iter().next()
     } else {
         None
+    }
+}
+
+#[cfg(any(test, rudzio_test))]
+#[rudzio::suite([(runtime = ThreadPool::new, suite = Suite, test = Test)])]
+mod tests {
+    use super::{
+        Path, Test, TypedError, capacity_hint, count_increment, depth_decrement, depth_increment,
+        is_tests_binary_root, last_segment_snake,
+    };
+
+    #[rudzio::test]
+    async fn capacity_hint_overflow_reports_typed_error(_ctx: &Test) -> anyhow::Result<()> {
+        anyhow::ensure!(matches!(
+            capacity_hint(usize::MAX, 1),
+            Err(TypedError::CapacityHint)
+        ));
+        anyhow::ensure!(matches!(capacity_hint(usize::MAX, 0), Ok(usize::MAX)));
+        anyhow::ensure!(matches!(capacity_hint(5, 2), Ok(7)));
+        Ok(())
+    }
+
+    #[rudzio::test]
+    async fn count_increment_overflow_reports_typed_error(_ctx: &Test) -> anyhow::Result<()> {
+        anyhow::ensure!(matches!(
+            count_increment(usize::MAX),
+            Err(TypedError::RewriteCount)
+        ));
+        anyhow::ensure!(matches!(count_increment(0), Ok(1)));
+        Ok(())
+    }
+
+    #[rudzio::test]
+    async fn depth_increment_overflow_reports_typed_error(_ctx: &Test) -> anyhow::Result<()> {
+        anyhow::ensure!(matches!(
+            depth_increment(usize::MAX),
+            Err(TypedError::ModuleDepth)
+        ));
+        anyhow::ensure!(matches!(depth_increment(0), Ok(1)));
+        Ok(())
+    }
+
+    #[rudzio::test]
+    async fn depth_decrement_underflow_reports_typed_error(_ctx: &Test) -> anyhow::Result<()> {
+        anyhow::ensure!(matches!(depth_decrement(0), Err(TypedError::ModuleDepth)));
+        anyhow::ensure!(matches!(depth_decrement(1), Ok(0)));
+        Ok(())
+    }
+
+    #[rudzio::test]
+    async fn last_segment_snake_converts_camel_to_snake(_ctx: &Test) -> anyhow::Result<()> {
+        anyhow::ensure!(last_segment_snake("crate::foo::DbCtx")? == "db_ctx");
+        anyhow::ensure!(last_segment_snake("DbCtx")? == "db_ctx");
+        anyhow::ensure!(last_segment_snake("already_snake")? == "already_snake");
+        Ok(())
+    }
+
+    #[rudzio::test]
+    async fn is_tests_binary_root_matches_shapes(_ctx: &Test) -> anyhow::Result<()> {
+        anyhow::ensure!(is_tests_binary_root(Path::new("tests/foo.rs"))?);
+        anyhow::ensure!(is_tests_binary_root(Path::new("tests/foo/mod.rs"))?);
+        anyhow::ensure!(!is_tests_binary_root(Path::new("tests/foo/inner.rs"))?);
+        anyhow::ensure!(!is_tests_binary_root(Path::new("src/lib.rs"))?);
+        Ok(())
     }
 }

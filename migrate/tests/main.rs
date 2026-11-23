@@ -38,6 +38,9 @@ mod discovery;
 #[path = "../src/emit.rs"]
 mod emit;
 
+#[path = "../src/errors.rs"]
+mod errors;
+
 #[path = "../src/manifest.rs"]
 mod manifest;
 
