@@ -144,7 +144,7 @@ fn run_cargo_rudzio(
     )
     .env("CARGO_HOME", cargo_home)
     .env("CARGO_TARGET_DIR", cargo_target_dir)
-    .env("CARGO_NET_OFFLINE", "true")
+    .env("CARGO_NET_OFFLINE", cargo_rudzio_test_helpers::CARGO_NET_OFFLINE)
     .env("NO_COLOR", "1")
     .output()
 }

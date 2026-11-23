@@ -133,7 +133,7 @@ mod tests {
             )
             .env("CARGO_HOME", ctx.cargo_home())
             .env("CARGO_TARGET_DIR", ctx.cargo_target_dir())
-            .env("CARGO_NET_OFFLINE", "true")
+            .env("CARGO_NET_OFFLINE", cargo_rudzio_test_helpers::CARGO_NET_OFFLINE)
             .output()?;
         if !output.status.success() {
             let stdout = String::from_utf8_lossy(&output.stdout);
