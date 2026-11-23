@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 
 use futures_util::FutureExt as _;
 use futures_util::StreamExt as _;
-use futures_util::stream::FuturesUnordered;
+use futures_util::stream::{self, FuturesUnordered};
 
 use super::{ProgressSnapshot, Report};
 use crate::test_case::BoxError;
@@ -87,11 +87,11 @@ impl Strategy for Sequential {
         let stride = iterations.checked_div(100).map_or(1, |value| value.max(1));
         let mut samples = Vec::with_capacity(iterations);
         let mut failures = Vec::new();
-        let mut panics: usize = 0;
+        let mut panics: Vec<()> = Vec::new();
         let start = Instant::now();
         // Iter 0: paint [BENCH] tag immediately, before any sample lands.
         on_progress(ProgressSnapshot::initial(iterations));
-        for idx in 0..iterations {
+        for done in 1..=iterations {
             let fut = body();
             let iter_start = Instant::now();
             let result = AssertUnwindSafe(fut).catch_unwind().await;
@@ -99,11 +99,8 @@ impl Strategy for Sequential {
             match result {
                 Ok(Ok(())) => samples.push(iter_elapsed),
                 Ok(Err(err)) => failures.push(err.to_string()),
-                Err(_payload) => {
-                    panics = panics.saturating_add(1);
-                }
+                Err(_payload) => panics.push(()),
             }
-            let done = idx.saturating_add(1);
             if done.checked_rem(stride).is_some_and(|rem| rem == 0) || done == iterations {
                 let snapshot = snapshot_or_initial(&samples, done, iterations);
                 on_progress(snapshot);
@@ -114,7 +111,7 @@ impl Strategy for Sequential {
             iterations,
             samples,
             failures,
-            panics,
+            panics: panics.len(),
             total_elapsed: start.elapsed(),
         }
     }
@@ -161,7 +158,7 @@ impl Strategy for Concurrent {
         // join. `iter_start` is captured inside each wrapped future so
         // the sample measures the body's actual polling time, not the
         // fan-out overhead.
-        let mut in_flight: FuturesUnordered<_> = iter::repeat_with(|| {
+        let in_flight: FuturesUnordered<_> = iter::repeat_with(|| {
             let fut = body();
             async move {
                 let iter_start = Instant::now();
@@ -174,18 +171,15 @@ impl Strategy for Concurrent {
 
         let mut samples = Vec::with_capacity(iterations);
         let mut failures = Vec::new();
-        let mut panics: usize = 0;
-        let mut done: usize = 0;
+        let mut panics: Vec<()> = Vec::new();
         on_progress(ProgressSnapshot::initial(iterations));
-        while let Some((iter_elapsed, result)) = in_flight.next().await {
+        let mut completions = in_flight.zip(stream::iter(1_usize..));
+        while let Some(((iter_elapsed, result), done)) = completions.next().await {
             match result {
                 Ok(Ok(())) => samples.push(iter_elapsed),
                 Ok(Err(err)) => failures.push(err.to_string()),
-                Err(_payload) => {
-                    panics = panics.saturating_add(1);
-                }
+                Err(_payload) => panics.push(()),
             }
-            done = done.saturating_add(1);
             if done.is_multiple_of(stride) || done == iterations {
                 let snapshot = snapshot_or_initial(&samples, done, iterations);
                 on_progress(snapshot);
@@ -196,7 +190,7 @@ impl Strategy for Concurrent {
             iterations,
             samples,
             failures,
-            panics,
+            panics: panics.len(),
             total_elapsed: start.elapsed(),
         }
     }

@@ -1208,7 +1208,7 @@ fn render_line(lhs_naked: &str, lhs_rendered: &str, trailing: &str, term_cols: u
         .len()
         .checked_add(pad)
         .and_then(|value| value.checked_add(trailing.len()))
-        .unwrap_or(0);
+        .map_or(0, |value| value);
     let mut out = String::with_capacity(capacity);
     out.push_str(lhs_rendered);
     for _ in 0..pad {
@@ -1224,7 +1224,7 @@ fn render_line(lhs_naked: &str, lhs_rendered: &str, trailing: &str, term_cols: u
 #[cfg(unix)]
 fn terminal_width() -> usize {
     let (cols, _rows) = terminal_size_unix();
-    cols.unwrap_or(100)
+    cols.map_or(100, |value| value)
 }
 
 /// Best-effort terminal height. Used to bound the live region so it
@@ -1235,7 +1235,7 @@ fn terminal_width() -> usize {
 #[cfg(unix)]
 fn terminal_height() -> usize {
     let (_cols, rows) = terminal_size_unix();
-    rows.unwrap_or(24)
+    rows.map_or(24, |value| value)
 }
 
 /// Read the terminal `(cols, rows)` via `TIOCGWINSZ`, walking
@@ -1625,16 +1625,15 @@ pub fn running_output_lines(
     let cap_rows = height
         .checked_sub(LIVE_REGION_RESERVED_ROWS)
         .map_or(1, |value| value.max(1));
-    let start = state.recent_output.len().saturating_sub(cap_rows);
     // 1 col of right-edge slack — same DECAWM defence as
     // `running_line`'s display clip.
     let line_budget = cols.checked_sub(1).map_or(1, |value| value.max(1));
-    let lines: &[String] = match state.recent_output.get(start..) {
-        Some(lines) => lines,
-        None => &[],
-    };
-    lines
+    state
+        .recent_output
         .iter()
+        .rev()
+        .take(cap_rows)
+        .rev()
         .map(|line| color.dim(&clip_to_cols(line, line_budget)))
         .collect()
 }
@@ -1765,7 +1764,7 @@ fn lifecycle_line(
             .and_then(|value| value.checked_sub(1))
             .and_then(|value| value.checked_sub(MIN_TRAILING_PAD))
             .and_then(|value| value.checked_sub(trailing_visible))
-            .unwrap_or(0);
+            .map_or(0, |value| value);
         clip_to_cols(&raw_display, budget)
     };
     let lhs_naked = format!(

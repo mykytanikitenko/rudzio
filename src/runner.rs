@@ -1164,7 +1164,7 @@ fn render_status_line(
         .len()
         .checked_add(pad)
         .and_then(|value| value.checked_add(trailing.len()))
-        .unwrap_or(0);
+        .map_or(0, |value| value);
     let mut out = String::with_capacity(capacity);
     out.push_str(lhs_rendered);
     for _ in 0..pad {
@@ -1430,10 +1430,10 @@ fn derive_shuffle_seed() -> anyhow::Result<u64> {
 /// CLI filters, plus the count that was filtered out.
 fn collect_filtered_tokens(config: &Config) -> (Vec<&'static TestToken>, usize) {
     let all_tokens: Vec<&'static TestToken> = TEST_TOKENS.iter().collect();
-    let filtered_tokens: Vec<&'static TestToken> = all_tokens
+    let (filtered_tokens, filtered_out_tokens): (Vec<_>, Vec<_>) = all_tokens
         .iter()
         .copied()
-        .filter(|token| {
+        .partition(|token| {
             let qualified = qualified_test_name(token.module_path, token.name);
             token_passes_filters(
                 &qualified,
@@ -1443,9 +1443,8 @@ fn collect_filtered_tokens(config: &Config) -> (Vec<&'static TestToken>, usize) 
                 config.run_ignored,
                 config.exact_match,
             )
-        })
-        .collect();
-    let filtered_out = all_tokens.len().saturating_sub(filtered_tokens.len());
+        });
+    let filtered_out = filtered_out_tokens.len();
     (filtered_tokens, filtered_out)
 }
 
