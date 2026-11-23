@@ -129,7 +129,7 @@ fn llvm_cov_show_env(
         .current_dir(workspace)
         .env("CARGO_HOME", cargo_home)
         .env("CARGO_TARGET_DIR", cargo_target_dir)
-        .env("CARGO_NET_OFFLINE", "true")
+        .env("CARGO_NET_OFFLINE", cargo_rudzio_test_helpers::CARGO_NET_OFFLINE)
         .env("NO_COLOR", "1")
         .envs(toolchain_envs())
         .stdout(Stdio::piped())
@@ -224,7 +224,7 @@ fn run_llvm_cov_report(
         .current_dir(workspace)
         .env("CARGO_HOME", cargo_home)
         .env("CARGO_TARGET_DIR", cargo_target_dir)
-        .env("CARGO_NET_OFFLINE", "true")
+        .env("CARGO_NET_OFFLINE", cargo_rudzio_test_helpers::CARGO_NET_OFFLINE)
         .env("NO_COLOR", "1")
         .envs(toolchain_envs())
         .envs(
@@ -1015,7 +1015,7 @@ mod tests {
             .current_dir(workspace)
             .env("CARGO_HOME", &cargo_home)
             .env("CARGO_TARGET_DIR", ctx.cargo_target_dir())
-            .env("CARGO_NET_OFFLINE", "true")
+            .env("CARGO_NET_OFFLINE", cargo_rudzio_test_helpers::CARGO_NET_OFFLINE)
             .env("NO_COLOR", "1")
             .envs(toolchain_envs())
             .envs(

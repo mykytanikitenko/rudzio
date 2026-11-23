@@ -331,7 +331,7 @@ fn run_workspace_wide(
         )
         .env("CARGO_HOME", cargo.home)
         .env("CARGO_TARGET_DIR", cargo.target_dir)
-        .env("CARGO_NET_OFFLINE", "true")
+        .env("CARGO_NET_OFFLINE", cargo_rudzio_test_helpers::CARGO_NET_OFFLINE)
         .output()?,
     )
 }

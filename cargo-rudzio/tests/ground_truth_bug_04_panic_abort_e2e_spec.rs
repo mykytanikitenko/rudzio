@@ -88,7 +88,7 @@ fn run_cargo_rudzio_fresh(
         .env("RUSTC_WRAPPER", "")
         .env("SCCACHE_DISABLE", "1")
         .env("NO_COLOR", "1")
-        .env("CARGO_NET_OFFLINE", "true")
+        .env("CARGO_NET_OFFLINE", cargo_rudzio_test_helpers::CARGO_NET_OFFLINE)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .output()

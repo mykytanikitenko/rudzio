@@ -434,7 +434,7 @@ fn run(cargo: &CargoEnv<'_>, root: &Path, extra: &[&str]) -> anyhow::Result<Outp
         )
         .env("CARGO_HOME", cargo.home)
         .env("CARGO_TARGET_DIR", cargo.target_dir)
-        .env("CARGO_NET_OFFLINE", "true")
+        .env("CARGO_NET_OFFLINE", cargo_rudzio_test_helpers::CARGO_NET_OFFLINE)
         .env("NO_COLOR", "1")
         .output()?,
     )
@@ -456,7 +456,7 @@ fn run_generate_runner(cargo: &CargoEnv<'_>, root: &Path, output: &Path) -> anyh
         )
         .env("CARGO_HOME", cargo.home)
         .env("CARGO_TARGET_DIR", cargo.target_dir)
-        .env("CARGO_NET_OFFLINE", "true")
+        .env("CARGO_NET_OFFLINE", cargo_rudzio_test_helpers::CARGO_NET_OFFLINE)
         .env("NO_COLOR", "1")
         .output()?,
     )
@@ -476,7 +476,7 @@ fn cargo_build_manifest(
             .current_dir(root)
             .env("CARGO_HOME", cargo.home)
             .env("CARGO_TARGET_DIR", cargo.target_dir)
-            .env("CARGO_NET_OFFLINE", "true")
+            .env("CARGO_NET_OFFLINE", cargo_rudzio_test_helpers::CARGO_NET_OFFLINE)
             .env("NO_COLOR", "1")
             .output()?,
     )
@@ -802,7 +802,7 @@ mod tests {
                 )
                 .env("CARGO_HOME", env.home)
                 .env("CARGO_TARGET_DIR", target)
-                .env("CARGO_NET_OFFLINE", "true")
+                .env("CARGO_NET_OFFLINE", cargo_rudzio_test_helpers::CARGO_NET_OFFLINE)
                 .env("NO_COLOR", "1")
                 .stdout(Stdio::piped())
                 .stderr(Stdio::piped())

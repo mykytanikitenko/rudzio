@@ -237,9 +237,9 @@ mod tests {{
 }
 
 /// Spawn `cargo-rudzio test` (via the fresh binary) from `root` against
-/// the isolated cargo env. `offline` controls `CARGO_NET_OFFLINE`; git
-/// fixtures need it unset so a local `file://` fetch is permitted.
-fn run(cargo: &CargoEnv<'_>, root: &Path, extra: &[&str], offline: bool) -> anyhow::Result<Output> {
+/// the isolated cargo env. `CARGO_NET_OFFLINE` is the shared helper const
+/// (`false`): git fixtures need a local `file://` fetch to be permitted.
+fn run(cargo: &CargoEnv<'_>, root: &Path, extra: &[&str]) -> anyhow::Result<Output> {
     Ok(
         Command::new(cargo_rudzio_test_helpers::assert_fresh_binary(env!(
             "CARGO_BIN_EXE_cargo-rudzio"
@@ -253,7 +253,7 @@ fn run(cargo: &CargoEnv<'_>, root: &Path, extra: &[&str], offline: bool) -> anyh
         )
         .env("CARGO_HOME", cargo.home)
         .env("CARGO_TARGET_DIR", cargo.target_dir)
-        .env("CARGO_NET_OFFLINE", if offline { "true" } else { "false" })
+        .env("CARGO_NET_OFFLINE", cargo_rudzio_test_helpers::CARGO_NET_OFFLINE)
         .output()?,
     )
 }
@@ -493,7 +493,7 @@ mod tests {
             ),
             &plain_test_lib("a_ok"),
         )?;
-        assert_exact_passes(&run(&env, root, &[], true)?, &["a_ok"])?;
+        assert_exact_passes(&run(&env, root, &[])?, &["a_ok"])?;
         let deps = aggregator_deps(ctx.cargo_target_dir())?;
         let entry = deps
             .get("libc")
@@ -531,7 +531,7 @@ mod tests {
             ),
             &plain_test_lib("a_ok"),
         )?;
-        assert_exact_passes(&run(&env, root, &[], true)?, &["a_ok"])?;
+        assert_exact_passes(&run(&env, root, &[])?, &["a_ok"])?;
         let deps = aggregator_deps(ctx.cargo_target_dir())?;
         let entry = deps
             .get("libc")
@@ -576,7 +576,7 @@ mod tests {
             ),
             &consume_lib("a_test", "b"),
         )?;
-        assert_exact_passes(&run(&env, root, &[], true)?, &["a_test", "b_test"])
+        assert_exact_passes(&run(&env, root, &[])?, &["a_test", "b_test"])
     }
 
     /// Case 4: a workspace dependency declared with `path` relative to
@@ -610,7 +610,7 @@ mod tests {
             ),
             &consume_lib("x_test", "b"),
         )?;
-        assert_exact_passes(&run(&env, root, &[], true)?, &["b_test", "x_test"])
+        assert_exact_passes(&run(&env, root, &[])?, &["b_test", "x_test"])
     }
 
     /// Case 5: the same sibling declared in both `[dependencies]` and
@@ -669,7 +669,7 @@ mod tests {
 }
 ",
         )?;
-        assert_exact_passes(&run(&env, root, &[], true)?, &["a_test", "b_test"])
+        assert_exact_passes(&run(&env, root, &[])?, &["a_test", "b_test"])
     }
 
     /// Case 6: an optional sibling dep with `default-features = false`,
@@ -724,7 +724,7 @@ mod tests {
 }
 ",
         )?;
-        assert_exact_passes(&run(&env, root, &[], true)?, &["b_test"])
+        assert_exact_passes(&run(&env, root, &[])?, &["b_test"])
     }
 
     /// Case 7: one member dev-depends on the sibling via
@@ -769,7 +769,7 @@ mod tests {
             &consume_lib("c_test", "b"),
         )?;
         assert_exact_passes(
-            &run(&env, root, &[], true)?,
+            &run(&env, root, &[])?,
             &["a_test", "b_test", "c_test"],
         )
     }
@@ -795,7 +795,7 @@ mod tests {
             ),
             &plain_test_lib("a_ok"),
         )?;
-        assert_exact_passes(&run(&env, root, &[], false)?, &["a_ok"])?;
+        assert_exact_passes(&run(&env, root, &[])?, &["a_ok"])?;
         let deps = aggregator_deps(ctx.cargo_target_dir())?;
         let entry = deps
             .get("gitdep")
@@ -846,7 +846,7 @@ mod tests {
             ),
             &consume_lib("a_test", "bee"),
         )?;
-        assert_exact_passes(&run(&env, root, &[], true)?, &["a_test", "b_test"])?;
+        assert_exact_passes(&run(&env, root, &[])?, &["a_test", "b_test"])?;
         let deps = bridge_deps(ctx.cargo_target_dir(), "a")?;
         let entry = deps
             .get("bee")

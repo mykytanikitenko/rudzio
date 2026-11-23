@@ -69,7 +69,7 @@
 //!             .current_dir(&fixture_workspace)
 //!             .env("CARGO_HOME", ctx.cargo_home())             // per-test, hardlinked
 //!             .env("CARGO_TARGET_DIR", ctx.cargo_target_dir()) // per-test, fresh
-//!             .env("CARGO_NET_OFFLINE", "true")                // pre-warmed registry is offline-complete
+//!             .env("CARGO_NET_OFFLINE", CARGO_NET_OFFLINE)     // "false": file:// git fixtures need fetch
 //!             .output()?;
 //!         // ...assertions...
 //!         Ok(())
@@ -87,6 +87,7 @@
 
 use std::convert::Infallible;
 use std::env;
+use std::ffi::{OsStr, OsString};
 use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -114,9 +115,17 @@ pub use summary::{
     RunSummary, assert_exact_test_names, assert_summary, combined_output, parse_summary,
 };
 
-/// Run `body` with `CARGO_NET_OFFLINE=true` set in the process
-/// environment, restoring the prior value (or removing it, if it was
-/// unset) on the way out.
+/// Value of `CARGO_NET_OFFLINE` for every spawned/in-process cargo in
+/// the e2e specs. Always `"false"`: fixtures declare
+/// `rudzio = { git = "file://<repo_root>", rev = <current HEAD> }`, and
+/// offline cargo cannot fetch an unseen git rev (`can't checkout from
+/// 'file://...': you are in the offline mode`). Use this const instead
+/// of hardcoding the literal.
+pub const CARGO_NET_OFFLINE: &str = "false";
+
+/// Run `body` with `CARGO_NET_OFFLINE` set to [`CARGO_NET_OFFLINE`]
+/// (`false`) in the process environment, restoring the prior value (or
+/// removing it, if it was unset) on the way out.
 ///
 /// This is the single shared home for the RAII env-guard every
 /// `cargo-rudzio` spec previously hand-rolled — the duplication carried
@@ -127,7 +136,7 @@ where
     F: FnOnce() -> T,
 {
     struct Restore {
-        prev: Option<std::ffi::OsString>,
+        prev: Option<OsString>,
     }
     impl Drop for Restore {
         fn drop(&mut self) {
@@ -140,7 +149,7 @@ where
     // previous `.ok()` on `env::var` silently discarded a non-UTF-8 value and
     // then restored nothing — a real silent failure the linter rightly flags.
     let prev = env::var_os("CARGO_NET_OFFLINE");
-    apply_cargo_offline(Some(std::ffi::OsStr::new("true")));
+    apply_cargo_offline(Some(OsStr::new(CARGO_NET_OFFLINE)));
     let _guard = Restore { prev };
     body()
 }
@@ -157,7 +166,7 @@ where
 /// call `with_cargo_offline` around an in-process `plan_from_manifest`
 /// / `cargo metadata` call, and the restore runs on the same thread
 /// that set the value. No concurrent env reader exists.
-fn apply_cargo_offline(value: Option<&std::ffi::OsStr>) {
+fn apply_cargo_offline(value: Option<&OsStr>) {
     #[expect(
         unsafe_code,
         reason = "single-threaded env-guard: set/remove happen on the same thread around a synchronous body, no concurrent env reader"
@@ -784,7 +793,7 @@ rudzio = {{ path = "{rudzio_root}", features = ["common", "runtime-tokio-multi-t
         .arg(prepop_dir.join("Cargo.toml"))
         .env("CARGO_HOME", cargo_home)
         .env("CARGO_TARGET_DIR", &prepop_target)
-        .env("CARGO_NET_OFFLINE", "false")
+        .env("CARGO_NET_OFFLINE", CARGO_NET_OFFLINE)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .output()

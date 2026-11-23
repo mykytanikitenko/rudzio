@@ -79,7 +79,7 @@ fn run_clippy_all_targets(
         .current_dir(scratch)
         .env("CARGO_HOME", cargo_home)
         .env("CARGO_TARGET_DIR", cargo_target_dir)
-        .env("CARGO_NET_OFFLINE", "true")
+        .env("CARGO_NET_OFFLINE", cargo_rudzio_test_helpers::CARGO_NET_OFFLINE)
         .output()?;
     anyhow::ensure!(
         output.status.success(),
@@ -403,7 +403,7 @@ fn run_clippy_all_targets_expect_failure(
         .current_dir(scratch)
         .env("CARGO_HOME", cargo_home)
         .env("CARGO_TARGET_DIR", cargo_target_dir)
-        .env("CARGO_NET_OFFLINE", "true")
+        .env("CARGO_NET_OFFLINE", cargo_rudzio_test_helpers::CARGO_NET_OFFLINE)
         .output()?;
     anyhow::ensure!(
         !output.status.success(),

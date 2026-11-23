@@ -135,7 +135,7 @@ fn run_cargo_tree_d(root: &Path, cargo_home: &Path, cargo_target_dir: &Path) -> 
         .current_dir(root)
         .env("CARGO_HOME", cargo_home)
         .env("CARGO_TARGET_DIR", cargo_target_dir)
-        .env("CARGO_NET_OFFLINE", "false")
+        .env("CARGO_NET_OFFLINE", cargo_rudzio_test_helpers::CARGO_NET_OFFLINE)
         .env("NO_COLOR", "1")
         .output()
 }
@@ -154,7 +154,7 @@ fn run_cargo_rudzio(root: &Path, cargo_home: &Path, cargo_target_dir: &Path) -> 
     )
     .env("CARGO_HOME", cargo_home)
     .env("CARGO_TARGET_DIR", cargo_target_dir)
-    .env("CARGO_NET_OFFLINE", "false")
+    .env("CARGO_NET_OFFLINE", cargo_rudzio_test_helpers::CARGO_NET_OFFLINE)
     .env("NO_COLOR", "1")
     .output()
 }

@@ -205,7 +205,7 @@ fn run_workspace_wide(cargo: &CargoEnv<'_>, wiring: Wiring) -> anyhow::Result<Ou
         )
         .env("CARGO_HOME", cargo.home)
         .env("CARGO_TARGET_DIR", cargo.target_dir)
-        .env("CARGO_NET_OFFLINE", "true")
+        .env("CARGO_NET_OFFLINE", cargo_rudzio_test_helpers::CARGO_NET_OFFLINE)
         .output()?,
     )
 }
