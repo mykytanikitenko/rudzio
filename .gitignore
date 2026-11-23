@@ -1,4 +1,5 @@
 target
+tmp
 # Ignore everything in .cargo/ except files that must be tracked:
 #   * audit.toml — cargo-audit advisory ignore list (`just check-audit`
 #     must behave the same on every checkout).

@@ -102,8 +102,12 @@ check-lints:
     cargo test --manifest-path linters/Cargo.toml -p dep-version-ranges --quiet || status=$?
     exit $status
 
-# Alias — `just lint` is the canonical linter-gate entry point.
-lint: check-lints
+# Run every ported recproc linter plus rudzio's existing check-lints, then
+# annotate findings (auto-commits TODO(lint/<rule>) markers) and run
+# todo-precedence. Aggregates: a failing lint does not mask the others.
+# Deliberately NOT in `ci` (the release gate keeps `check-lints` only).
+lint:
+    @fish scripts/lint/run-all.fish
 
 # --- Testing ---
 

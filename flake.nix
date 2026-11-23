@@ -66,6 +66,11 @@
             pkgs.cargo-audit
             pkgs.cargo-deny
 
+            # Linter tooling required by the ported recproc linters
+            # (`just lint` -> scripts/lint/*.fish).
+            pkgs.ast-grep
+            pkgs.cargo-machete
+
             # Shell environment (fish 4.6.0, starship 1.24.2, atuin 18.13.6)
             pkgs.fish
             pkgs.starship
