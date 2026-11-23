@@ -1,0 +1,23 @@
+id: drop-call
+language: Rust
+severity: error
+message: "`drop(<call>)` discards a freshly-computed value (often a `Result` from `.write_all`/`.flush`/`.remove_file`/`.send`/`.spawn`) — propagate or handle it instead; `drop(ident)` for an explicit guard and `drop(x.take())`/`drop(x.insert(..))` (discarding a non-error Option value) are allowed"
+rule:
+  all:
+    - kind: call_expression
+    - has:
+        field: function
+        regex: '^drop$'
+    - has:
+        field: arguments
+        has:
+          stopBy: end
+          kind: call_expression
+    - not:
+        has:
+          field: arguments
+          has:
+            stopBy: end
+            any:
+              - pattern: "$OBJ.take()"
+              - pattern: "$OBJ.insert($$$)"

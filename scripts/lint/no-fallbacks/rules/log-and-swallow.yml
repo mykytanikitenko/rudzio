@@ -1,0 +1,58 @@
+id: log-and-swallow
+language: Rust
+severity: error
+message: "an `Err` arm logs the error (eprintln!/write_stderr/print!/dbg!/log::/tracing::) but does not propagate it — the error is swallowed; return `Err(..)`, `bail!`, or use `?`"
+rule:
+  all:
+    - kind: match_arm
+      regex: '^Err\(\s*[A-Za-z][A-Za-z0-9_]*'
+    - any:
+        - has:
+            field: value
+            any:
+              - pattern: "eprintln!($$$)"
+              - pattern: "eprint!($$$)"
+              - pattern: "write_stderr($$$)"
+              - pattern: "write_stdout($$$)"
+              - pattern: "println!($$$)"
+              - pattern: "print!($$$)"
+              - pattern: "dbg!($$$)"
+              - pattern: "log::error!($$$)"
+              - pattern: "log::warn!($$$)"
+              - pattern: "log::info!($$$)"
+              - pattern: "tracing::error!($$$)"
+              - pattern: "tracing::warn!($$$)"
+        - has:
+            field: value
+            has:
+              stopBy: end
+              any:
+                - pattern: "eprintln!($$$)"
+                - pattern: "eprint!($$$)"
+                - pattern: "write_stderr($$$)"
+                - pattern: "write_stdout($$$)"
+                - pattern: "println!($$$)"
+                - pattern: "print!($$$)"
+                - pattern: "dbg!($$$)"
+                - pattern: "log::error!($$$)"
+                - pattern: "log::warn!($$$)"
+                - pattern: "log::info!($$$)"
+                - pattern: "tracing::error!($$$)"
+                - pattern: "tracing::warn!($$$)"
+    - not:
+        has:
+          field: value
+          has:
+            stopBy: end
+            any:
+              - kind: try_expression
+              - pattern: "return Err($$$)"
+              - pattern: "Err($$$)"
+              - pattern: "bail!($$$)"
+              - pattern: "anyhow::bail!($$$)"
+              - pattern: "panic!($$$)"
+              - pattern: "unreachable!($$$)"
+              - pattern: "todo!($$$)"
+              - pattern: "unimplemented!($$$)"
+              - pattern: "ExitCode"
+              - pattern: "std::process::exit($$$)"

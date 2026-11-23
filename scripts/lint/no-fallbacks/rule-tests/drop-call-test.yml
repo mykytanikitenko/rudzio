@@ -1,0 +1,12 @@
+id: drop-call
+valid:
+  - "drop(guard);"
+  - "drop(lock);"
+  - "drop(token);"
+  - "drop(self.shutdown.take());"
+  - "drop(map.insert(key, value));"
+invalid:
+  - "drop(terminal.write_all(b\"x\"));"
+  - "drop(terminal.flush());"
+  - "drop(child.kill().await);"
+  - "drop(compio::fs::remove_file(path).await);"

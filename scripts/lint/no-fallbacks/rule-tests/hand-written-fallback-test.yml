@@ -9,3 +9,6 @@ invalid:
   - "match x { Some(v) => v, None => Vec::new() }"
   - "match x { Some(v) => v, None => None }"
   - "match x { Some(v) => v, None if guard => 1 }"
+  - "match x { Some(v) => v, None => return Ok(()) }"
+  - "match x { Some(v) => v, None => return 0 }"
+  - "match x { Some(v) => v, None => return Vec::new() }"

@@ -1,0 +1,16 @@
+id: log-and-swallow
+valid:
+  - "match r { Ok(v) => v, Err(e) => Err(e) }"
+  - "match r { Ok(v) => v, Err(e) => return Err(e) }"
+  - "match r { Ok(v) => v, Err(e) => bail!(\"boom: {e}\") }"
+  - "match r { Ok(v) => v, Err(e) => { eprintln!(\"note: {e}\"); return Err(e) } }"
+  - "match r { Ok(v) => v, Err(e) => { eprintln!(\"note: {e}\"); bail!(\"boom\") } }"
+  - "match r { Ok(v) => v, Err(_) => eprintln!(\"ignored\") }"
+  - "match r { Ok(v) => v, Err(e) => { eprintln!(\"{e}\"); return ExitCode::from(1) } }"
+  - "match r { Ok(v) => v, Err(e) => { eprintln!(\"{e}\"); anyhow::bail!(\"boom\") } }"
+invalid:
+  - "match r { Ok(v) => v, Err(e) => eprintln!(\"{e}\") }"
+  - "match r { Ok(v) => v, Err(err) => { write_stderr(&format!(\"render failed: {err}\")); } }"
+  - "match r { Ok(v) => v, Err(e) => println!(\"failed {e}\") }"
+  - "match r { Ok(v) => v, Err(e) => dbg!(e) }"
+  - "match r { Ok(v) => v, Err(e) => tracing::warn!(\"{e}\") }"

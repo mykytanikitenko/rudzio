@@ -1,0 +1,15 @@
+id: let-else-fallback
+language: Rust
+severity: error
+message: "let-else diverts to `return Ok(..)` — the missing/error case is silently converted to success; propagate instead (`?`, `return Err(..)`, `bail!`) or use `ok_or(..)?`"
+rule:
+  all:
+    - kind: let_declaration
+    - has:
+        field: alternative
+        kind: block
+    - has:
+        field: alternative
+        has:
+          stopBy: end
+          pattern: "return Ok($$$)"

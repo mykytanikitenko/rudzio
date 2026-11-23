@@ -106,7 +106,17 @@ check-lints:
     # (caret accepted for library dep, caret rejected for binary/dev dep,
     # bare `1.2` / `>=` rejected, exact accepted where required).
     cargo test --manifest-path linters/Cargo.toml -p dep-version-ranges --quiet || status=$?
+    # Hard gate: silent-fallback / swallowed-error patterns across all crates
+    # and test code. Expected to be red today — hits are real, never baselined.
+    fish scripts/lint/check-fallbacks.fish || status=$?
     exit $status
+
+# Hard gate for silent-fallback / swallowed-error patterns (ast-grep rules
+# only — todo-comments, no-cloning, default-construction are excluded). Runs
+# over every Rust source in the repo except target/ and tmp/. Expected to be
+# red today: the hits are real fallbacks to fix, not to baseline or allowlist.
+check-fallbacks:
+    @fish scripts/lint/check-fallbacks.fish
 
 # Run every ported recproc linter plus rudzio's existing check-lints, then
 # annotate findings (auto-commits TODO(lint/<rule>) markers) and run

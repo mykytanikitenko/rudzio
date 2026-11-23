@@ -8,6 +8,7 @@ rule:
       regex: '^None\b'
     - not:
         has:
+          stopBy: end
           any:
             - pattern: "Err($$$)"
             - pattern: "bail!($$$)"
@@ -16,4 +17,3 @@ rule:
             - pattern: "todo!($$$)"
             - pattern: "unimplemented!($$$)"
             - kind: try_expression
-            - kind: return_expression
