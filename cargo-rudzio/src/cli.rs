@@ -12,6 +12,11 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Result, bail};
 
+#[cfg(any(test, rudzio_test))]
+use rudzio::common::context::{Suite, Test};
+#[cfg(any(test, rudzio_test))]
+use rudzio::runtime::tokio::Multithread;
+
 /// Filters applied to the aggregator's `Plan` BEFORE the binary is built.
 ///
 /// Field order encodes the application order in `run_test`: paths
@@ -128,11 +133,14 @@ pub enum RunnerExit {
 /// A `Some` code is reduced to its low byte, matching what the OS
 /// reports for exit codes ≥ 256.
 #[inline]
-#[must_use]
-pub fn runner_exit(code: Option<i32>) -> RunnerExit {
-    code.map_or(RunnerExit::Abort, |exit_code| {
-        RunnerExit::Code(u8::try_from(exit_code & 0xFF_i32).unwrap_or(1))
-    })
+pub fn runner_exit(code: Option<i32>) -> Result<RunnerExit> {
+    let Some(exit_code) = code else {
+        return Ok(RunnerExit::Abort);
+    };
+    let low = u8::try_from(exit_code & 0xFF_i32).map_err(|err| {
+        anyhow::anyhow!("runner exit code {exit_code} does not fit in a u8: {err}")
+    })?;
+    Ok(RunnerExit::Code(low))
 }
 
 /// Build the argv we hand to `cargo` for the aggregator invocation.
@@ -164,18 +172,17 @@ pub fn runner_exit(code: Option<i32>) -> RunnerExit {
 /// runner with `parsed.runner_args` or prints the path for
 /// `--no-run`).
 #[inline]
-#[must_use]
 pub fn aggregator_cargo_args(
     parsed: &ParsedTestArgs,
     manifest: &str,
     panic_overrides: &[String],
-) -> Vec<String> {
+) -> Result<Vec<String>> {
     let capacity = parsed
         .forwarded_cargo_args
         .len()
         .checked_add(8_usize)
         .and_then(|value| value.checked_add(panic_overrides.len()))
-        .unwrap_or(0);
+        .ok_or_else(|| anyhow::anyhow!("argv capacity overflow computing aggregator cargo args"))?;
     let mut argv = Vec::with_capacity(capacity);
     argv.push("build".to_owned());
     argv.push("--workspace".to_owned());
@@ -187,7 +194,7 @@ pub fn aggregator_cargo_args(
         argv.push("--message-format=json-render-diagnostics".to_owned());
     }
     argv.extend(panic_overrides.iter().cloned());
-    argv
+    Ok(argv)
 }
 
 /// Extract the raw values of every `--config` flag from `forwarded` (the
@@ -805,4 +812,85 @@ where
         || arg.starts_with("../")
         || arg.starts_with('/');
     path_shaped && is_dir(Path::new(arg))
+}
+
+#[rudzio::suite([
+    (runtime = Multithread::new, suite = Suite, test = Test),
+])]
+#[cfg(any(test, rudzio_test))]
+mod tests {
+    use super::{ParsedTestArgs, RunnerExit, Test, aggregator_cargo_args, runner_exit};
+
+    /// `None` (signal-terminated runner) maps to `Abort`, not a clean exit.
+    #[rudzio::test]
+    async fn runner_exit_none_is_abort(_ctx: &Test) -> anyhow::Result<()> {
+        assert_eq!(
+            runner_exit(None)?,
+            RunnerExit::Abort,
+            "signal-terminated runner must abort, not exit cleanly"
+        );
+        Ok(())
+    }
+
+    /// A `Some` code is reduced to its low byte, matching what the OS
+    /// reports for exit codes >= 256. Covers the `Result` refactor's
+    /// happy paths (the `u8::try_from` error branch is unreachable by
+    /// construction: `& 0xFF` always yields 0..=255).
+    #[rudzio::test]
+    async fn runner_exit_code_is_masked_to_low_byte(_ctx: &Test) -> anyhow::Result<()> {
+        assert_eq!(
+            runner_exit(Some(0_i32))?,
+            RunnerExit::Code(0),
+            "clean exit 0 passes through"
+        );
+        assert_eq!(
+            runner_exit(Some(255_i32))?,
+            RunnerExit::Code(255),
+            "max u8 exit passes through"
+        );
+        assert_eq!(
+            runner_exit(Some(256_i32))?,
+            RunnerExit::Code(0),
+            "exit codes >= 256 reduce to their low byte"
+        );
+        assert_eq!(
+            runner_exit(Some(-1_i32))?,
+            RunnerExit::Code(255),
+            "negative exit code reduces to its low byte"
+        );
+        Ok(())
+    }
+
+    /// The aggregator argv is `build --workspace --bins --manifest-path
+    /// <manifest>` with forwarded args and `--message-format` spliced in
+    /// before the panic-override `--config` tail.
+    #[rudzio::test]
+    async fn aggregator_cargo_args_builds_argv(_ctx: &Test) -> anyhow::Result<()> {
+        let mut parsed = ParsedTestArgs::empty();
+        parsed.forwarded_cargo_args = vec!["--release".to_owned()];
+        let argv = aggregator_cargo_args(
+            &parsed,
+            "/ws/Cargo.toml",
+            &[
+                "--config".to_owned(),
+                "profile.dev.panic=\"abort\"".to_owned(),
+            ],
+        )?;
+        assert_eq!(
+            argv,
+            vec![
+                "build",
+                "--workspace",
+                "--bins",
+                "--manifest-path",
+                "/ws/Cargo.toml",
+                "--release",
+                "--message-format=json-render-diagnostics",
+                "--config",
+                "profile.dev.panic=\"abort\"",
+            ],
+            "aggregator argv must be `build --workspace --bins --manifest-path` with forwarded args before panic overrides",
+        );
+        Ok(())
+    }
 }

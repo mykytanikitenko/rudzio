@@ -27,10 +27,6 @@
 
 /// Module wrapping the fingerprint so `include!`-ing this file never
 /// collides with the including crate's own `use` statements or item names.
-#[expect(
-    clippy::inline_modules,
-    reason = "shared via `include!` into `build.rs` and `cargo-rudzio-test-helpers`; the module wrapper namespaces items so they never collide with each including crate's own names"
-)]
 pub mod source_fingerprint {
     use std::fs;
     use std::path::{Path, PathBuf};
