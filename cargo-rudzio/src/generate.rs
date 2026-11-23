@@ -2260,8 +2260,7 @@ pub fn collect_rudzio_spec(
             path_entry
                 .path
                 .as_ref()
-                .map(|displayable| displayable.display().to_string())
-                .unwrap_or_default(),
+                .map_or_default(|displayable| displayable.display().to_string()),
             git_entry.member,
             git_entry.git.clone().unwrap_or_default(),
         );

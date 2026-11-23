@@ -143,6 +143,11 @@ where
             apply_cargo_offline(self.prev.as_deref());
         }
     }
+    // `var_os` (not `var`) returns the raw value as `Option<OsString>` with
+    // no UTF-8 error to swallow: an unset var is `None` (normal), while a set
+    // var is faithfully captured byte-for-byte so the restore is exact. The
+    // previous `.ok()` on `env::var` silently discarded a non-UTF-8 value and
+    // then restored nothing — a real silent failure the linter rightly flags.
     let prev = env::var_os("CARGO_NET_OFFLINE");
     apply_cargo_offline(Some(OsStr::new(CARGO_NET_OFFLINE)));
     let _guard = Restore { prev };
