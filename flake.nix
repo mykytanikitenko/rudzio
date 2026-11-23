@@ -100,6 +100,14 @@
           ];
 
           shellHook = ''
+            # Load machine-local TMPDIR/TMP/TEMP with strict validation
+            # (REL020-DEVSHELL-ENV). sccache 0.14.0 cannot write to the
+            # nested temp dir `nix develop` injects, so these three MUST
+            # point at a writable dir before the sccache wrapper vars below
+            # are relied on. The loader exits non-zero (aborting the
+            # devshell) on any missing/malformed config — no bypass.
+            source ${./nix/load-devshell-env.sh} "$PWD" || exit $?
+
             export IN_NIX_SHELL=1
             export RUST_BACKTRACE=full
 

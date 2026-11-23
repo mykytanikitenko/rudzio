@@ -22,6 +22,10 @@ target
 .config
 .local
 
+# Machine-local devshell temp-dir config (TMPDIR/TMP/TEMP) — per-operator,
+# never committed. See nix/load-devshell-env.sh.
+.devshell.local.env
+
 # bacon-ls and other bacon logs
 *.log
 .opencode/
