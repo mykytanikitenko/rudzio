@@ -51,6 +51,8 @@
 //! toolchain probe fails naming the missing tool. No silent skip.
 
 use std::env;
+use std::ffi::OsString;
+use std::fmt::Write as _;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -62,6 +64,11 @@ use cargo_rudzio_test_helpers::{
     IsolatedCargoSuite, IsolatedCargoTest, current_git_head, repo_root,
 };
 use rudzio::runtime::tokio::Multithread;
+
+/// `[dev-dependencies]` footer shared by every member manifest.
+const DEV_DEPS: &str = "[dev-dependencies]\n\
+                        rudzio = { workspace = true }\n\
+                        anyhow = { workspace = true }\n";
 
 /// Absolute `file://` git URL for the rudzio repo this test lives in.
 fn rudzio_git_url() -> String {
@@ -91,8 +98,8 @@ fn repo_toolchain() -> Option<String> {
     let text = fs::read_to_string(repo_root().join("rust-toolchain.toml")).ok()?;
     text.lines().find_map(|line| {
         let rest = line.trim().strip_prefix("channel")?;
-        let rest = rest.trim_start().strip_prefix('=')?;
-        let value = rest.trim();
+        let rhs = rest.trim_start().strip_prefix('=')?;
+        let value = rhs.trim();
         value
             .strip_prefix('"')
             .and_then(|inner| inner.strip_suffix('"'))
@@ -176,7 +183,7 @@ fn run_cargo_rudzio_test(
     coverage_env: &[(String, String)],
 ) -> io::Result<Output> {
     let cargo_bin = env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
-    let mut args: Vec<std::ffi::OsString> = vec![
+    let mut args: Vec<OsString> = vec![
         "run".into(),
         "-p".into(),
         "cargo-rudzio".into(),
@@ -189,7 +196,7 @@ fn run_cargo_rudzio_test(
         args.push("-p".into());
         args.push(pkg.into());
     }
-    args.extend(extra.iter().map(std::ffi::OsString::from));
+    args.extend(extra.iter().map(OsString::from));
     Command::new(cargo_bin)
         .args(args)
         .current_dir(repo_root())
@@ -414,7 +421,8 @@ fn write_workspace_root(root: &Path, git_url: &str, rev: &str) -> anyhow::Result
     )
     .with_context(|| format!("writing workspace manifest at {}", root.display()))?;
     let cfg = root.join(".cargo").join("config.toml");
-    fs::create_dir_all(cfg.parent().expect(".cargo has a parent"))?;
+    let cfg_parent = cfg.parent().context("config.toml has no parent dir")?;
+    fs::create_dir_all(cfg_parent)?;
     fs::write(&cfg, "[build]\nbuild-dir = \"tmp/build-dir\"\n")?;
     Ok(())
 }
@@ -430,11 +438,6 @@ fn package_header(name: &str) -> String {
          autotests = false\n"
     )
 }
-
-/// `[dev-dependencies]` footer shared by every member manifest.
-const DEV_DEPS: &str = "[dev-dependencies]\n\
-                        rudzio = { workspace = true }\n\
-                        anyhow = { workspace = true }\n";
 
 /// Write a lib-only member manifest (with optional extra sections).
 fn write_lib_member_manifest(member: &Path, name: &str, extra: &str) -> anyhow::Result<()> {
@@ -469,14 +472,15 @@ fn write_bin_member_manifest(
         package = package_header(name),
     );
     for (test_name, test_path) in tests {
-        manifest.push_str(&format!(
+        write!(
+            manifest,
             "\n[[test]]\n\
              name = \"{test_name}\"\n\
              path = \"{test_path}\"\n\
              harness = false\n"
-        ));
+        )?;
     }
-    manifest.push_str(&format!("\n{DEV_DEPS}"));
+    write!(manifest, "\n{DEV_DEPS}")?;
     fs::write(member.join("Cargo.toml"), manifest)
         .with_context(|| format!("writing bin member manifest at {}", member.display()))
 }
@@ -586,6 +590,8 @@ mod tests {
         write_lib_member_manifest, write_workspace_root,
     };
 
+    /// Probe that `cargo llvm-cov` is installed and resolvable; fails naming
+    /// the missing tool when absent.
     fn probe_toolchain() -> anyhow::Result<()> {
         let version = llvm_cov_version_probe()?;
         anyhow::ensure!(
@@ -597,6 +603,8 @@ mod tests {
         Ok(())
     }
 
+    /// Resolve the `(git_url, rev)` pair pinning the fixture's `file://`
+    /// git dependency to this checkout's HEAD.
     fn git_dep_fixture() -> anyhow::Result<(String, String)> {
         let rev = current_git_head()
             .ok_or_else(|| anyhow::anyhow!("git HEAD must resolve for a faithful git-dep repro"))?;
@@ -631,7 +639,7 @@ mod tests {
         let cargo_build_dir = ctx
             .cargo_target_dir()
             .parent()
-            .unwrap()
+            .context("cargo target dir has no parent")?
             .join("cargo-build-dir");
         let coverage = run_coverage_flow(
             workspace,
@@ -685,7 +693,7 @@ mod tests {
         let cargo_build_dir = ctx
             .cargo_target_dir()
             .parent()
-            .unwrap()
+            .context("cargo target dir has no parent")?
             .join("cargo-build-dir");
         let show_env = llvm_cov_show_env(workspace, &cargo_home, ctx.cargo_target_dir())?;
         anyhow::ensure!(
@@ -772,7 +780,7 @@ mod tests {
         let cargo_build_dir = ctx
             .cargo_target_dir()
             .parent()
-            .unwrap()
+            .context("cargo target dir has no parent")?
             .join("cargo-build-dir");
         let coverage = run_coverage_flow(
             workspace,
@@ -834,7 +842,7 @@ mod tests {
         let cargo_build_dir = ctx
             .cargo_target_dir()
             .parent()
-            .unwrap()
+            .context("cargo target dir has no parent")?
             .join("cargo-build-dir");
         let coverage = run_coverage_flow(
             workspace,
@@ -904,7 +912,7 @@ mod tests {
         let cargo_build_dir = ctx
             .cargo_target_dir()
             .parent()
-            .unwrap()
+            .context("cargo target dir has no parent")?
             .join("cargo-build-dir");
         let coverage = run_coverage_flow(
             workspace,
@@ -943,7 +951,7 @@ mod tests {
         let cargo_build_dir = ctx
             .cargo_target_dir()
             .parent()
-            .unwrap()
+            .context("cargo target dir has no parent")?
             .join("cargo-build-dir");
         let coverage = run_coverage_flow(
             workspace,
@@ -988,7 +996,7 @@ mod tests {
         let cargo_build_dir = ctx
             .cargo_target_dir()
             .parent()
-            .unwrap()
+            .context("cargo target dir has no parent")?
             .join("cargo-build-dir");
 
         // Run 1: cover `alpha`.
@@ -1032,17 +1040,17 @@ mod tests {
         );
 
         // Run 2: cover `beta`; alpha's stale profraw must be gone.
-        let coverage = run_coverage_flow(
+        let coverage_run2 = run_coverage_flow(
             workspace,
             &cargo_home,
             ctx.cargo_target_dir(),
             &cargo_build_dir,
             Some("beta"),
         )?;
-        assert_src_covered(&coverage, "crates/beta/src/lib.rs")?;
+        assert_src_covered(&coverage_run2, "crates/beta/src/lib.rs")?;
         // `clean --workspace` did not remove run 1's root-level `.profraw`,
         // so alpha's stale profile leaks into run 2's report.
-        assert_src_covered(&coverage, "crates/alpha/src/lib.rs")?;
+        assert_src_covered(&coverage_run2, "crates/alpha/src/lib.rs")?;
         Ok(())
     }
 
@@ -1070,7 +1078,7 @@ mod tests {
         let cargo_build_dir = ctx
             .cargo_target_dir()
             .parent()
-            .unwrap()
+            .context("cargo target dir has no parent")?
             .join("cargo-build-dir");
 
         let coverage = run_coverage_flow(
@@ -1083,16 +1091,16 @@ mod tests {
         assert_src_covered(&coverage, "crates/alpha/src/lib.rs")?;
 
         // No clean between runs.
-        let coverage = run_coverage_flow(
+        let coverage_run2 = run_coverage_flow(
             workspace,
             &cargo_home,
             ctx.cargo_target_dir(),
             &cargo_build_dir,
             Some("beta"),
         )?;
-        assert_src_covered(&coverage, "crates/beta/src/lib.rs")?;
+        assert_src_covered(&coverage_run2, "crates/beta/src/lib.rs")?;
         // Stale `alpha` profraw from run 1 leaks into run 2's report.
-        assert_src_covered(&coverage, "crates/alpha/src/lib.rs")?;
+        assert_src_covered(&coverage_run2, "crates/alpha/src/lib.rs")?;
         Ok(())
     }
 
@@ -1131,7 +1139,7 @@ mod tests {
         let cargo_build_dir = ctx
             .cargo_target_dir()
             .parent()
-            .unwrap()
+            .context("cargo target dir has no parent")?
             .join("cargo-build-dir");
         let test_output = run_cargo_rudzio_test(
             &cargo_home,
@@ -1185,7 +1193,7 @@ mod tests {
         let cargo_build_dir = ctx
             .cargo_target_dir()
             .parent()
-            .unwrap()
+            .context("cargo target dir has no parent")?
             .join("cargo-build-dir");
         let only_profile: Vec<(String, String)> = vec![(
             "LLVM_PROFILE_FILE".to_owned(),
@@ -1236,7 +1244,7 @@ mod tests {
         let cargo_build_dir = ctx
             .cargo_target_dir()
             .parent()
-            .unwrap()
+            .context("cargo target dir has no parent")?
             .join("cargo-build-dir");
         let show_env = llvm_cov_show_env(workspace, &cargo_home, ctx.cargo_target_dir())?;
         anyhow::ensure!(
@@ -1261,13 +1269,20 @@ mod tests {
             String::from_utf8_lossy(&test_output.stderr),
         );
 
-        let lcov_path = ctx.cargo_target_dir().parent().unwrap().join("lcov.info");
+        let lcov_path = ctx
+            .cargo_target_dir()
+            .parent()
+            .context("cargo target dir has no parent")?
+            .join("lcov.info");
+        let lcov_path_str = lcov_path
+            .to_str()
+            .context("lcov output path is not valid UTF-8")?;
         let lcov = run_llvm_cov_report(
             workspace,
             &cargo_home,
             ctx.cargo_target_dir(),
             &coverage_env,
-            &["--lcov", "--output-path", lcov_path.to_str().unwrap()],
+            &["--lcov", "--output-path", lcov_path_str],
         )?;
         anyhow::ensure!(
             lcov.status.success(),
@@ -1311,8 +1326,7 @@ mod tests {
             .split_once("coverage:")
             .map(|(_, rest)| {
                 rest.split_once("\n\n")
-                    .map(|(head, _)| head)
-                    .unwrap_or(rest)
+                    .map_or(rest, |(head, _)| head)
             })
             .ok_or_else(|| anyhow::anyhow!("Justfile has no `coverage:` recipe"))?;
         anyhow::ensure!(
