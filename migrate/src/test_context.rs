@@ -300,16 +300,13 @@ fn render_visibility(vis: Option<&Visibility>) -> String {
 /// the leaf doesn't end in `.rs`.
 fn render_deeper_module_path(components: &[&str]) -> Option<String> {
     let mut segments: Vec<String> = Vec::new();
-    let last_idx = components.len().saturating_sub(1);
-    for (idx, comp) in components.iter().enumerate() {
-        if idx == last_idx {
-            if *comp == "mod.rs" {
-                break;
-            }
-            let stem = comp.strip_suffix(".rs")?;
+    if let Some((leaf, dirs)) = components.split_last() {
+        for dir in dirs {
+            segments.push((*dir).to_owned());
+        }
+        if *leaf != "mod.rs" {
+            let stem = leaf.strip_suffix(".rs")?;
             segments.push(stem.to_owned());
-        } else {
-            segments.push((*comp).to_owned());
         }
     }
     if segments.is_empty() {

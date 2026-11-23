@@ -304,11 +304,9 @@ fn normalize_snippet_indent(snippet: &str) -> Result<String> {
 // expresses exactly that. Linter-visible per the M-2 visibility policy.
 fn parse_sentinel_line(line: &str) -> Option<(&str, usize)> {
     let trimmed = line.trim_end_matches(['\n', '\r']);
-    // TODO(rs-cleanup): masking_arith — saturating_sub of two trimmed
-    // lengths cannot underflow; intentional.
-    let leading_len = trimmed.len().saturating_sub(trimmed.trim_start().len());
-    let indent = trimmed.get(..leading_len).map_or("", |value| value);
-    let body = trimmed.get(leading_len..).map_or("", |value| value);
+    // A line with no non-whitespace char cannot hold a sentinel.
+    let leading_len = trimmed.find(|ch: char| !ch.is_whitespace())?;
+    let (indent, body) = trimmed.split_at_checked(leading_len)?;
     // Accept both `/// <sentinel>` and `///<sentinel>` forms; the
     // former is what prettyplease emits when the doc string starts with
     // a leading space, the latter without.
