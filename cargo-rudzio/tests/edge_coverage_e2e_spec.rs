@@ -968,14 +968,12 @@ mod tests {
     }
 
     /// **Case 7a** — a two-run sequence with `cargo llvm-cov clean
-    /// --workspace` between runs. `clean` delegates to `cargo clean`, which
-    /// removes the `debug/`/`release/` subdirs but NOT the `.profraw` files
+    /// --workspace` between runs. `clean` removes the root-level `.profraw`
     /// that `cargo llvm-cov 0.8.x` (where `CARGO_LLVM_COV_TARGET_DIR ==
-    /// CARGO_TARGET_DIR`) dumps at the target-dir root. The prior member's
-    /// stale `.profraw` therefore still leaks into the second report — the
-    /// same merge-everything behaviour as stock `cargo llvm-cov`.
+    /// CARGO_TARGET_DIR`) dumps at the target-dir root, so the prior member's
+    /// stale coverage does NOT leak into the second report.
     #[rudzio::test]
-    async fn stale_profraw_leaks_despite_clean_workspace(
+    async fn clean_workspace_removes_stale_profraw(
         ctx: &IsolatedCargoTest,
     ) -> anyhow::Result<()> {
         probe_toolchain()?;
@@ -1049,9 +1047,15 @@ mod tests {
             Some("beta"),
         )?;
         assert_src_covered(&coverage_run2, "crates/beta/src/lib.rs")?;
-        // `clean --workspace` did not remove run 1's root-level `.profraw`,
-        // so alpha's stale profile leaks into run 2's report.
-        assert_src_covered(&coverage_run2, "crates/alpha/src/lib.rs")?;
+        // `clean --workspace` removed run 1's root-level `.profraw`, so
+        // alpha's stale coverage does not leak into run 2's report.
+        let alpha_leaked = coverage_run2
+            .iter()
+            .any(|(name, covered)| name.ends_with("crates/alpha/src/lib.rs") && *covered > 0);
+        anyhow::ensure!(
+            !alpha_leaked,
+            "stale `crates/alpha/src/lib.rs` coverage leaked into run 2's report"
+        );
         Ok(())
     }
 

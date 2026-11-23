@@ -527,9 +527,10 @@ fn apply_coverage_build_env(cmd: &mut Command, plan: &generate::Plan) -> Result<
 ///
 /// `cargo llvm-cov report` matches object stems against workspace member
 /// names, and `rudzio_auto_runner` is not one, so the runner is invisible to
-/// it. Copying it next to itself under the first member's underscored package
-/// name makes the collector pick it up; the binary carries every member's
-/// coverage (it links all bridge rlibs), so one copy suffices.
+/// it. Copying it next to itself under the first member's `lib`-prefixed
+/// package name makes the collector pick it up without clobbering a
+/// same-named member `[[bin]]`; the binary carries every member's coverage
+/// (it links all bridge rlibs), so one copy suffices.
 fn expose_runner_for_coverage(runner_path: &Path, plan: &generate::Plan) -> Result<()> {
     let member_stem = plan
         .coverage_object_name()
