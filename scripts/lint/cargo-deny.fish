@@ -36,7 +36,7 @@ set -l run_id "cargo-deny-$fish_pid"
 set -l log_f "tmp/$run_id.log"
 
 echo "ℹ cargo-deny: running check (advisories, bans, licenses, sources)..."
-cargo deny --config scripts/lint/deny.toml check >"$log_f" 2>&1
+cargo deny check --config scripts/lint/deny.toml >"$log_f" 2>&1
 set -l deny_status $status
 
 # Emit one ndjson record per error line. The `error[kind]:` prefix is stable in
