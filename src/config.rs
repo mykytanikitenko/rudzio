@@ -918,7 +918,7 @@ impl Config {
         // `threads` is guaranteed >= 1 by the resolution chain above
         // (available_parallelism returns NonZeroUsize); the fallback is
         // unreachable in practice but keeps us off unwrap/expect.
-        let threads_nz = NonZeroUsize::new(resolved_threads).unwrap_or(NonZeroUsize::MIN);
+        let threads_nz = NonZeroUsize::new(resolved_threads).map_or(NonZeroUsize::MIN, |value| value);
         let parallel_hardlimit =
             resolve_parallel_hardlimit(parsed.hardlimit_arg, parsed.bench_mode, threads_nz);
 
@@ -1259,7 +1259,7 @@ fn flag_value<'argv>(
         return Some(rest);
     }
     if arg == flag_name {
-        *i = i.checked_add(1).unwrap_or(usize::MAX);
+        *i = i.checked_add(1)?;
         return argv.get(*i).map(String::as_str);
     }
     None
@@ -1424,7 +1424,8 @@ fn handle_presentation_flag(
         return true;
     }
     if let Some(value) = arg.strip_prefix("--ensure-time=") {
-        state.ensure_time = Some(parse_ensure_time_pair(value).unwrap_or(EnsureTimeArg::Default));
+        state.ensure_time =
+            Some(parse_ensure_time_pair(value).map_or(EnsureTimeArg::Default, |explicit| explicit));
         return true;
     }
     if let Some(value) = flag_value(arg, "--shuffle-seed", "--shuffle-seed=", argv, i) {
@@ -1560,7 +1561,10 @@ fn handle_filter_or_unparsed(
         return true;
     }
     if arg == "--skip" {
-        *i = i.checked_add(1).unwrap_or(usize::MAX);
+        *i = match i.checked_add(1) {
+            Some(next) => next,
+            None => return true,
+        };
         if let Some(next) = argv.get(*i) {
             state.skip_filters.push(next.clone());
         }
@@ -1598,7 +1602,10 @@ fn parse_argv(argv: &[String]) -> ParsedArgs {
             || handle_presentation_flag(&mut state, &arg, argv, &mut i)
             || handle_timeout_flag(&mut state, &arg, argv, &mut i)
             || handle_filter_or_unparsed(&mut state, &arg, argv, &mut i);
-        i = i.saturating_add(1);
+        i = match i.checked_add(1) {
+            Some(next) => next,
+            None => break,
+        };
     }
 
     state
