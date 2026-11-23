@@ -91,7 +91,7 @@ rudzio = { path = ".", features = [
   "runtime-smol",
   "runtime-monoio",
 ] }
-anyhow = "=1.0.104"
+anyhow = "=1.0.105"
 # Renderer regression tests construct a `Drawer` directly and feed it
 # synthetic lifecycle events; that requires the same channel primitives
 # the production code uses.
@@ -177,7 +177,7 @@ rudzio-migrate = { version = "=0.2.0", path = "migrate" }
 # are consumed ONLY by binaries (`cargo-rudzio`, `rudzio-migrate`),
 # dev-dependencies, fixtures, or linters, which rely on Cargo.lock for
 # reproducibility rather than a manifest pin.
-anyhow = "^1.0.104"
+anyhow = "^1.0.105"
 async-std = "^1.13.2"
 cargo_metadata = "=0.23.1"
 compio-runtime = "^0.12.6"
@@ -190,7 +190,7 @@ futures-executor = "^0.3.34"
 futures-intrusive = "^0.5.0"
 futures-timer = "^3.0.4"
 futures-util = "^0.3.34"
-ignore = "=0.4.33"
+ignore = "=0.4.35"
 prettyplease = "=0.2.37"
 thiserror = "=2.0.21"
 proc-macro2 = "^1.0.107"
@@ -198,10 +198,10 @@ quote = "^1.0.47"
 send_wrapper = "^0.6.0"
 smol = "^2.0.2"
 syn = "^2.0.119"
-toml_edit = "=0.25.17"
+toml_edit = "=0.25.20"
 tokio = { version = "^1.54.1", features = ["rt", "macros", "time"] }
 tokio-util = { version = "^0.7.20", features = ["rt"] }
-trybuild = "=1.0.122"
+trybuild = "=1.0.125"
 linkme = "^0.3.37"
 # Keep monoio's default features (`iouring`, `legacy`, `macros`, `bytes`,
 # `utils`, `async-cancel`) so `FusionDriver` is available on linux+macos

@@ -6,7 +6,7 @@
 # needs a newer nightly (and update the matching `RUDZIO_NIGHTLY_TOOLCHAIN`
 # export in flake.nix).
 #
-# This is a SEPARATE file from rust-toolchain.toml (stable 1.99.1) because
+# This is a SEPARATE file from rust-toolchain.toml (stable 1.100.0) because
 # rustup auto-selects a single directory toolchain file; the nightly channel
 # is selected explicitly via `cargo +nightly-2026-10-29` in the recipe.
 [toolchain]

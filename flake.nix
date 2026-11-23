@@ -38,7 +38,7 @@
 
             # Pinned nightly for `just check-minimal-versions` (REL020-DEPRANGES).
             # The exact date is pinned in rust-toolchain-nightly.toml; rustup
-            # provides the toolchain (same mechanism as the stable 1.99.1 pin).
+            # provides the toolchain (same mechanism as the stable 1.100.0 pin).
             # `RUDZIO_NIGHTLY_TOOLCHAIN` keeps the recipe and shell in lockstep
             # — no floating "latest".
 
