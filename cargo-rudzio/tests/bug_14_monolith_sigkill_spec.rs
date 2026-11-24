@@ -81,7 +81,7 @@ use cargo_rudzio_test_helpers::{
 use rudzio::runtime::monoio;
 use rudzio::runtime::tokio::{CurrentThread, Local, Multithread};
 use rudzio::runtime::{async_std, compio, embassy, smol};
-use rustix::process::{Pid, Signal, getpgrp, kill_process_group};
+use rustix::process::{Pid, Signal, kill_process_group};
 use tempfile::TempDir;
 
 /// Number of trivial `#[rudzio::test]` fns generated per test
@@ -1035,11 +1035,6 @@ fn kill_pgroup(pgid: libc::pid_t) {
     }
 }
 
-/// Query the calling process's process-group id.
-fn current_pgid() -> libc::pid_t {
-    getpgrp().as_raw_nonzero().get()
-}
-
 // Full 9-runtime matrix mirroring the rudzio-wide convention for
 // runtime-spanning tests. When the same spec runs concurrently under
 // every runtime, the 9 parallel `cargo-rudzio test` subprocesses
@@ -1076,7 +1071,7 @@ mod tests {
     use super::{
         BinaryOpts, Child, ChildWriteMode, Command, Duration, FixtureOpts, HostRuntime, Instant,
         IsolatedCargoTest, Path, PipeMode, RunSummary, SetupKind, Stdio, SuiteKind, TempDir,
-        assert_summary, current_pgid, kill_pgroup, rudzio_source_root, write_fixture,
+        assert_summary, kill_pgroup, rudzio_source_root, write_fixture,
         write_fixture_with_opts,
     };
 
@@ -1149,6 +1144,7 @@ mod tests {
             };
             RunOutcome {
                 elapsed,
+                pgid,
                 status: output.status,
                 stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
                 stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
@@ -1178,6 +1174,10 @@ mod tests {
     struct RunOutcome {
         /// Wall-clock elapsed from spawn to exit (or to wedge kill).
         elapsed: Duration,
+        /// Process group created for the spawned `cargo rudzio test`
+        /// (`process_group(0)`); holds it and every descendant that did
+        /// not leave the group. Empty once the run has been cleaned up.
+        pgid: libc::pid_t,
         /// Final exit status. Always present -- either from the natural
         /// exit or from the post-kill `wait_with_output()`.
         status: ExitStatus,
@@ -1600,9 +1600,9 @@ mod tests {
         // PIDs in OUR test process group should be gone. The child
         // binary has the unique name `sigkill_repro_child`; pgrep
         // filtered to our pgid scopes the check.
-        let our_pgid: libc::pid_t = current_pgid();
+        let run_pgid: libc::pid_t = run.pgid;
         let pgrep_out = Command::new("pgrep")
-            .args(["-g", &our_pgid.to_string(), "-f", "sigkill_repro_child"])
+            .args(["-g", &run_pgid.to_string(), "-f", "sigkill_repro_child"])
             .output()?;
         let stdout = String::from_utf8_lossy(&pgrep_out.stdout);
         let orphan_pids: Vec<&str> = stdout.lines().filter(|line| !line.is_empty()).collect();
@@ -1907,19 +1907,21 @@ mod tests {
         write_fixture(workspace.path(), &rudzio_source_root())?;
         let run = run_cargo_rudzio_against!(ctx, workspace.path(), &[]);
         assert_run_reached_summary_and_not_sigkilled(&run, "pgroup-count primary run")?;
-        let our_pgid: libc::pid_t = current_pgid();
+        // The spawned `cargo rudzio test` runs in its own process group
+        // (`process_group(0)`), so after it exits that group must hold
+        // no processes. Counting the test runner's OWN group instead
+        // would include every concurrent test's children under the
+        // full-suite matrix.
+        let run_pgid: libc::pid_t = run.pgid;
         let pgrep_out = Command::new("pgrep")
-            .args(["-g", &our_pgid.to_string()])
+            .args(["-g", &run_pgid.to_string()])
             .output()?;
         let stdout = String::from_utf8_lossy(&pgrep_out.stdout);
         let pid_count = stdout.lines().filter(|line| !line.is_empty()).count();
-        // Heuristic bound: post-run there should be a handful of
-        // processes (our test runner + maybe its parent shell). A
-        // count above 32 suggests orphan accumulation.
         anyhow::ensure!(
-            pid_count < 32,
-            "process count in our pgroup climbed to {pid_count}, above the 32 bound. \
-             Probably orphan accumulation from incomplete cleanup.\n\
+            pid_count == 0,
+            "{pid_count} process(es) remain in the run's process group {run_pgid} after \
+             `cargo rudzio test` exited. Orphan accumulation from incomplete cleanup.\n\
              --- captured stdout ---\n{}\n--- captured stderr ---\n{}",
             run.stdout,
             run.stderr,
