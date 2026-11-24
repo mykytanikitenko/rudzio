@@ -154,7 +154,7 @@ fn write_fixture(root: &Path, rudzio_root: &Path) -> io::Result<()> {
 mod tests {
     use std::collections::BTreeSet;
 
-    use super::{plan_from_manifest, rudzio_source_root, CARGO_NET_OFFLINE_ENV, write_fixture};
+    use super::{CARGO_NET_OFFLINE_ENV, plan_from_manifest, rudzio_source_root, write_fixture};
 
     #[rudzio::test]
     fn restrict_to_packages_accepts_transitive_path_dep_member() -> anyhow::Result<()> {

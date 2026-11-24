@@ -21,7 +21,7 @@ use std::io::{BufWriter, Write as _};
 use std::path::Path;
 use std::sync::{Mutex, PoisonError};
 
-use crate::output::writers::write_stderr;
+use crate::errors::TypedError;
 
 /// Append-only sink for libtest-format test result lines.
 #[derive(Debug)]
@@ -57,31 +57,29 @@ impl Writer {
     /// Open `requested` for write+truncate. When `requested` is `None`, returns
     /// a disabled writer whose [`Self::write_line`] is a no-op.
     ///
-    /// On open failure (permission denied, parent missing, …) writes a
-    /// single warning line to stderr and returns a disabled writer so
-    /// the run can proceed. The user's primary signal — pass/fail on
-    /// stdout — is independent of the logfile side channel.
+    /// On open failure (permission denied, parent missing, …) returns
+    /// [`TypedError::LogfileOpen`].
+    ///
+    /// # Errors
+    ///
+    /// [`TypedError::LogfileOpen`] when the file cannot be opened.
     #[inline]
-    #[must_use]
-    pub fn open(requested: Option<&Path>) -> Self {
-        let Some(path) = requested else {
-            return Self { inner: None };
-        };
-        match OpenOptions::new()
-            .create(true)
-            .truncate(true)
-            .write(true)
-            .open(path)
-        {
-            Ok(file) => Self {
-                inner: Some(Mutex::new(BufWriter::new(file))),
-            },
-            Err(err) => {
-                write_stderr(&format!(
-                    "rudzio: --logfile {} could not be opened: {err}\n",
-                    path.display(),
-                ));
-                Self { inner: None }
+    pub fn open(requested: Option<&Path>) -> Result<Self, TypedError> {
+        match requested {
+            None => Ok(Self { inner: None }),
+            Some(path) => {
+                let file = OpenOptions::new()
+                    .create(true)
+                    .truncate(true)
+                    .write(true)
+                    .open(path)
+                    .map_err(|source| TypedError::LogfileOpen {
+                        path: path.to_path_buf(),
+                        source,
+                    })?;
+                Ok(Self {
+                    inner: Some(Mutex::new(BufWriter::new(file))),
+                })
             }
         }
     }

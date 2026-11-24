@@ -16,8 +16,8 @@ use std::io;
 use std::path::Path;
 use std::process::Command;
 
-use cargo_rudzio_test_helpers::{IsolatedCargoSuite, IsolatedCargoTest};
 use cargo_rudzio_test_helpers::ANYHOW_VERSION;
+use cargo_rudzio_test_helpers::{IsolatedCargoSuite, IsolatedCargoTest};
 use rudzio::runtime::tokio::Multithread as TokioMultithread;
 use tempfile::TempDir;
 
@@ -143,7 +143,10 @@ mod tests {
         )
         .env("CARGO_HOME", ctx.cargo_home())
         .env("CARGO_TARGET_DIR", ctx.cargo_target_dir())
-        .env("CARGO_NET_OFFLINE", cargo_rudzio_test_helpers::CARGO_NET_OFFLINE)
+        .env(
+            "CARGO_NET_OFFLINE",
+            cargo_rudzio_test_helpers::CARGO_NET_OFFLINE,
+        )
         .output()?;
 
         let stdout = String::from_utf8_lossy(&output.stdout);

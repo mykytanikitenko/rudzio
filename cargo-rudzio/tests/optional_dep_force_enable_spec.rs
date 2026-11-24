@@ -71,7 +71,8 @@ fn write_fixture(root: &Path, rudzio_root: &Path) -> io::Result<()> {
     fs::create_dir_all(root.join("consumer").join("tests"))?;
     fs::write(
         root.join("consumer").join("Cargo.toml"),
-        format!("[package]\n\
+        format!(
+            "[package]\n\
          name = \"consumer\"\n\
          version = \"0.0.0\"\n\
          edition = \"2024\"\n\
@@ -90,7 +91,8 @@ fn write_fixture(root: &Path, rudzio_root: &Path) -> io::Result<()> {
          \n\
          [dev-dependencies]\n\
          rudzio = {{ workspace = true }}\n\
-         anyhow = \"={ANYHOW_VERSION}\"\n"),
+         anyhow = \"={ANYHOW_VERSION}\"\n"
+        ),
     )?;
     fs::write(
         root.join("consumer").join("src").join("lib.rs"),
@@ -153,8 +155,8 @@ fn read_dependencies_section(path: &Path) -> anyhow::Result<BTreeMap<String, Str
 ])]
 mod tests {
     use super::{
-        PathBuf, TempDir, fs, plan_from_manifest, read_dependencies_section, rudzio_source_root,
-        CARGO_NET_OFFLINE_ENV, write_fixture, write_runner,
+        CARGO_NET_OFFLINE_ENV, PathBuf, TempDir, fs, plan_from_manifest, read_dependencies_section,
+        rudzio_source_root, write_fixture, write_runner,
     };
 
     /// Synthesize the fixture, drive `plan_from_manifest` +

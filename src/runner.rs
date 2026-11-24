@@ -205,9 +205,9 @@ impl ModeReporter {
 
     /// Construct a reporter wired for either plain or live output mode
     /// based on `config.output_mode`.
-    fn new(config: &Config) -> Self {
-        let logfile = LogfileWriter::open(config.logfile.as_deref());
-        match config.output_mode {
+    fn new(config: &Config) -> Result<Self, TypedError> {
+        let logfile = LogfileWriter::open(config.logfile.as_deref())?;
+        Ok(match config.output_mode {
             OutputMode::Plain => Self {
                 ensure_time: config.ensure_time,
                 ensure_time_exceeded: AtomicUsize::new(0),
@@ -226,7 +226,7 @@ impl ModeReporter {
                 plain: None,
                 test_teardown_failures: AtomicUsize::new(0),
             },
-        }
+        })
     }
 }
 
@@ -371,71 +371,10 @@ impl SuiteReporter for ModeReporter {
                 let _prev = self.ensure_time_exceeded.fetch_add(1, Ordering::Relaxed);
             }
         }
-        let Some(plain) = &self.plain else {
-            // Live mode: macro-generated dispatch already emitted
-            // TestCompleted with the full outcome; nothing to do.
-            return Ok(());
-        };
-        match plain.fmt {
-            Format::Terse => {
-                let glyph = match StatusLabel::from_outcome(&outcome) {
-                    StatusLabel::Ok => ".".to_owned(),
-                    StatusLabel::Bench => "b".to_owned(),
-                    StatusLabel::BenchErr => red("B", plain.colored),
-                    StatusLabel::Cancel => yellow("c", plain.colored),
-                    StatusLabel::Ignore => yellow("i", plain.colored),
-                    StatusLabel::Fail
-                    | StatusLabel::Panic
-                    | StatusLabel::Setup
-                    | StatusLabel::Timeout
-                    | StatusLabel::Hang => red("F", plain.colored),
-                };
-                write_stdout(&glyph);
-                let _flush = io::stdout().flush();
-            }
-            Format::Pretty => {
-                let block = pretty_outcome_block(token, runtime_name, &outcome, plain.colored)?;
-                write_stdout(&format!("{block}\n"));
-            }
-        }
-
-        if let TestOutcome::Failed {
-            message,
-            elapsed: _elapsed,
-        } = &outcome
-        {
-            plain.record_failure(FailureInfo {
-                name: token.name,
-                message: message.clone(),
-            });
-        }
-        if let TestOutcome::SetupFailed {
-            message,
-            elapsed: _elapsed,
-        } = &outcome
-        {
-            plain.record_failure(FailureInfo {
-                name: token.name,
-                message: format!("test setup failed: {message}"),
-            });
-        }
-        if let TestOutcome::Benched {
-            report,
-            elapsed: _elapsed,
-        } = &outcome
-            && !report.is_success()
-        {
-            let message = format!(
-                "benchmark {} reported {} failed iterations and {} panics:\n{}",
-                report.strategy,
-                report.failures.len(),
-                report.panics,
-                report.failures.join("\n"),
-            );
-            plain.record_failure(FailureInfo {
-                name: token.name,
-                message,
-            });
+        // Live mode (`plain` is `None`): macro-generated dispatch already
+        // emitted TestCompleted with the full outcome; nothing to do.
+        if let Some(plain) = &self.plain {
+            report_plain_outcome(plain, token, runtime_name, &outcome)?;
         }
         Ok(())
     }
@@ -937,19 +876,11 @@ fn green(text: &str, colored: bool) -> String {
 /// Install SIGINT/SIGTERM handlers that flip `token`, giving in-flight
 /// tests a chance to observe cooperative cancellation.
 #[cfg(unix)]
-fn install_signal_handler(token: CancellationToken) {
+fn install_signal_handler(token: CancellationToken) -> anyhow::Result<()> {
     use signal_hook::consts::{SIGINT, SIGTERM};
     use signal_hook::iterator::Signals;
 
-    let mut signals = match Signals::new([SIGINT, SIGTERM]) {
-        Ok(handle) => handle,
-        Err(err) => {
-            write_stderr(&format!(
-                "warning: failed to install signal handler: {err}\n"
-            ));
-            return;
-        }
-    };
+    let mut signals = Signals::new([SIGINT, SIGTERM]).map_err(TypedError::Io)?;
     let _handle = thread::Builder::new()
         .name("rudzio-signal-handler".to_owned())
         .spawn(move || {
@@ -962,11 +893,15 @@ fn install_signal_handler(token: CancellationToken) {
                 write_stderr(&format!("\nreceived {name}, cancelling run...\n"));
                 token.cancel();
             }
-        });
+        })
+        .map_err(TypedError::Io)?;
+    Ok(())
 }
 
 #[cfg(not(unix))]
-fn install_signal_handler(_token: CancellationToken) {}
+fn install_signal_handler(_token: CancellationToken) -> anyhow::Result<()> {
+    Ok(())
+}
 
 /// Strip rudzio-autogenerated segments from a `module_path!()` string
 /// so the displayed test path begins at the user's crate or module
@@ -1042,10 +977,7 @@ pub fn normalize_module_path(mp: &str) -> String {
         if let Some(test_id) = seg.strip_prefix("__rudzio_test_") {
             // If the member prefix doesn't match, keep the raw binary id.
             // Not a failure: a binary id without the member prefix is shown raw.
-            let kept = member_prefix
-                .as_deref()
-                .and_then(|prefix| test_id.strip_prefix(prefix))
-                .map_or(test_id, |cleaned| cleaned);
+            let kept = strip_member_prefix(test_id, member_prefix.as_deref());
             if !kept.is_empty() {
                 out.push(kept);
             }
@@ -1309,14 +1241,7 @@ fn dispatch_test_groups(
     // sentinel `panicked` summary (so the non-zero exit code surfaces
     // through the runner's normal "tests failed" path) is strictly
     // better than SEGVing in a runtime allocator's memcpy.
-    if let Err(msg) = validate_dispatch_table(tokens) {
-        write_stderr(&format!("{msg}\n"));
-        return Ok(TestSummary {
-            panicked: 1,
-            total: 1,
-            ..TestSummary::zero()
-        });
-    }
+    validate_dispatch_table(tokens).map_err(|msg| anyhow::anyhow!("{msg}"))?;
     let mut groups: HashMap<RuntimeGroupKey, Vec<&'static TestToken>> = HashMap::new();
     for token in tokens {
         groups
@@ -1336,11 +1261,7 @@ fn dispatch_test_groups(
                 // runs on its own thread and its own runtime, so
                 // reordering across groups wouldn't change interleaving
                 // in any user-visible way.
-                if let Err(err) =
-                    permute_with_seed(&mut group_tokens, resolved_shuffle_seed(config)?)
-                {
-                    write_stderr(&format!("shuffle failed: {err:#}\n"));
-                }
+                permute_with_seed(&mut group_tokens, resolved_shuffle_seed(config)?)?;
             }
             let Some(first) = group_tokens.first() else {
                 continue;
@@ -1373,12 +1294,7 @@ fn dispatch_test_groups(
                         .ok_or_else(|| {
                             anyhow::anyhow!("runtime thread panicked with a non-string payload")
                         })?;
-                    write_stderr(&format!("error: runtime thread panicked: {msg}\n"));
-                    total = total.merge(TestSummary {
-                        panicked: 1,
-                        total: 1,
-                        ..TestSummary::zero()
-                    })?;
+                    return Err(anyhow::anyhow!("runtime thread panicked: {msg}"));
                 }
             }
         }
@@ -1519,7 +1435,7 @@ fn spawn_watchdogs(config: &Config, root_token: &CancellationToken) {
 /// Parse the runner config and handle the early-exit paths (`--help`,
 /// config-parse errors) before output capture is installed. Returns the
 /// resolved config, or an exit code to return immediately.
-fn parse_config(cargo: CargoMeta) -> Result<Config, ExitCode> {
+fn parse_config(cargo: CargoMeta) -> anyhow::Result<Option<Config>> {
     // Default `RUST_BACKTRACE=full` (and `RUST_LIB_BACKTRACE`) **only
     // when the user hasn't set them**. Backtraces are essential for
     // diagnosing panics in async test bodies — the libtest harness
@@ -1532,13 +1448,7 @@ fn parse_config(cargo: CargoMeta) -> Result<Config, ExitCode> {
     // user has expressed any preference, including `RUST_BACKTRACE=0`.
     enable_full_backtrace_default();
 
-    let config = match Config::parse(cargo) {
-        Ok(config) => config,
-        Err(err) => {
-            write_stderr(&format!("rudzio: {err}\n"));
-            return Err(ExitCode::from(2));
-        }
-    };
+    let config = Config::parse(cargo)?;
     set_runner_args_env(&config);
 
     // Surface anything the rudzio parser didn't recognise. The args are
@@ -1556,47 +1466,44 @@ fn parse_config(cargo: CargoMeta) -> Result<Config, ExitCode> {
     // user's terminal directly.
     if matches!(config.print_only, PrintOnly::Help) {
         write_stdout(USAGE);
-        return Err(ExitCode::SUCCESS);
+        return Ok(None);
     }
 
-    Ok(config)
+    Ok(Some(config))
 }
 
-/// Collect filtered test tokens, mapping the (unreachable) token-count
-/// error to a runner exit.
-fn collect_filtered_or_exit(config: &Config) -> Result<(Vec<&'static TestToken>, usize), ExitCode> {
-    collect_filtered_tokens(config).map_err(|err| {
-        write_stderr(&format!("rudzio: {err}\n"));
-        ExitCode::from(2)
-    })
-}
-
+/// Run the test binary. This is the single place a runner error is
+/// reported: it is written to stderr and the process exits with code 2.
 #[inline]
 pub fn run(cargo: CargoMeta) -> ExitCode {
-    let mut config = match parse_config(cargo) {
-        Ok(config) => config,
-        Err(code) => return code,
-    };
+    match run_inner(cargo) {
+        Ok(code) => code,
+        Err(error) => {
+            write_stderr(&format!("rudzio: {error:#}\n"));
+            ExitCode::from(2)
+        }
+    }
+}
 
+/// Fallible body of [`run`]: every error propagates to `run`, which is the
+/// only place errors are printed.
+fn run_inner(cargo: CargoMeta) -> anyhow::Result<ExitCode> {
+    // `parse_config` returns `None` once `--help` has been printed;
+    // there is nothing left to run in that case.
+    parse_config(cargo)?.map_or_else(|| Ok(ExitCode::SUCCESS), run_with_config)
+}
+
+/// Run all selected tests under the resolved `config`.
+fn run_with_config(mut config: Config) -> anyhow::Result<ExitCode> {
     let colored_plain = matches!(config.output_mode, OutputMode::Plain) && use_color(config.color);
 
     // Output capture + render. In Plain mode returns a no-op guard
     // and the reporter below prints directly. In Live mode returns
     // the real drawer-driving guard.
-    let capture_guard = match output::init(&config) {
-        Ok(guard) => guard,
-        Err(err) => {
-            write_stderr(&format!(
-                "rudzio: failed to initialise output capture: {err}\n"
-            ));
-            return ExitCode::from(2);
-        }
-    };
+    let capture_guard = output::init(&config)
+        .map_err(|err| anyhow::anyhow!("failed to initialise output capture: {err}"))?;
 
-    let (filtered_tokens, filtered_out) = match collect_filtered_or_exit(&config) {
-        Ok(pair) => pair,
-        Err(code) => return code,
-    };
+    let (filtered_tokens, filtered_out) = collect_filtered_tokens(&config)?;
 
     if matches!(config.print_only, PrintOnly::List) {
         drop(capture_guard);
@@ -1606,7 +1513,7 @@ pub fn run(cargo: CargoMeta) -> ExitCode {
                 qualified_test_name(token.module_path, token.name)
             ));
         }
-        return ExitCode::SUCCESS;
+        return Ok(ExitCode::SUCCESS);
     }
 
     let total_count = filtered_tokens.len();
@@ -1625,55 +1532,40 @@ pub fn run(cargo: CargoMeta) -> ExitCode {
     // in libtest-compatible form: a re-run with `--shuffle-seed=<N>`
     // reproduces the same order.
     if config.shuffle {
-        let seed = match resolved_shuffle_seed(&config) {
-            Ok(seed) => seed,
-            Err(error) => {
-                write_stderr(&format!("shuffle seed error: {error:#}\n"));
-                return ExitCode::from(1);
-            }
-        };
+        let seed = resolved_shuffle_seed(&config)?;
         config.shuffle_seed = Some(seed);
         write_stdout(&format!("shuffle seed: {seed}\n"));
     }
 
     // Root cancellation token: cancelled on run-timeout, SIGINT, or SIGTERM.
     let root_token = CancellationToken::new();
-    install_signal_handler(root_token.clone());
+    install_signal_handler(root_token.clone())?;
 
     spawn_watchdogs(&config, &root_token);
 
-    let reporter = ModeReporter::new(&config);
+    let reporter = ModeReporter::new(&config)?;
     let start = Instant::now();
 
-    let total = match dispatch_test_groups(&filtered_tokens, &config, &root_token, &reporter) {
-        Ok(total) => total,
-        Err(error) => {
-            write_stderr(&format!("dispatch failed: {error:#}\n"));
-            return ExitCode::from(1);
-        }
-    };
+    let total = dispatch_test_groups(&filtered_tokens, &config, &root_token, &reporter)
+        .map_err(|error| anyhow::anyhow!("dispatch failed: {error:#}"))?;
 
     // Per-test teardown failures aren't visible to the per-thread
     // SuiteSummary (the per-test fn doesn't have it in scope), so fold
     // the reporter's atomic counter in here.
-    let grand_total = match total.merge(TestSummary {
-        teardown_failures: reporter.test_teardown_failures.load(Ordering::Relaxed),
-        ensure_time_exceeded: reporter.ensure_time_exceeded.load(Ordering::Relaxed),
-        ..TestSummary::zero()
-    }) {
-        Ok(grand) => grand,
-        Err(error) => {
-            write_stderr(&format!("summary merge failed: {error:#}\n"));
-            return ExitCode::from(1);
-        }
-    };
+    let grand_total = total
+        .merge(TestSummary {
+            teardown_failures: reporter.test_teardown_failures.load(Ordering::Relaxed),
+            ensure_time_exceeded: reporter.ensure_time_exceeded.load(Ordering::Relaxed),
+            ..TestSummary::zero()
+        })
+        .map_err(|error| anyhow::anyhow!("summary merge failed: {error:#}"))?;
 
     let elapsed = start.elapsed();
 
     // Plain-mode summary rendering. Live mode lets the drawer handle
     // it during its shutdown path.
-    if let Some(plain) = &reporter.plain
-        && let Err(error) = print_plain_summary(
+    if let Some(plain) = &reporter.plain {
+        print_plain_summary(
             plain,
             grand_total,
             total_count,
@@ -1681,9 +1573,7 @@ pub fn run(cargo: CargoMeta) -> ExitCode {
             elapsed,
             colored_plain,
         )
-    {
-        write_stderr(&format!("summary render failed: {error:#}\n"));
-        return ExitCode::from(1);
+        .map_err(|error| anyhow::anyhow!("summary render failed: {error:#}"))?;
     }
 
     // Flush the libtest-format logfile (no-op when --logfile was not
@@ -1709,14 +1599,14 @@ pub fn run(cargo: CargoMeta) -> ExitCode {
             "rudzio: {bg_panics} background-thread panic(s) detected outside any test boundary; \
              marking run as FAILED. Re-run with RUST_BACKTRACE=full for the panic location.\n"
         ));
-        return ExitCode::from(1);
+        return Ok(ExitCode::from(1));
     }
 
-    if grand_total.is_success() {
+    Ok(if grand_total.is_success() {
         ExitCode::SUCCESS
     } else {
         ExitCode::FAILURE
-    }
+    })
 }
 
 /// Format the `<runtime>` info block for events that don't carry an
@@ -1867,4 +1757,87 @@ fn use_color(mode: ColorMode) -> bool {
 /// Wrap `text` with the yellow ANSI SGR code when `colored` is true.
 fn yellow(text: &str, colored: bool) -> String {
     paint(text, "33", colored)
+}
+
+/// Strip `member_prefix` from the front of `test_id`. When there is no
+/// prefix, or `test_id` does not start with it, the id is returned
+/// unchanged: a binary id without the member prefix is shown raw.
+fn strip_member_prefix<'id>(test_id: &'id str, member_prefix: Option<&str>) -> &'id str {
+    if let Some(prefix) = member_prefix
+        && let Some(cleaned) = test_id.strip_prefix(prefix)
+    {
+        return cleaned;
+    }
+    test_id
+}
+
+/// Plain-mode rendering and failure recording for one test outcome.
+fn report_plain_outcome(
+    plain: &PlainState,
+    token: &'static TestToken,
+    runtime_name: &'static str,
+    outcome: &TestOutcome,
+) -> anyhow::Result<()> {
+    match plain.fmt {
+        Format::Terse => {
+            let glyph = match StatusLabel::from_outcome(outcome) {
+                StatusLabel::Ok => ".".to_owned(),
+                StatusLabel::Bench => "b".to_owned(),
+                StatusLabel::BenchErr => red("B", plain.colored),
+                StatusLabel::Cancel => yellow("c", plain.colored),
+                StatusLabel::Ignore => yellow("i", plain.colored),
+                StatusLabel::Fail
+                | StatusLabel::Panic
+                | StatusLabel::Setup
+                | StatusLabel::Timeout
+                | StatusLabel::Hang => red("F", plain.colored),
+            };
+            write_stdout(&glyph);
+            let _flush = io::stdout().flush();
+        }
+        Format::Pretty => {
+            let block = pretty_outcome_block(token, runtime_name, outcome, plain.colored)?;
+            write_stdout(&format!("{block}\n"));
+        }
+    }
+
+    if let TestOutcome::Failed {
+        message,
+        elapsed: _elapsed,
+    } = outcome
+    {
+        plain.record_failure(FailureInfo {
+            name: token.name,
+            message: message.clone(),
+        });
+    }
+    if let TestOutcome::SetupFailed {
+        message,
+        elapsed: _elapsed,
+    } = outcome
+    {
+        plain.record_failure(FailureInfo {
+            name: token.name,
+            message: format!("test setup failed: {message}"),
+        });
+    }
+    if let TestOutcome::Benched {
+        report,
+        elapsed: _elapsed,
+    } = outcome
+        && !report.is_success()
+    {
+        let message = format!(
+            "benchmark {} reported {} failed iterations and {} panics:\n{}",
+            report.strategy,
+            report.failures.len(),
+            report.panics,
+            report.failures.join("\n"),
+        );
+        plain.record_failure(FailureInfo {
+            name: token.name,
+            message,
+        });
+    }
+    Ok(())
 }

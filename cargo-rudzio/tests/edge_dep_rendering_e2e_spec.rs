@@ -33,8 +33,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 use anyhow::Context as _;
-use cargo_rudzio_test_helpers::{IsolatedCargoSuite, IsolatedCargoTest};
 use cargo_rudzio_test_helpers::ANYHOW_VERSION;
+use cargo_rudzio_test_helpers::{IsolatedCargoSuite, IsolatedCargoTest};
 use rudzio::runtime::tokio::Multithread as TokioMultithread;
 use tempfile::TempDir;
 
@@ -254,7 +254,10 @@ fn run(cargo: &CargoEnv<'_>, root: &Path, extra: &[&str]) -> anyhow::Result<Outp
         )
         .env("CARGO_HOME", cargo.home)
         .env("CARGO_TARGET_DIR", cargo.target_dir)
-        .env("CARGO_NET_OFFLINE", cargo_rudzio_test_helpers::CARGO_NET_OFFLINE)
+        .env(
+            "CARGO_NET_OFFLINE",
+            cargo_rudzio_test_helpers::CARGO_NET_OFFLINE,
+        )
         .output()?,
     )
 }
@@ -769,10 +772,7 @@ mod tests {
             ),
             &consume_lib("c_test", "b"),
         )?;
-        assert_exact_passes(
-            &run(&env, root, &[])?,
-            &["a_test", "b_test", "c_test"],
-        )
+        assert_exact_passes(&run(&env, root, &[])?, &["a_test", "b_test", "c_test"])
     }
 
     /// Case 8: a DIRECT git dependency on a NON-rudzio crate must be

@@ -69,7 +69,8 @@ fn write_fixture(root: &Path, rudzio_root: &Path) -> io::Result<()> {
     fs::create_dir_all(&consumer_tests)?;
     fs::write(
         root.join("consumer").join("Cargo.toml"),
-        format!("[package]\n\
+        format!(
+            "[package]\n\
          name = \"consumer\"\n\
          version = \"0.0.0\"\n\
          edition = \"2024\"\n\
@@ -87,7 +88,8 @@ fn write_fixture(root: &Path, rudzio_root: &Path) -> io::Result<()> {
          \n\
          [dev-dependencies]\n\
          rudzio = {{ workspace = true }}\n\
-         anyhow = \"={ANYHOW_VERSION}\"\n"),
+         anyhow = \"={ANYHOW_VERSION}\"\n"
+        ),
     )?;
     fs::write(
         root.join("consumer").join("src").join("lib.rs"),

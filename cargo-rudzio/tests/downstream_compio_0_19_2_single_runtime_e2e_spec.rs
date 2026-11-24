@@ -40,8 +40,8 @@ use std::io;
 use std::path::Path;
 use std::process::{Command, Output};
 
-use cargo_rudzio_test_helpers::{IsolatedCargoSuite, IsolatedCargoTest};
 use cargo_rudzio_test_helpers::ANYHOW_VERSION;
+use cargo_rudzio_test_helpers::{IsolatedCargoSuite, IsolatedCargoTest};
 use rudzio::runtime::tokio::Multithread as TokioMultithread;
 use tempfile::TempDir;
 
@@ -103,7 +103,8 @@ rudzio = {{ path = "{rudzio}", features = ["runtime-compio", "common"] }}
     fs::create_dir_all(consumer.join("src"))?;
     fs::write(
         consumer.join("Cargo.toml"),
-        format!(r#"[package]
+        format!(
+            r#"[package]
 name = "consumer"
 version = "0.0.0"
 edition = "2024"
@@ -119,7 +120,8 @@ rudzio = {{ workspace = true }}
 
 [dev-dependencies]
 anyhow = "={ANYHOW_VERSION}"
-"#),
+"#
+        ),
     )?;
     fs::write(consumer.join("src").join("lib.rs"), CONSUMER_LIB_RS)?;
     Ok(())
@@ -136,7 +138,10 @@ fn run_cargo_tree_d(root: &Path, cargo_home: &Path, cargo_target_dir: &Path) -> 
         .current_dir(root)
         .env("CARGO_HOME", cargo_home)
         .env("CARGO_TARGET_DIR", cargo_target_dir)
-        .env("CARGO_NET_OFFLINE", cargo_rudzio_test_helpers::CARGO_NET_OFFLINE)
+        .env(
+            "CARGO_NET_OFFLINE",
+            cargo_rudzio_test_helpers::CARGO_NET_OFFLINE,
+        )
         .env("NO_COLOR", "1")
         .output()
 }
@@ -155,7 +160,10 @@ fn run_cargo_rudzio(root: &Path, cargo_home: &Path, cargo_target_dir: &Path) -> 
     )
     .env("CARGO_HOME", cargo_home)
     .env("CARGO_TARGET_DIR", cargo_target_dir)
-    .env("CARGO_NET_OFFLINE", cargo_rudzio_test_helpers::CARGO_NET_OFFLINE)
+    .env(
+        "CARGO_NET_OFFLINE",
+        cargo_rudzio_test_helpers::CARGO_NET_OFFLINE,
+    )
     .env("NO_COLOR", "1")
     .output()
 }

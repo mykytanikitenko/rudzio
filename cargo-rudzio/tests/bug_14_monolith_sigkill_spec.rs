@@ -73,10 +73,10 @@ use std::time::{Duration, Instant};
 
 use rudzio::runtime::futures::ThreadPool;
 
+use cargo_rudzio_test_helpers::ANYHOW_VERSION;
 use cargo_rudzio_test_helpers::{
     IsolatedCargoSuite, IsolatedCargoTest, RunSummary, assert_summary,
 };
-use cargo_rudzio_test_helpers::ANYHOW_VERSION;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 use rudzio::runtime::monoio;
 use rudzio::runtime::tokio::{CurrentThread, Local, Multithread};
@@ -1249,7 +1249,10 @@ mod tests {
             .env("NO_COLOR", "1")
             .env("CARGO_HOME", cargo_home)
             .env("CARGO_TARGET_DIR", cargo_target_dir)
-            .env("CARGO_NET_OFFLINE", cargo_rudzio_test_helpers::CARGO_NET_OFFLINE)
+            .env(
+                "CARGO_NET_OFFLINE",
+                cargo_rudzio_test_helpers::CARGO_NET_OFFLINE,
+            )
             .process_group(0_i32);
         let child: Child = command.spawn()?;
         let pgid: libc::pid_t = libc::pid_t::try_from(child.id())
