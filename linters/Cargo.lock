@@ -235,8 +235,10 @@ name = "non-result-fns"
 version = "0.0.0"
 dependencies = [
  "anyhow",
+ "lint-ndjson",
  "proc-macro2",
  "quote",
+ "rudzio",
  "serde",
  "syn 2.0.119",
  "toml",

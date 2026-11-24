@@ -202,11 +202,11 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    if let Some(out) = ndjson_out {
-        if let Err(err) = emit_ndjson(&hits, &out) {
-            eprintln!("no-default-impls: ndjson emit failed: {err:#}");
-            return ExitCode::from(2);
-        }
+    if let Some(out) = ndjson_out
+        && let Err(err) = emit_ndjson(&hits, &out)
+    {
+        eprintln!("no-default-impls: ndjson emit failed: {err:#}");
+        return ExitCode::from(2);
     }
     if hits.is_empty() {
         println!("no-default-impls: scanned. total hits=0.");

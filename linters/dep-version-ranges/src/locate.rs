@@ -84,10 +84,11 @@ pub fn locate_dep(text: &str, location: &str, key: &str) -> Option<usize> {
             }
             in_table = false;
             // `[<table>.<key>]` sub-table form.
-            if let Some((table, last)) = name.rsplit_once('.') {
-                if table_matches(table, suffix) && key_matches(last, key) {
-                    return Some(idx + 1);
-                }
+            if let Some((table, last)) = name.rsplit_once('.')
+                && table_matches(table, suffix)
+                && key_matches(last, key)
+            {
+                return Some(idx + 1);
             }
             continue;
         }
