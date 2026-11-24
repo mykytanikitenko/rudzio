@@ -36,21 +36,20 @@ const SUITE_FOOTER: &str = "}\n\n#[rudzio::main]\nfn main() {}\n";
 
 /// The checkout's real HEAD SHA, used as the `rev` pin for the git dep.
 fn rudzio_git_rev() -> anyhow::Result<String> {
-    current_git_head()
-        .ok_or_else(|| anyhow::anyhow!("git HEAD must resolve for a faithful git-dep repro"))
+    current_git_head().map_err(anyhow::Error::from)
 }
 
 /// The absolute `file://` git URL for the rudzio repo this test lives in.
-fn rudzio_git_url() -> String {
-    format!("file://{}", repo_root().display())
+fn rudzio_git_url() -> anyhow::Result<String> {
+    Ok(format!("file://{}", repo_root()?.display()))
 }
 
 /// Write the operator-shaped workspace root manifest: `crates/*`, resolver
 /// 2, `file://` git rudzio dep (runtime-futures/runtime-compio/common),
 /// warnings deny, panic-abort profiles, and the `.cargo/config.toml` build-dir.
-fn write_workspace_manifest(root: &Path, git_rev: &str) -> io::Result<()> {
+fn write_workspace_manifest(root: &Path, git_rev: &str) -> anyhow::Result<()> {
     fs::create_dir_all(root)?;
-    let git_url = rudzio_git_url();
+    let git_url = rudzio_git_url()?;
     fs::write(
         root.join("Cargo.toml"),
         format!(
@@ -82,6 +81,7 @@ fn write_workspace_manifest(root: &Path, git_rev: &str) -> io::Result<()> {
         root.join(".cargo").join("config.toml"),
         "[build]\nbuild-dir = \"tmp/build-dir\"\n",
     )
+        .map_err(anyhow::Error::from)
 }
 
 /// Write a lib member manifest: package `package_name` with `[lib] name =
@@ -271,18 +271,7 @@ mod tests {
         anyhow::ensure!(output.status.success(), "expected exit 0, output:\n{text}");
         assert_summary(
             &text,
-            RunSummary {
-                passed: 2,
-                failed: 0,
-                panicked: 0,
-                timed_out: 0,
-                cancelled: 0,
-                ignored: 0,
-                teardown_failed: 0,
-                measured: 0,
-                total: 2,
-                filtered_out: 0,
-            },
+            RunSummary::builder().passed(2).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(2).filtered_out(0).build()?,
         )?;
         assert_exact_test_names(
             &text,

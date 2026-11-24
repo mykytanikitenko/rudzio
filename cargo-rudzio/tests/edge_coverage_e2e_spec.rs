@@ -72,8 +72,8 @@ const DEV_DEPS: &str = "[dev-dependencies]\n\
                         anyhow = { workspace = true }\n";
 
 /// Absolute `file://` git URL for the rudzio repo this test lives in.
-fn rudzio_git_url() -> String {
-    format!("file://{}", repo_root().display())
+fn rudzio_git_url() -> anyhow::Result<String> {
+    Ok(format!("file://{}", repo_root()?.display()))
 }
 
 /// Resolve the ambient cargo home holding cargo-rudzio's full dep graph
@@ -95,9 +95,9 @@ fn cargo_home_with_full_graph() -> PathBuf {
 /// used to instrument the build, producing a raw-profile version mismatch.
 /// Pinning `RUSTUP_TOOLCHAIN` to the repo's channel keeps the instrumenting
 /// compiler and the merge step on the same LLVM.
-fn repo_toolchain() -> Option<String> {
-    let text = fs::read_to_string(repo_root().join("rust-toolchain.toml")).ok()?;
-    text.lines().find_map(|line| {
+fn repo_toolchain() -> anyhow::Result<Option<String>> {
+    let text = fs::read_to_string(repo_root()?.join("rust-toolchain.toml"))?;
+    Ok(text.lines().find_map(|line| {
         let rest = line.trim().strip_prefix("channel")?;
         let rhs = rest.trim_start().strip_prefix('=')?;
         let value = rhs.trim();
@@ -105,15 +105,15 @@ fn repo_toolchain() -> Option<String> {
             .strip_prefix('"')
             .and_then(|inner| inner.strip_suffix('"'))
             .map(str::to_owned)
-    })
+    }))
 }
 
 /// `RUSTUP_TOOLCHAIN` env entries pinning the repo toolchain, so every
 /// spawned `cargo` (instrument + merge + clean) resolves the same LLVM.
-fn toolchain_envs() -> impl Iterator<Item = (String, String)> {
-    repo_toolchain()
+fn toolchain_envs() -> anyhow::Result<impl Iterator<Item = (String, String)>> {
+    Ok(repo_toolchain()?
         .into_iter()
-        .map(|tc| ("RUSTUP_TOOLCHAIN".to_owned(), tc))
+        .map(|tc| ("RUSTUP_TOOLCHAIN".to_owned(), tc)))
 }
 
 /// Probe whether `cargo llvm-cov` resolves. Failure = missing toolchain.
@@ -131,7 +131,7 @@ fn llvm_cov_show_env(
     workspace: &Path,
     cargo_home: &Path,
     cargo_target_dir: &Path,
-) -> io::Result<Output> {
+) -> anyhow::Result<Output> {
     Command::new("cargo")
         .args(["llvm-cov", "show-env", "--sh"])
         .current_dir(workspace)
@@ -142,10 +142,11 @@ fn llvm_cov_show_env(
             cargo_rudzio_test_helpers::CARGO_NET_OFFLINE,
         )
         .env("NO_COLOR", "1")
-        .envs(toolchain_envs())
+        .envs(toolchain_envs()?)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .output()
+        .map_err(anyhow::Error::from)
 }
 
 /// Parse `cargo llvm-cov show-env --sh` stdout into `(name, value)` pairs.
@@ -185,7 +186,7 @@ fn run_cargo_rudzio_test(
     package: Option<&str>,
     extra: &[&str],
     coverage_env: &[(String, String)],
-) -> io::Result<Output> {
+) -> anyhow::Result<Output> {
     let cargo_bin = env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
     let mut args: Vec<OsString> = vec![
         "run".into(),
@@ -203,13 +204,13 @@ fn run_cargo_rudzio_test(
     args.extend(extra.iter().map(OsString::from));
     Command::new(cargo_bin)
         .args(args)
-        .current_dir(repo_root())
+        .current_dir(repo_root()?)
         .env("CARGO_HOME", cargo_home)
         .env("CARGO_TARGET_DIR", cargo_target_dir)
         .env("CARGO_BUILD_BUILD_DIR", cargo_build_dir)
         .env("SCCACHE_DISABLE", "1")
         .env("NO_COLOR", "1")
-        .envs(toolchain_envs())
+        .envs(toolchain_envs()?)
         .envs(
             coverage_env
                 .iter()
@@ -218,6 +219,7 @@ fn run_cargo_rudzio_test(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .output()
+        .map_err(anyhow::Error::from)
 }
 
 /// Run `cargo llvm-cov report` with extra args against `workspace`.
@@ -227,7 +229,7 @@ fn run_llvm_cov_report(
     cargo_target_dir: &Path,
     coverage_env: &[(String, String)],
     extra: &[&str],
-) -> io::Result<Output> {
+) -> anyhow::Result<Output> {
     let mut args: Vec<&str> = vec!["llvm-cov", "report"];
     args.extend(extra.iter().copied());
     Command::new("cargo")
@@ -240,7 +242,7 @@ fn run_llvm_cov_report(
             cargo_rudzio_test_helpers::CARGO_NET_OFFLINE,
         )
         .env("NO_COLOR", "1")
-        .envs(toolchain_envs())
+        .envs(toolchain_envs()?)
         .envs(
             coverage_env
                 .iter()
@@ -249,6 +251,7 @@ fn run_llvm_cov_report(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .output()
+        .map_err(anyhow::Error::from)
 }
 
 /// Count `*.profraw` files directly under `cargo_target_dir` whose mtime is
@@ -613,9 +616,8 @@ mod tests {
     /// Resolve the `(git_url, rev)` pair pinning the fixture's `file://`
     /// git dependency to this checkout's HEAD.
     fn git_dep_fixture() -> anyhow::Result<(String, String)> {
-        let rev = current_git_head()
-            .ok_or_else(|| anyhow::anyhow!("git HEAD must resolve for a faithful git-dep repro"))?;
-        let git_url = rudzio_git_url();
+        let rev = current_git_head().map_err(anyhow::Error::from)?;
+        let git_url = rudzio_git_url()?;
         Ok((git_url, rev))
     }
 
@@ -1031,7 +1033,7 @@ mod tests {
                 cargo_rudzio_test_helpers::CARGO_NET_OFFLINE,
             )
             .env("NO_COLOR", "1")
-            .envs(toolchain_envs())
+            .envs(toolchain_envs()?)
             .envs(
                 coverage_env
                     .iter()
@@ -1331,7 +1333,7 @@ mod tests {
     async fn justfile_coverage_recipe_uses_show_env_sh(
         _ctx: &IsolatedCargoTest,
     ) -> anyhow::Result<()> {
-        let justfile = repo_root().join("Justfile");
+        let justfile = repo_root()?.join("Justfile");
         let text = fs::read_to_string(&justfile)
             .with_context(|| format!("reading Justfile at {}", justfile.display()))?;
         let recipe = text

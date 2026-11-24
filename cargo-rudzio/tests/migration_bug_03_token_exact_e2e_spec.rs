@@ -75,14 +75,14 @@ use rudzio::runtime::tokio::Multithread;
 
 /// Repo root = parent of `cargo-rudzio/` (the rudzio workspace). The
 /// consumer's `rudzio` git dep points here by `file://` URL.
-fn rudzio_repo_root() -> PathBuf {
-    repo_root()
+fn rudzio_repo_root() -> anyhow::Result<PathBuf> {
+    repo_root().map_err(anyhow::Error::from)
 }
 
 /// Absolute `file://` git URL for the rudzio repo this test lives in,
 /// mirroring the operator's `git = "file://<abs repo root>"` declaration.
-fn rudzio_git_url() -> String {
-    format!("file://{}", rudzio_repo_root().display())
+fn rudzio_git_url() -> anyhow::Result<String> {
+    Ok(format!("file://{}", rudzio_repo_root()?.display()))
 }
 
 /// Resolve the ambient cargo home that holds cargo-rudzio's own dep graph.
@@ -164,7 +164,7 @@ fn run_cargo_rudzio_test(
     cargo_build_dir: &Path,
     workspace: &Path,
     coverage_env: &[(String, String)],
-) -> io::Result<Output> {
+) -> anyhow::Result<Output> {
     let cargo_bin = env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
     Command::new(cargo_bin)
         .arg("run")
@@ -174,7 +174,7 @@ fn run_cargo_rudzio_test(
         .arg("test")
         .arg("--manifest-path")
         .arg(workspace.join("Cargo.toml"))
-        .current_dir(rudzio_repo_root())
+        .current_dir(rudzio_repo_root()?)
         .env("CARGO_HOME", cargo_home)
         .env("CARGO_TARGET_DIR", cargo_target_dir)
         .env("CARGO_BUILD_BUILD_DIR", cargo_build_dir)
@@ -188,6 +188,7 @@ fn run_cargo_rudzio_test(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .output()
+        .map_err(anyhow::Error::from)
 }
 
 /// Run `cargo llvm-cov report` against `workspace` with the same coverage env.
@@ -483,9 +484,8 @@ mod tests {
             );
         }
 
-        let rev = current_git_head()
-            .ok_or_else(|| anyhow::anyhow!("git HEAD must resolve for a faithful git-dep repro"))?;
-        let git_url = rudzio_git_url();
+        let rev = current_git_head().map_err(anyhow::Error::from)?;
+        let git_url = rudzio_git_url()?;
         write_token_fixture(ctx.consumer_workspace(), &git_url, &rev)?;
 
         let workspace: &Path = ctx.consumer_workspace();

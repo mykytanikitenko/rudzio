@@ -82,13 +82,12 @@ enum InvariantOutcome {
 /// dependency builds the rudzio code under test rather than a published
 /// version.
 fn rudzio_git_rev() -> anyhow::Result<String> {
-    current_git_head()
-        .ok_or_else(|| anyhow::anyhow!("git HEAD must resolve for a faithful git-dep repro"))
+    current_git_head().map_err(anyhow::Error::from)
 }
 
 /// The absolute `file://` git URL for the rudzio repo this test lives in.
-fn rudzio_git_url() -> String {
-    format!("file://{}", repo_root().display())
+fn rudzio_git_url() -> anyhow::Result<String> {
+    Ok(format!("file://{}", repo_root()?.display()))
 }
 
 /// Write the shared operator-shaped workspace manifest + `.cargo/config.toml`.
@@ -96,13 +95,13 @@ fn rudzio_git_url() -> String {
 /// `rev` is the checkout HEAD SHA used as the git-dep pin. Every case
 /// calls this once to materialise the workspace root, then writes its own
 /// member(s) under `root/crates/`.
-fn write_workspace_manifest(root: &Path, rev: &str) -> io::Result<()> {
+fn write_workspace_manifest(root: &Path, rev: &str) -> anyhow::Result<()> {
     fs::create_dir_all(root.join(".cargo"))?;
     fs::write(
         root.join(".cargo").join("config.toml"),
         "[build]\nbuild-dir = \"tmp/build-dir\"\n",
     )?;
-    let git_url = rudzio_git_url();
+    let git_url = rudzio_git_url()?;
     fs::write(
         root.join("Cargo.toml"),
         format!(
@@ -129,6 +128,7 @@ fn write_workspace_manifest(root: &Path, rev: &str) -> io::Result<()> {
              panic = \"abort\"\n"
         ),
     )
+        .map_err(anyhow::Error::from)
 }
 
 /// Build a lib-member manifest. `extra` is inserted between the `[lib]`
@@ -352,7 +352,7 @@ fn drive(
 }
 
 /// Case 1: a lib member whose shim declares a single directory helper.
-fn write_case1(root: &Path, rev: &str) -> io::Result<PathBuf> {
+fn write_case1(root: &Path, rev: &str) -> anyhow::Result<PathBuf> {
     write_workspace_manifest(root, rev)?;
     let consumer = root.join("crates").join("consumer");
     write_lib_member(&consumer, "consumer", MAIN_SHIM_TEST_ENTRY)?;
@@ -377,7 +377,7 @@ fn write_case1(root: &Path, rev: &str) -> io::Result<PathBuf> {
 }
 
 /// Case 2: a lib member whose shim declares two directory helpers.
-fn write_case2(root: &Path, rev: &str) -> io::Result<PathBuf> {
+fn write_case2(root: &Path, rev: &str) -> anyhow::Result<PathBuf> {
     write_workspace_manifest(root, rev)?;
     let consumer = root.join("crates").join("consumer");
     write_lib_member(&consumer, "consumer", MAIN_SHIM_TEST_ENTRY)?;
@@ -407,7 +407,7 @@ fn write_case2(root: &Path, rev: &str) -> io::Result<PathBuf> {
 }
 
 /// Case 3: a helper carrying a non-Rust binary fixture read via `include_bytes`.
-fn write_case3(root: &Path, rev: &str) -> io::Result<PathBuf> {
+fn write_case3(root: &Path, rev: &str) -> anyhow::Result<PathBuf> {
     write_workspace_manifest(root, rev)?;
     let consumer = root.join("crates").join("consumer");
     write_lib_member(&consumer, "consumer", MAIN_SHIM_TEST_ENTRY)?;
@@ -441,7 +441,7 @@ fn write_case3(root: &Path, rev: &str) -> io::Result<PathBuf> {
 }
 
 /// Case 4: a flat test root (no shim) discovering a sibling helper.
-fn write_case4(root: &Path, rev: &str) -> io::Result<PathBuf> {
+fn write_case4(root: &Path, rev: &str) -> anyhow::Result<PathBuf> {
     write_workspace_manifest(root, rev)?;
     let consumer = root.join("crates").join("consumer");
     write_lib_member(
@@ -479,7 +479,7 @@ fn write_case4(root: &Path, rev: &str) -> io::Result<PathBuf> {
 }
 
 /// Case 5: two sibling test files aggregated under one shim.
-fn write_case5(root: &Path, rev: &str) -> io::Result<PathBuf> {
+fn write_case5(root: &Path, rev: &str) -> anyhow::Result<PathBuf> {
     write_workspace_manifest(root, rev)?;
     let consumer = root.join("crates").join("consumer");
     write_lib_member(&consumer, "consumer", MAIN_SHIM_TEST_ENTRY)?;
@@ -499,7 +499,7 @@ fn write_case5(root: &Path, rev: &str) -> io::Result<PathBuf> {
 }
 
 /// Case 6: a helper with a nested submodule carried through hoisting.
-fn write_case6(root: &Path, rev: &str) -> io::Result<PathBuf> {
+fn write_case6(root: &Path, rev: &str) -> anyhow::Result<PathBuf> {
     write_workspace_manifest(root, rev)?;
     let consumer = root.join("crates").join("consumer");
     write_lib_member(&consumer, "consumer", MAIN_SHIM_TEST_ENTRY)?;
@@ -534,7 +534,7 @@ fn write_case6(root: &Path, rev: &str) -> io::Result<PathBuf> {
 }
 
 /// Case 7: a bin-only member whose shim declares a test module and a helper.
-fn write_case7(root: &Path, rev: &str) -> io::Result<PathBuf> {
+fn write_case7(root: &Path, rev: &str) -> anyhow::Result<PathBuf> {
     write_workspace_manifest(root, rev)?;
     let consumer = root.join("crates").join("consumer");
     write_bin_only_member(&consumer, "consumer", MAIN_SHIM_TEST_ENTRY)?;
@@ -560,7 +560,7 @@ fn write_case7(root: &Path, rev: &str) -> io::Result<PathBuf> {
 }
 
 /// Case 8: a lib+bin member with a non-default bin resolved via `CARGO_BIN_EXE`.
-fn write_case8(root: &Path, rev: &str) -> io::Result<PathBuf> {
+fn write_case8(root: &Path, rev: &str) -> anyhow::Result<PathBuf> {
     write_workspace_manifest(root, rev)?;
     let mixed = root.join("crates").join("mixed");
     fs::create_dir_all(mixed.join("src").join("bin"))?;
@@ -637,7 +637,7 @@ fn write_case8(root: &Path, rev: &str) -> io::Result<PathBuf> {
 }
 
 /// Case 9: a shim-declared suite file whose nested inner module holds the suite.
-fn write_case9(root: &Path, rev: &str) -> io::Result<PathBuf> {
+fn write_case9(root: &Path, rev: &str) -> anyhow::Result<PathBuf> {
     write_workspace_manifest(root, rev)?;
     let consumer = root.join("crates").join("consumer");
     write_lib_member(&consumer, "consumer", MAIN_SHIM_TEST_ENTRY)?;
@@ -652,7 +652,7 @@ fn write_case9(root: &Path, rev: &str) -> io::Result<PathBuf> {
 }
 
 /// Case 10: autotests default discovery with a tests/common/mod.rs helper.
-fn write_case10(root: &Path, rev: &str) -> io::Result<PathBuf> {
+fn write_case10(root: &Path, rev: &str) -> anyhow::Result<PathBuf> {
     write_workspace_manifest(root, rev)?;
     let consumer = root.join("crates").join("consumer");
     fs::create_dir_all(consumer.join("src"))?;
@@ -733,18 +733,7 @@ mod tests {
         );
         assert_summary(
             &text,
-            RunSummary {
-                passed: 1,
-                failed: 0,
-                panicked: 0,
-                timed_out: 0,
-                cancelled: 0,
-                ignored: 0,
-                teardown_failed: 0,
-                measured: 0,
-                total: 1,
-                filtered_out: 0,
-            },
+            RunSummary::builder().passed(1).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(1).filtered_out(0).build()?,
         )?;
         assert_exact_test_names(&text, &["consumer::smoke::smoke_uses_harness"])
     }
@@ -763,18 +752,7 @@ mod tests {
         );
         assert_summary(
             &text,
-            RunSummary {
-                passed: 1,
-                failed: 0,
-                panicked: 0,
-                timed_out: 0,
-                cancelled: 0,
-                ignored: 0,
-                teardown_failed: 0,
-                measured: 0,
-                total: 1,
-                filtered_out: 0,
-            },
+            RunSummary::builder().passed(1).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(1).filtered_out(0).build()?,
         )?;
         assert_exact_test_names(&text, &["consumer::smoke::smoke_uses_two_helpers"])
     }
@@ -795,18 +773,7 @@ mod tests {
         );
         assert_summary(
             &text,
-            RunSummary {
-                passed: 1,
-                failed: 0,
-                panicked: 0,
-                timed_out: 0,
-                cancelled: 0,
-                ignored: 0,
-                teardown_failed: 0,
-                measured: 0,
-                total: 1,
-                filtered_out: 0,
-            },
+            RunSummary::builder().passed(1).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(1).filtered_out(0).build()?,
         )?;
         assert_exact_test_names(&text, &["consumer::smoke::smoke_reads_binary_fixture"])
     }
@@ -825,18 +792,7 @@ mod tests {
         );
         assert_summary(
             &text,
-            RunSummary {
-                passed: 1,
-                failed: 0,
-                panicked: 0,
-                timed_out: 0,
-                cancelled: 0,
-                ignored: 0,
-                teardown_failed: 0,
-                measured: 0,
-                total: 1,
-                filtered_out: 0,
-            },
+            RunSummary::builder().passed(1).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(1).filtered_out(0).build()?,
         )?;
         assert_exact_test_names(&text, &["consumer::other::flat_root_uses_helper"])
     }
@@ -855,18 +811,7 @@ mod tests {
         );
         assert_summary(
             &text,
-            RunSummary {
-                passed: 2,
-                failed: 0,
-                panicked: 0,
-                timed_out: 0,
-                cancelled: 0,
-                ignored: 0,
-                teardown_failed: 0,
-                measured: 0,
-                total: 2,
-                filtered_out: 0,
-            },
+            RunSummary::builder().passed(2).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(2).filtered_out(0).build()?,
         )?;
         assert_exact_test_names(&text, &["consumer::a::a_test", "consumer::b::b_test"])
     }
@@ -885,18 +830,7 @@ mod tests {
         );
         assert_summary(
             &text,
-            RunSummary {
-                passed: 1,
-                failed: 0,
-                panicked: 0,
-                timed_out: 0,
-                cancelled: 0,
-                ignored: 0,
-                teardown_failed: 0,
-                measured: 0,
-                total: 1,
-                filtered_out: 0,
-            },
+            RunSummary::builder().passed(1).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(1).filtered_out(0).build()?,
         )?;
         assert_exact_test_names(&text, &["consumer::smoke::smoke_uses_nested_helper"])
     }
@@ -917,18 +851,7 @@ mod tests {
         );
         assert_summary(
             &text,
-            RunSummary {
-                passed: 1,
-                failed: 0,
-                panicked: 0,
-                timed_out: 0,
-                cancelled: 0,
-                ignored: 0,
-                teardown_failed: 0,
-                measured: 0,
-                total: 1,
-                filtered_out: 0,
-            },
+            RunSummary::builder().passed(1).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(1).filtered_out(0).build()?,
         )?;
         assert_exact_test_names(&text, &["consumer::cli::cli_uses_harness_and_bin"])
     }
@@ -948,18 +871,7 @@ mod tests {
         );
         assert_summary(
             &text,
-            RunSummary {
-                passed: 2,
-                failed: 0,
-                panicked: 0,
-                timed_out: 0,
-                cancelled: 0,
-                ignored: 0,
-                teardown_failed: 0,
-                measured: 0,
-                total: 2,
-                filtered_out: 0,
-            },
+            RunSummary::builder().passed(2).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(2).filtered_out(0).build()?,
         )?;
         assert_exact_test_names(
             &text,
@@ -1004,18 +916,7 @@ mod tests {
         );
         assert_summary(
             &text,
-            RunSummary {
-                passed: 1,
-                failed: 0,
-                panicked: 0,
-                timed_out: 0,
-                cancelled: 0,
-                ignored: 0,
-                teardown_failed: 0,
-                measured: 0,
-                total: 1,
-                filtered_out: 0,
-            },
+            RunSummary::builder().passed(1).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(1).filtered_out(0).build()?,
         )?;
         assert_exact_test_names(&text, &["consumer::a::autotests_a_uses_common"])
     }
