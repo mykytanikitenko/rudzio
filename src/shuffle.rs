@@ -34,12 +34,12 @@ const fn next_splitmix64(state: u64) -> u64 {
 #[inline]
 pub fn permute_with_seed<T>(items: &mut [T], seed: u64) -> anyhow::Result<()> {
     let len = items.len();
-    let Some(mut idx) = len.checked_sub(1_usize) else {
-        return Ok(());
-    };
-    if idx == 0_usize {
+    if len < 2_usize {
         return Ok(());
     }
+    let mut idx = len
+        .checked_sub(1_usize)
+        .ok_or_else(|| anyhow::anyhow!("shuffle: length underflow"))?;
     let mut state = seed;
     while idx > 0_usize {
         state = next_splitmix64(state);

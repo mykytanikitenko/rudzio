@@ -137,8 +137,7 @@ pub const ANYHOW_VERSION: &str = "1.0.105";
 /// `plan_from_manifest(&manifest, CARGO_NET_OFFLINE_ENV)` or
 /// `Command::envs(CARGO_NET_OFFLINE_ENV.iter().copied())`). The process
 /// environment is never mutated.
-pub const CARGO_NET_OFFLINE_ENV: &[(&str, &str)] =
-    &[("CARGO_NET_OFFLINE", CARGO_NET_OFFLINE)];
+pub const CARGO_NET_OFFLINE_ENV: &[(&str, &str)] = &[("CARGO_NET_OFFLINE", CARGO_NET_OFFLINE)];
 
 /// Files inside `<CARGO_HOME>/registry/` that must NOT be hardlinked
 /// across per-test cargo homes. `.package-cache` is cargo's

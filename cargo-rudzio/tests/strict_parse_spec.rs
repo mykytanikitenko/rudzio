@@ -64,7 +64,8 @@ fn write_fixture_with_unknown_dep_key(root: &Path, rudzio_root: &Path) -> io::Re
     fs::create_dir_all(root.join("consumer").join("src"))?;
     fs::write(
         root.join("consumer").join("Cargo.toml"),
-        format!("[package]\n\
+        format!(
+            "[package]\n\
          name = \"consumer\"\n\
          version = \"0.0.0\"\n\
          edition = \"2024\"\n\
@@ -79,7 +80,8 @@ fn write_fixture_with_unknown_dep_key(root: &Path, rudzio_root: &Path) -> io::Re
          \n\
          [dev-dependencies]\n\
          rudzio = {{ workspace = true }}\n\
-         anyhow = \"={ANYHOW_VERSION}\"\n"),
+         anyhow = \"={ANYHOW_VERSION}\"\n"
+        ),
     )?;
     fs::write(
         root.join("consumer").join("src").join("lib.rs"),
@@ -107,7 +109,8 @@ fn write_fixture_with_unknown_ws_key(root: &Path, rudzio_root: &Path) -> io::Res
     fs::create_dir_all(root.join("consumer").join("src"))?;
     fs::write(
         root.join("consumer").join("Cargo.toml"),
-        format!("[package]\n\
+        format!(
+            "[package]\n\
          name = \"consumer\"\n\
          version = \"0.0.0\"\n\
          edition = \"2024\"\n\
@@ -119,7 +122,8 @@ fn write_fixture_with_unknown_ws_key(root: &Path, rudzio_root: &Path) -> io::Res
          \n\
          [dev-dependencies]\n\
          rudzio = {{ workspace = true }}\n\
-         anyhow = \"={ANYHOW_VERSION}\"\n"),
+         anyhow = \"={ANYHOW_VERSION}\"\n"
+        ),
     )?;
     fs::write(
         root.join("consumer").join("src").join("lib.rs"),
@@ -146,7 +150,8 @@ fn write_fixture_with_type_mismatch(root: &Path, rudzio_root: &Path) -> io::Resu
     fs::create_dir_all(root.join("consumer").join("src"))?;
     fs::write(
         root.join("consumer").join("Cargo.toml"),
-        format!("[package]\n\
+        format!(
+            "[package]\n\
          name = \"consumer\"\n\
          version = \"0.0.0\"\n\
          edition = \"2024\"\n\
@@ -161,7 +166,8 @@ fn write_fixture_with_type_mismatch(root: &Path, rudzio_root: &Path) -> io::Resu
          \n\
          [dev-dependencies]\n\
          rudzio = {{ workspace = true }}\n\
-         anyhow = \"={ANYHOW_VERSION}\"\n"),
+         anyhow = \"={ANYHOW_VERSION}\"\n"
+        ),
     )?;
     fs::write(
         root.join("consumer").join("src").join("lib.rs"),
@@ -175,7 +181,7 @@ fn write_fixture_with_type_mismatch(root: &Path, rudzio_root: &Path) -> io::Resu
 ])]
 mod tests {
     use super::{
-        rudzio_source_root, CARGO_NET_OFFLINE_ENV, write_fixture_with_type_mismatch,
+        CARGO_NET_OFFLINE_ENV, rudzio_source_root, write_fixture_with_type_mismatch,
         write_fixture_with_unknown_dep_key, write_fixture_with_unknown_ws_key,
     };
     use cargo_rudzio::generate::plan_from_manifest;

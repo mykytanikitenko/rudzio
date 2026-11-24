@@ -565,10 +565,12 @@ fn emit_diagnostic_warnings(plan: &generate::Plan) {
 /// Resolve the workspace [`generate::Plan`] from the user's `--manifest-path`
 /// (or the current directory when absent).
 fn resolve_plan(parsed: &ParsedTestArgs) -> Result<generate::Plan> {
-    parsed.manifest_path.as_deref().map_or_else(
-        generate::plan_from_cwd,
-        |manifest| generate::plan_from_manifest(manifest, &[]),
-    )
+    parsed
+        .manifest_path
+        .as_deref()
+        .map_or_else(generate::plan_from_cwd, |manifest| {
+            generate::plan_from_manifest(manifest, &[])
+        })
 }
 
 /// Handler for `cargo rudzio migrate`: forward every arg verbatim into `rudzio_migrate::run::entry_with_args`.

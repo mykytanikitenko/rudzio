@@ -321,13 +321,16 @@ mod config_parser {
     }
 
     #[rudzio::test]
-    fn split_form_without_value_falls_through(_ctx: &Test) -> anyhow::Result<()> {
-        let cfg = Config::from_argv_and_env(
+    fn split_form_without_value_is_missing_flag_value_error(_ctx: &Test) -> anyhow::Result<()> {
+        let result = Config::from_argv_and_env(
             &argv(&["--test-threads"]),
             env_with(None),
             rudzio::cargo_meta!(),
-        )?;
-        anyhow::ensure!(cfg.threads >= 1);
+        );
+        anyhow::ensure!(
+            matches!(result, Err(TypedError::MissingFlagValue)),
+            "expected MissingFlagValue, got {result:?}"
+        );
         Ok(())
     }
 
@@ -404,12 +407,29 @@ mod config_parser {
 
     #[rudzio::test]
     fn logfile_writer_disabled_when_no_path(_ctx: &Test) -> anyhow::Result<()> {
-        let writer = LogfileWriter::open(None);
+        let writer = LogfileWriter::open(None)?;
         writer.write_line("ok", "any::name");
         anyhow::ensure!(
             !writer.is_enabled(),
             "writer should be a no-op when path is None"
         );
+        Ok(())
+    }
+
+    #[rudzio::test]
+    fn logfile_writer_open_failure_is_logfile_open_error(_ctx: &Test) -> anyhow::Result<()> {
+        let path = temp_dir()
+            .join(format!("rudzio-no-such-dir-{}", process::id()))
+            .join("out.log");
+        let result = LogfileWriter::open(Some(&path));
+        let Err(TypedError::LogfileOpen {
+            path: reported,
+            source: _source,
+        }) = result
+        else {
+            anyhow::bail!("expected LogfileOpen error");
+        };
+        anyhow::ensure!(reported == path, "reported path {reported:?}");
         Ok(())
     }
 
@@ -422,7 +442,7 @@ mod config_parser {
                 .duration_since(UNIX_EPOCH)
                 .map_or_default(|elapsed| elapsed.as_nanos()),
         ));
-        let writer = LogfileWriter::open(Some(&path));
+        let writer = LogfileWriter::open(Some(&path))?;
         anyhow::ensure!(
             writer.is_enabled(),
             "writer should be enabled when path opens"
@@ -884,7 +904,7 @@ mod config_parser {
                 .map_or_default(|elapsed| elapsed.as_nanos()),
         ));
         fs::write(&path, "stale content from a previous run\n")?;
-        let writer = LogfileWriter::open(Some(&path));
+        let writer = LogfileWriter::open(Some(&path))?;
         writer.write_line("ok", "fresh::test");
         writer.flush();
         let contents = fs::read_to_string(&path)?;
@@ -1048,24 +1068,34 @@ mod config_parser {
     }
 
     #[rudzio::test]
-    fn parallel_hardlimit_zero_falls_back_to_default(_ctx: &Test) -> anyhow::Result<()> {
-        let cfg = Config::from_argv_and_env(
+    fn parallel_hardlimit_zero_is_invalid_parallel_hardlimit_error(
+        _ctx: &Test,
+    ) -> anyhow::Result<()> {
+        let result = Config::from_argv_and_env(
             &argv(&["--test-threads=8", "--threads-parallel-hardlimit=0"]),
             env_with(None),
             rudzio::cargo_meta!(),
-        )?;
-        anyhow::ensure!(cfg.parallel_hardlimit.map(NonZeroUsize::get) == Some(8));
+        );
+        anyhow::ensure!(
+            matches!(result, Err(TypedError::InvalidParallelHardlimit)),
+            "expected InvalidParallelHardlimit, got {result:?}"
+        );
         Ok(())
     }
 
     #[rudzio::test]
-    fn parallel_hardlimit_invalid_falls_back_to_default(_ctx: &Test) -> anyhow::Result<()> {
-        let cfg = Config::from_argv_and_env(
+    fn parallel_hardlimit_garbage_is_invalid_parallel_hardlimit_error(
+        _ctx: &Test,
+    ) -> anyhow::Result<()> {
+        let result = Config::from_argv_and_env(
             &argv(&["--test-threads=8", "--threads-parallel-hardlimit=foo"]),
             env_with(None),
             rudzio::cargo_meta!(),
-        )?;
-        anyhow::ensure!(cfg.parallel_hardlimit.map(NonZeroUsize::get) == Some(8));
+        );
+        anyhow::ensure!(
+            matches!(result, Err(TypedError::InvalidParallelHardlimit)),
+            "expected InvalidParallelHardlimit, got {result:?}"
+        );
         Ok(())
     }
 
@@ -1397,22 +1427,19 @@ mod config_parser {
         Ok(())
     }
 
-    /// A12. A non-numeric value falls through to `unparsed` (the same
-    /// degradation mode the existing `--test-timeout` and `--run-timeout`
-    /// follow). The field stays `None`.
+    /// A12. A non-numeric value is `TypedError::InvalidDuration`.
     #[rudzio::test]
-    fn unrecognised_phase_timeout_value_falls_through_to_unparsed(
+    fn non_numeric_phase_timeout_value_is_invalid_duration_error(
         _ctx: &Test,
     ) -> anyhow::Result<()> {
-        let cfg = Config::from_argv_and_env(
+        let result = Config::from_argv_and_env(
             &argv(&["--suite-setup-timeout=banana"]),
             env_with(None),
             rudzio::cargo_meta!(),
-        )?;
+        );
         anyhow::ensure!(
-            cfg.suite_setup_timeout.is_none(),
-            "non-numeric must not populate field, got {:?}",
-            cfg.suite_setup_timeout
+            matches!(result, Err(TypedError::InvalidDuration)),
+            "expected InvalidDuration, got {result:?}"
         );
         Ok(())
     }
@@ -1493,19 +1520,49 @@ mod config_parser {
         Ok(())
     }
 
-    /// L1.4b. A non-numeric value falls through to `unparsed`, like
-    /// every other timeout flag. Field stays at the default (5s).
+    /// L1.4b. A non-numeric value is `TypedError::InvalidDuration`.
     #[rudzio::test]
-    fn cancel_grace_period_garbage_falls_through_to_default(_ctx: &Test) -> anyhow::Result<()> {
-        let cfg = Config::from_argv_and_env(
+    fn cancel_grace_period_garbage_is_invalid_duration_error(_ctx: &Test) -> anyhow::Result<()> {
+        let result = Config::from_argv_and_env(
             &argv(&["--cancel-grace-period=banana"]),
             env_with(None),
             rudzio::cargo_meta!(),
-        )?;
+        );
         anyhow::ensure!(
-            cfg.cancel_grace_period == Some(Duration::from_secs(5)),
-            "garbage value must leave default in place, got {:?}",
-            cfg.cancel_grace_period
+            matches!(result, Err(TypedError::InvalidDuration)),
+            "expected InvalidDuration, got {result:?}"
+        );
+        Ok(())
+    }
+
+    /// A matching `--phase-hang-grace` name with a garbage value is
+    /// `InvalidDuration`, not "flag not matched".
+    #[rudzio::test]
+    fn phase_hang_grace_garbage_is_invalid_duration_error(_ctx: &Test) -> anyhow::Result<()> {
+        let result = Config::from_argv_and_env(
+            &argv(&["--phase-hang-grace=banana"]),
+            env_with(None),
+            rudzio::cargo_meta!(),
+        );
+        anyhow::ensure!(
+            matches!(result, Err(TypedError::InvalidDuration)),
+            "expected InvalidDuration, got {result:?}"
+        );
+        Ok(())
+    }
+
+    /// A value-taking flag at the end of argv with no value is
+    /// `MissingFlagValue`.
+    #[rudzio::test]
+    fn trailing_flag_without_value_is_missing_flag_value_error(_ctx: &Test) -> anyhow::Result<()> {
+        let result = Config::from_argv_and_env(
+            &argv(&["--cancel-grace-period"]),
+            env_with(None),
+            rudzio::cargo_meta!(),
+        );
+        anyhow::ensure!(
+            matches!(result, Err(TypedError::MissingFlagValue)),
+            "expected MissingFlagValue, got {result:?}"
         );
         Ok(())
     }

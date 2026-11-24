@@ -258,10 +258,10 @@ fn collect_string_literals(text: &str) -> Vec<String> {
 ])]
 mod tests {
     use super::{
-        Command, IsolatedCargoTest, Path, SYNTH_MARKER, collect_string_literals, customize_fixture,
-        env, fs, is_cargo_build_line, is_rust_backtrace_line, normalize_module_path,
-        plan_from_manifest, qualified_test_name, read_emitted_sources, CARGO_NET_OFFLINE_ENV,
-        write_runner,
+        CARGO_NET_OFFLINE_ENV, Command, IsolatedCargoTest, Path, SYNTH_MARKER,
+        collect_string_literals, customize_fixture, env, fs, is_cargo_build_line,
+        is_rust_backtrace_line, normalize_module_path, plan_from_manifest, qualified_test_name,
+        read_emitted_sources, write_runner,
     };
 
     /// Layer 1 — static: synth names must NEVER appear in string
@@ -345,7 +345,10 @@ mod tests {
             )
             .env("CARGO_HOME", ctx.cargo_home())
             .env("CARGO_TARGET_DIR", ctx.cargo_target_dir())
-            .env("CARGO_NET_OFFLINE", cargo_rudzio_test_helpers::CARGO_NET_OFFLINE)
+            .env(
+                "CARGO_NET_OFFLINE",
+                cargo_rudzio_test_helpers::CARGO_NET_OFFLINE,
+            )
             .output()?;
         let stdout = String::from_utf8_lossy(&output.stdout);
         let stderr = String::from_utf8_lossy(&output.stderr);

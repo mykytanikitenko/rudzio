@@ -60,10 +60,10 @@ use std::process::{Command, Output, Stdio};
 use std::time::SystemTime;
 
 use anyhow::Context as _;
+use cargo_rudzio_test_helpers::ANYHOW_VERSION;
 use cargo_rudzio_test_helpers::{
     IsolatedCargoSuite, IsolatedCargoTest, current_git_head, repo_root,
 };
-use cargo_rudzio_test_helpers::ANYHOW_VERSION;
 use rudzio::runtime::tokio::Multithread;
 
 /// `[dev-dependencies]` footer shared by every member manifest.
@@ -137,7 +137,10 @@ fn llvm_cov_show_env(
         .current_dir(workspace)
         .env("CARGO_HOME", cargo_home)
         .env("CARGO_TARGET_DIR", cargo_target_dir)
-        .env("CARGO_NET_OFFLINE", cargo_rudzio_test_helpers::CARGO_NET_OFFLINE)
+        .env(
+            "CARGO_NET_OFFLINE",
+            cargo_rudzio_test_helpers::CARGO_NET_OFFLINE,
+        )
         .env("NO_COLOR", "1")
         .envs(toolchain_envs())
         .stdout(Stdio::piped())
@@ -232,7 +235,10 @@ fn run_llvm_cov_report(
         .current_dir(workspace)
         .env("CARGO_HOME", cargo_home)
         .env("CARGO_TARGET_DIR", cargo_target_dir)
-        .env("CARGO_NET_OFFLINE", cargo_rudzio_test_helpers::CARGO_NET_OFFLINE)
+        .env(
+            "CARGO_NET_OFFLINE",
+            cargo_rudzio_test_helpers::CARGO_NET_OFFLINE,
+        )
         .env("NO_COLOR", "1")
         .envs(toolchain_envs())
         .envs(
@@ -973,9 +979,7 @@ mod tests {
     /// CARGO_TARGET_DIR`) dumps at the target-dir root, so the prior member's
     /// stale coverage does NOT leak into the second report.
     #[rudzio::test]
-    async fn clean_workspace_removes_stale_profraw(
-        ctx: &IsolatedCargoTest,
-    ) -> anyhow::Result<()> {
+    async fn clean_workspace_removes_stale_profraw(ctx: &IsolatedCargoTest) -> anyhow::Result<()> {
         probe_toolchain()?;
         let (git_url, rev) = git_dep_fixture()?;
         let workspace: &Path = ctx.consumer_workspace();
@@ -1022,7 +1026,10 @@ mod tests {
             .current_dir(workspace)
             .env("CARGO_HOME", &cargo_home)
             .env("CARGO_TARGET_DIR", ctx.cargo_target_dir())
-            .env("CARGO_NET_OFFLINE", cargo_rudzio_test_helpers::CARGO_NET_OFFLINE)
+            .env(
+                "CARGO_NET_OFFLINE",
+                cargo_rudzio_test_helpers::CARGO_NET_OFFLINE,
+            )
             .env("NO_COLOR", "1")
             .envs(toolchain_envs())
             .envs(
@@ -1329,10 +1336,7 @@ mod tests {
             .with_context(|| format!("reading Justfile at {}", justfile.display()))?;
         let recipe = text
             .split_once("coverage:")
-            .map(|(_, rest)| {
-                rest.split_once("\n\n")
-                    .map_or(rest, |(head, _)| head)
-            })
+            .map(|(_, rest)| rest.split_once("\n\n").map_or(rest, |(head, _)| head))
             .ok_or_else(|| anyhow::anyhow!("Justfile has no `coverage:` recipe"))?;
         anyhow::ensure!(
             recipe.contains("show-env --sh"),

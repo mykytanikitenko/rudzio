@@ -81,7 +81,8 @@ fn write_fixture(root: &Path, rudzio_root: &Path) -> io::Result<()> {
 ])]
 mod tests {
     use super::{
-        fs, plan_from_manifest, rudzio_source_root, CARGO_NET_OFFLINE_ENV, write_fixture, write_runner,
+        CARGO_NET_OFFLINE_ENV, fs, plan_from_manifest, rudzio_source_root, write_fixture,
+        write_runner,
     };
 
     #[rudzio::test]

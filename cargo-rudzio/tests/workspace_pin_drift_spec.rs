@@ -26,7 +26,7 @@ fn rudzio_source_root() -> PathBuf {
 mod tests {
     use std::fs;
 
-    use super::{rudzio_source_root, ANYHOW_VERSION};
+    use super::{ANYHOW_VERSION, rudzio_source_root};
 
     #[rudzio::test]
     fn workspace_anyhow_pin_tracks_const() -> anyhow::Result<()> {

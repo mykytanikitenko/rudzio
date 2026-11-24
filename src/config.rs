@@ -1002,11 +1002,13 @@ impl OutputMode {
 /// variable stays with the runner it was meant for.
 #[inline]
 fn inherited_runner_args(env: &BTreeMap<String, String>) -> Result<Vec<String>, TypedError> {
-    let Some(raw) = env.get(RUNNER_ARGS_ENV) else {
-        return Ok(Vec::new());
-    };
-    let tokens: Vec<String> = raw.split_whitespace().map(str::to_owned).collect();
-    Ok(portable_tokens(&parse_argv(&tokens)?))
+    match env.get(RUNNER_ARGS_ENV) {
+        None => Ok(Vec::new()),
+        Some(raw) => {
+            let tokens: Vec<String> = raw.split_whitespace().map(str::to_owned).collect();
+            Ok(portable_tokens(&parse_argv(&tokens)?))
+        }
+    }
 }
 
 /// Serialize the explicitly-set portable flags of one parsed argv layer
@@ -1217,22 +1219,31 @@ fn resolve_ensure_time(
     arg: Option<EnsureTimeArg>,
     env: &BTreeMap<String, String>,
 ) -> Result<Option<EnsureTimes>, TypedError> {
-    let Some(resolved) = arg else {
-        return Ok(None);
-    };
-    match resolved {
-        EnsureTimeArg::Explicit { critical, warn } => Ok(Some(EnsureTimes { critical, warn })),
-        EnsureTimeArg::Default => {
-            let Some(raw) = env.get("RUST_TEST_TIME_INTEGRATION") else {
-                return Ok(Some(EnsureTimes::integration_defaults()));
-            };
-            let Some(EnsureTimeArg::Explicit { critical, warn }) = parse_ensure_time_pair(raw)
-            else {
-                return Err(TypedError::InvalidEnsureTimeEnv);
-            };
+    match arg {
+        None => Ok(None),
+        Some(EnsureTimeArg::Explicit { critical, warn }) => {
             Ok(Some(EnsureTimes { critical, warn }))
         }
+        Some(EnsureTimeArg::Default) => {
+            resolve_ensure_time_env(env.get("RUST_TEST_TIME_INTEGRATION"))
+        }
     }
+}
+
+/// Resolve `--ensure-time` without an explicit pair from the
+/// `RUST_TEST_TIME_INTEGRATION` value: unset selects the integration
+/// defaults; a set-but-malformed value is
+/// [`TypedError::InvalidEnsureTimeEnv`].
+fn resolve_ensure_time_env(raw: Option<&String>) -> Result<Option<EnsureTimes>, TypedError> {
+    raw.map_or_else(
+        || Ok(Some(EnsureTimes::integration_defaults())),
+        |text| match parse_ensure_time_pair(text) {
+            Some(EnsureTimeArg::Explicit { critical, warn }) => {
+                Ok(Some(EnsureTimes { critical, warn }))
+            }
+            Some(EnsureTimeArg::Default) | None => Err(TypedError::InvalidEnsureTimeEnv),
+        },
+    )
 }
 
 /// Map a `--threads-parallel-hardlimit=<value>` string to a
@@ -1294,7 +1305,11 @@ fn flag_value<'argv>(
     }
     if arg == flag_name {
         *i = bump_index(*i)?;
-        return Ok(argv.get(*i).map(String::as_str));
+        return argv
+            .get(*i)
+            .map(String::as_str)
+            .map(Some)
+            .ok_or(TypedError::MissingFlagValue);
     }
     Ok(None)
 }
@@ -1311,13 +1326,12 @@ fn parse_positive_usize_flag(
     argv: &[String],
     i: &mut usize,
 ) -> Result<Option<usize>, TypedError> {
-    let Some(value) = flag_value(arg, flag_name, prefix_eq, argv, i)? else {
-        return Ok(None);
-    };
-    match value.parse::<usize>() {
-        Ok(n) if n > 0 => Ok(Some(n)),
-        Ok(_) | Err(_) => Err(TypedError::InvalidPositiveUsize),
-    }
+    flag_value(arg, flag_name, prefix_eq, argv, i)?.map_or(Ok(None), |value| {
+        match value.parse::<usize>() {
+            Ok(n) if n > 0 => Ok(Some(n)),
+            Ok(_) | Err(_) => Err(TypedError::InvalidPositiveUsize),
+        }
+    })
 }
 
 /// Parse a `--flag=<secs>` / `--flag <secs>` duration flag. Returns
@@ -1332,13 +1346,15 @@ fn parse_duration_secs_flag(
     argv: &[String],
     i: &mut usize,
 ) -> Result<Option<Duration>, TypedError> {
-    let Some(value) = flag_value(arg, flag_name, prefix_eq, argv, i)? else {
-        return Ok(None);
-    };
-    let secs = value
-        .parse::<u64>()
-        .map_err(|_parse_error| TypedError::InvalidDuration)?;
-    Ok(Some(Duration::from_secs(secs)))
+    match flag_value(arg, flag_name, prefix_eq, argv, i)? {
+        None => Ok(None),
+        Some(value) => {
+            let secs = value
+                .parse::<u64>()
+                .map_err(|_parse_error| TypedError::InvalidDuration)?;
+            Ok(Some(Duration::from_secs(secs)))
+        }
+    }
 }
 
 /// Parse a `--flag=<secs>` / `--flag <secs>` duration flag where `secs == 0`
@@ -1356,16 +1372,18 @@ fn parse_optional_duration_secs_flag(
     argv: &[String],
     i: &mut usize,
 ) -> Result<OptionalDurationParse, TypedError> {
-    let Some(value) = flag_value(arg, flag_name, prefix_eq, argv, i)? else {
-        return Ok(OptionalDurationParse::NotMatched);
-    };
-    let secs = value
-        .parse::<u64>()
-        .map_err(|_parse_error| TypedError::InvalidDuration)?;
-    if secs == 0 {
-        Ok(OptionalDurationParse::Disabled)
-    } else {
-        Ok(OptionalDurationParse::Set(Duration::from_secs(secs)))
+    match flag_value(arg, flag_name, prefix_eq, argv, i)? {
+        None => Ok(OptionalDurationParse::NotMatched),
+        Some(value) => {
+            let secs = value
+                .parse::<u64>()
+                .map_err(|_parse_error| TypedError::InvalidDuration)?;
+            if secs == 0 {
+                Ok(OptionalDurationParse::Disabled)
+            } else {
+                Ok(OptionalDurationParse::Set(Duration::from_secs(secs)))
+            }
+        }
     }
 }
 

@@ -15,6 +15,7 @@
 use std::error::Error as StdError;
 use std::fmt;
 use std::io;
+use std::path::PathBuf;
 
 /// A config-parse failure, a checked-arithmetic overflow, or a propagated
 /// I/O / terminal failure in rudzio's runner / config / bench / rendering
@@ -60,12 +61,21 @@ pub enum TypedError {
     Io(io::Error),
     /// A benchmark iteration / panic counter increment overflowed `usize`.
     IterationCount,
+    /// The `--logfile` path could not be opened for writing.
+    LogfileOpen {
+        /// The path that failed to open.
+        path: PathBuf,
+        /// The underlying I/O error.
+        source: io::Error,
+    },
+    /// A value-taking flag was the last argument and had no value.
+    MissingFlagValue,
     /// Stdout is not a terminal (or reported a zero-sized terminal), so the
     /// terminal size required by the live renderer is unavailable.
     ///
     /// TEMPORARY: a later version will replace this error with
-    /// cargo-test-style plain line output when the output is not a
-    /// terminal.
+    /// cargo-test-style plain line-by-line output (no animation) when
+    /// stdout is not a terminal.
     NoTerminal,
     /// A `usize` subtraction used to derive a slice offset or a filtered
     /// token count underflowed.
@@ -121,7 +131,15 @@ impl fmt::Display for TypedError {
             }
             Self::InvalidThreadCount => write!(f, "thread count must be positive"),
             Self::Io(err) => write!(f, "I/O error: {err}"),
+            Self::LogfileOpen { path, source } => {
+                write!(
+                    f,
+                    "--logfile {} could not be opened: {source}",
+                    path.display()
+                )
+            }
             Self::IterationCount => write!(f, "benchmark iteration counter overflow"),
+            Self::MissingFlagValue => write!(f, "flag requires a value but none was given"),
             Self::NoTerminal => write!(f, "stdout is not a terminal; terminal size unavailable"),
             Self::Offset => write!(f, "usize offset underflow"),
             Self::StatusLineCapacityOverflow => write!(f, "status line capacity overflow"),
@@ -134,6 +152,10 @@ impl StdError for TypedError {
     fn source(&self) -> Option<&(dyn StdError + 'static)> {
         match self {
             Self::Io(err) => Some(err),
+            Self::LogfileOpen {
+                source,
+                path: _path,
+            } => Some(source),
             Self::ArgumentIndex
             | Self::InvalidColor
             | Self::InvalidDuration
@@ -146,6 +168,7 @@ impl StdError for TypedError {
             | Self::InvalidShuffleSeed
             | Self::InvalidThreadCount
             | Self::IterationCount
+            | Self::MissingFlagValue
             | Self::NoTerminal
             | Self::Offset
             | Self::StatusLineCapacityOverflow => None,
