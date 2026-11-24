@@ -356,7 +356,9 @@ pub type TestRunFn = for<'suite> unsafe fn(
     test_timeout: Option<Duration>,
     root_token: CancellationToken,
     reporter: &'suite dyn Reporter,
-) -> Pin<Box<dyn Future<Output = TestOutcome> + 'suite>>;
+) -> Pin<
+    Box<dyn Future<Output = anyhow::Result<TestOutcome>> + 'suite>,
+>;
 
 /// Per-`(runtime_type, suite_type)` lifecycle owner.
 ///
@@ -376,7 +378,7 @@ pub trait RuntimeGroupOwner: Send + Sync + 'static {
     /// Drive the whole group: create runtime, set up suite, dispatch every
     /// `req.tokens` entry via its [`TestToken::run_test`] fn pointer, tear
     /// down. Called from a dedicated OS thread.
-    fn run_group(&self, req: RunRequest<'_>, reporter: &dyn Reporter) -> Summary;
+    fn run_group(&self, req: RunRequest<'_>, reporter: &dyn Reporter) -> anyhow::Result<Summary>;
 }
 
 /// Sink the [`RuntimeGroupOwner`] uses to publish per-test progress and
@@ -385,17 +387,25 @@ pub trait RuntimeGroupOwner: Send + Sync + 'static {
 pub trait Reporter: Send + Sync {
     /// A test was queued but never started because the run was cancelled
     /// mid-stream.
-    fn report_cancelled(&self, token: &'static TestToken, runtime_name: &'static str);
+    fn report_cancelled(
+        &self,
+        token: &'static TestToken,
+        runtime_name: &'static str,
+    ) -> anyhow::Result<()>;
     /// A test was skipped because of `#[ignore]` and the current
     /// [`RunIgnoredMode`].
-    fn report_ignored(&self, token: &'static TestToken, runtime_name: &'static str);
+    fn report_ignored(
+        &self,
+        token: &'static TestToken,
+        runtime_name: &'static str,
+    ) -> anyhow::Result<()>;
     /// A test finished with the given outcome.
     fn report_outcome(
         &self,
         token: &'static TestToken,
         runtime_name: &'static str,
         outcome: TestOutcome,
-    );
+    ) -> anyhow::Result<()>;
     /// `Suite::setup` returned. `error` is `None` on success and
     /// `Some(message)` on failure. `elapsed` is the wall-clock time
     /// the setup call took.
@@ -405,12 +415,16 @@ pub trait Reporter: Send + Sync {
         suite: &'static str,
         elapsed: Duration,
         error: Option<&str>,
-    );
+    ) -> anyhow::Result<()>;
     /// A suite is about to start `Suite::setup`. Paired with
     /// [`Self::report_suite_setup_finished`] so the drawer can show
     /// "setup in progress" and the user can see which suite is being
     /// initialised.
-    fn report_suite_setup_started(&self, runtime_name: &'static str, suite: &'static str);
+    fn report_suite_setup_started(
+        &self,
+        runtime_name: &'static str,
+        suite: &'static str,
+    ) -> anyhow::Result<()>;
     /// `Suite::teardown` returned (possibly via panic).
     fn report_suite_teardown_finished(
         &self,
@@ -418,10 +432,14 @@ pub trait Reporter: Send + Sync {
         suite: &'static str,
         elapsed: Duration,
         result: TeardownResult,
-    );
+    ) -> anyhow::Result<()>;
     /// A suite is about to start `Suite::teardown`. Paired with
     /// [`Self::report_suite_teardown_finished`].
-    fn report_suite_teardown_started(&self, runtime_name: &'static str, suite: &'static str);
+    fn report_suite_teardown_started(
+        &self,
+        runtime_name: &'static str,
+        suite: &'static str,
+    ) -> anyhow::Result<()>;
     /// A per-test teardown (`Test::teardown`) returned `Err` or
     /// panicked. The test's own outcome was already reported via
     /// [`Self::report_outcome`]; this method surfaces the cleanup
@@ -432,9 +450,9 @@ pub trait Reporter: Send + Sync {
         token: &'static TestToken,
         runtime_name: &'static str,
         result: TeardownResult,
-    );
+    ) -> anyhow::Result<()>;
     /// Non-fatal diagnostic (runtime construction failure, etc.).
-    fn report_warning(&self, message: &str);
+    fn report_warning(&self, message: &str) -> anyhow::Result<()>;
 }
 
 impl Summary {

@@ -14,9 +14,11 @@
 
 use std::error::Error as StdError;
 use std::fmt;
+use std::io;
 
-/// A config-parse failure or a `checked_*` arithmetic overflow in rudzio's
-/// runner / config / bench / rendering logic.
+/// A config-parse failure, a checked-arithmetic overflow, or a propagated
+/// I/O / terminal failure in rudzio's runner / config / bench / rendering
+/// logic.
 ///
 /// The arithmetic variants are unreachable in practice — the operands are
 /// argv cursor positions, iteration counters, token counts, and display
@@ -25,17 +27,46 @@ use std::fmt;
 /// overflow as a typed error) rather than masked by `saturating_*` /
 /// `wrapping_*` or an `unwrap_or` fallback, per the workspace's
 /// no-masking policy.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug)]
 #[non_exhaustive]
 pub enum TypedError {
     /// An argv cursor increment (`index + 1`) overflowed `usize`.
     ArgumentIndex,
+    /// `--color` held a value that was not `auto`, `always`, or `never`.
+    InvalidColor,
+    /// A `--<phase>-timeout` value was not a non-negative integer number of
+    /// seconds.
+    InvalidDuration,
     /// `--ensure-time=<warn_ms>,<critical_ms>` could not be parsed.
     InvalidEnsureTime,
+    /// `RUST_TEST_TIME_INTEGRATION` held a value that was not a
+    /// `<warn_ms>,<critical_ms>` pair.
+    InvalidEnsureTimeEnv,
+    /// `--format` held a value that was not `pretty` or `terse`.
+    InvalidFormat,
+    /// `--output` held a value that was not `live` or `plain`.
+    InvalidOutput,
+    /// `--threads-parallel-hardlimit=<value>` held a value that was not
+    /// `<N>`, `threads`, or `none`.
+    InvalidParallelHardlimit,
+    /// A `--test-threads` / `--concurrency-limit` value was zero or not a
+    /// positive integer.
+    InvalidPositiveUsize,
+    /// `--shuffle-seed=<N>` held a value that was not a `u64`.
+    InvalidShuffleSeed,
     /// A resolved worker-thread count was zero.
     InvalidThreadCount,
+    /// An I/O operation in the output / terminal layer failed.
+    Io(io::Error),
     /// A benchmark iteration / panic counter increment overflowed `usize`.
     IterationCount,
+    /// Stdout is not a terminal (or reported a zero-sized terminal), so the
+    /// terminal size required by the live renderer is unavailable.
+    ///
+    /// TEMPORARY: a later version will replace this error with
+    /// cargo-test-style plain line output when the output is not a
+    /// terminal.
+    NoTerminal,
     /// A `usize` subtraction used to derive a slice offset or a filtered
     /// token count underflowed.
     Offset,
@@ -49,18 +80,75 @@ impl fmt::Display for TypedError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::ArgumentIndex => write!(f, "argument index overflow"),
+            Self::InvalidColor => {
+                write!(
+                    f,
+                    "invalid `--color` value (must be `auto`, `always`, or `never`)"
+                )
+            }
+            Self::InvalidDuration => write!(
+                f,
+                "invalid timeout value (expected a non-negative integer number of seconds)"
+            ),
             Self::InvalidEnsureTime => {
                 write!(
                     f,
                     "invalid `--ensure-time` value (expected `<warn_ms>,<critical_ms>`)"
                 )
             }
+            Self::InvalidEnsureTimeEnv => {
+                write!(
+                    f,
+                    "invalid `RUST_TEST_TIME_INTEGRATION` value (expected `<warn_ms>,<critical_ms>`)"
+                )
+            }
+            Self::InvalidFormat => {
+                write!(f, "invalid `--format` value (must be `pretty` or `terse`)")
+            }
+            Self::InvalidOutput => {
+                write!(f, "invalid `--output` value (must be `live` or `plain`)")
+            }
+            Self::InvalidParallelHardlimit => write!(
+                f,
+                "invalid `--threads-parallel-hardlimit` value (expected `<N>`, `threads`, or `none`)"
+            ),
+            Self::InvalidPositiveUsize => write!(
+                f,
+                "invalid value for a thread/concurrency count flag (expected a positive integer)"
+            ),
+            Self::InvalidShuffleSeed => {
+                write!(f, "invalid `--shuffle-seed` value (expected a u64)")
+            }
             Self::InvalidThreadCount => write!(f, "thread count must be positive"),
+            Self::Io(err) => write!(f, "I/O error: {err}"),
             Self::IterationCount => write!(f, "benchmark iteration counter overflow"),
+            Self::NoTerminal => write!(f, "stdout is not a terminal; terminal size unavailable"),
             Self::Offset => write!(f, "usize offset underflow"),
             Self::StatusLineCapacityOverflow => write!(f, "status line capacity overflow"),
         }
     }
 }
 
-impl StdError for TypedError {}
+impl StdError for TypedError {
+    #[inline]
+    fn source(&self) -> Option<&(dyn StdError + 'static)> {
+        match self {
+            Self::Io(err) => Some(err),
+            Self::ArgumentIndex
+            | Self::InvalidColor
+            | Self::InvalidDuration
+            | Self::InvalidEnsureTime
+            | Self::InvalidEnsureTimeEnv
+            | Self::InvalidFormat
+            | Self::InvalidOutput
+            | Self::InvalidParallelHardlimit
+            | Self::InvalidPositiveUsize
+            | Self::InvalidShuffleSeed
+            | Self::InvalidThreadCount
+            | Self::IterationCount
+            | Self::NoTerminal
+            | Self::Offset
+            | Self::StatusLineCapacityOverflow => None,
+        }
+    }
+}

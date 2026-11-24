@@ -695,7 +695,7 @@ fn owner_dispatch_loop_quote(suite_base: &Path, runtime_type: &Path) -> TokenStr
                     dyn ::std::future::Future<
                         Output = (
                             &'static ::rudzio::token::Token,
-                            ::rudzio::suite::TestOutcome,
+                            ::rudzio::anyhow::Result<::rudzio::suite::TestOutcome>,
                         ),
                     > + '_,
                 >> = ::std::boxed::Box::pin(async move {
@@ -707,6 +707,12 @@ fn owner_dispatch_loop_quote(suite_base: &Path, runtime_type: &Path) -> TokenStr
         }
 
         while let ::std::option::Option::Some((tok, outcome)) = in_flight.next().await {
+            let outcome = match outcome {
+                Ok(outcome) => outcome,
+                Err(error) => {
+                    return Err(error);
+                }
+            };
             match &outcome {
                 ::rudzio::suite::TestOutcome::Passed { .. } => summary.passed += 1,
                 ::rudzio::suite::TestOutcome::Failed { .. }
@@ -726,7 +732,7 @@ fn owner_dispatch_loop_quote(suite_base: &Path, runtime_type: &Path) -> TokenStr
                 }
                 _ => summary.failed += 1,
             }
-            reporter.report_outcome(tok, runtime_name, outcome);
+            reporter.report_outcome(tok, runtime_name, outcome)?;
             if !req.root_token.is_cancelled()
                 && let ::std::option::Option::Some(next) = queued.next()
             {
@@ -734,7 +740,7 @@ fn owner_dispatch_loop_quote(suite_base: &Path, runtime_type: &Path) -> TokenStr
                     dyn ::std::future::Future<
                         Output = (
                             &'static ::rudzio::token::Token,
-                            ::rudzio::suite::TestOutcome,
+                            ::rudzio::anyhow::Result<::rudzio::suite::TestOutcome>,
                         ),
                     > + '_,
                 >> = ::std::boxed::Box::pin(async move {
@@ -746,7 +752,7 @@ fn owner_dispatch_loop_quote(suite_base: &Path, runtime_type: &Path) -> TokenStr
         }
 
         for skipped in queued {
-            reporter.report_cancelled(skipped, runtime_name);
+            reporter.report_cancelled(skipped, runtime_name)?;
             summary.cancelled += 1;
         }
 
@@ -777,11 +783,11 @@ fn owner_runtime_init_quote(
             Err(e) => {
                 reporter.report_warning(&::std::format!(
                     "FATAL: failed to create runtime: {}", e,
-                ));
+                ))?;
                 let mut summary = ::rudzio::suite::Summary::zero();
                 summary.total = req.tokens.len();
                 summary.panicked = req.tokens.len();
-                return summary;
+                return Ok(summary);
             }
         };
 
@@ -820,7 +826,7 @@ fn owner_runtime_init_quote(
                 ::rudzio::config::BenchMode::Skip,
             ) && tok.has_benchmark;
             if ignore_skip || bench_skip {
-                reporter.report_ignored(*tok, runtime_name);
+                reporter.report_ignored(*tok, runtime_name)?;
                 summary.ignored += 1;
             } else {
                 active.push(*tok);
@@ -836,7 +842,7 @@ fn owner_runtime_init_quote(
         // remaining case where every reaching token was classified
         // out above.
         if active.is_empty() {
-            return summary;
+            return Ok(summary);
         }
     }
 }
@@ -853,10 +859,10 @@ fn owner_suite_setup_drain_quote(outcome: &TokenStream, counter_field: &Ident) -
                 *tok,
                 runtime_name,
                 #outcome,
-            );
+            )?;
             summary.#counter_field += 1;
         }
-        return summary;
+        return Ok(summary);
     }
 }
 
@@ -882,7 +888,7 @@ fn owner_suite_setup_quote(suite_base: &Path, runtime_type: &Path) -> TokenStrea
         &hung_field,
     );
     quote! {
-        reporter.report_suite_setup_started(runtime_name, suite_label);
+        reporter.report_suite_setup_started(runtime_name, suite_label)?;
         let __rudzio_setup_start = ::std::time::Instant::now();
         // Per-phase token: child of root, so root cancellation
         // (run-timeout, SIGINT) still propagates here. The
@@ -905,7 +911,7 @@ fn owner_suite_setup_quote(suite_base: &Path, runtime_type: &Path) -> TokenStrea
                 reporter.report_suite_setup_finished(
                     runtime_name, suite_label, __rudzio_setup_elapsed,
                     ::core::option::Option::None,
-                );
+                )?;
                 s
             }
             ::rudzio::suite::PhaseOutcome::Completed(::std::result::Result::Err(e)) => {
@@ -918,7 +924,7 @@ fn owner_suite_setup_quote(suite_base: &Path, runtime_type: &Path) -> TokenStrea
                 reporter.report_suite_setup_finished(
                     runtime_name, suite_label, __rudzio_setup_elapsed,
                     ::core::option::Option::Some(&__rudzio_err_msg),
-                );
+                )?;
                 #drain_cancelled
             }
             ::rudzio::suite::PhaseOutcome::Panicked(msg) => {
@@ -926,7 +932,7 @@ fn owner_suite_setup_quote(suite_base: &Path, runtime_type: &Path) -> TokenStrea
                 reporter.report_suite_setup_finished(
                     runtime_name, suite_label, __rudzio_setup_elapsed,
                     ::core::option::Option::Some(&__rudzio_panic_msg),
-                );
+                )?;
                 #drain_cancelled
             }
             ::rudzio::suite::PhaseOutcome::TimedOut => {
@@ -934,7 +940,7 @@ fn owner_suite_setup_quote(suite_base: &Path, runtime_type: &Path) -> TokenStrea
                 reporter.report_suite_setup_finished(
                     runtime_name, suite_label, __rudzio_setup_elapsed,
                     ::core::option::Option::Some(&__rudzio_timeout_msg),
-                );
+                )?;
                 #drain_cancelled
             }
             ::rudzio::suite::PhaseOutcome::Hung => {
@@ -942,7 +948,7 @@ fn owner_suite_setup_quote(suite_base: &Path, runtime_type: &Path) -> TokenStrea
                 reporter.report_suite_setup_finished(
                     runtime_name, suite_label, __rudzio_setup_elapsed,
                     ::core::option::Option::Some(&__rudzio_hung_msg),
-                );
+                )?;
                 #drain_hung
             }
             ::rudzio::suite::PhaseOutcome::Cancelled => {
@@ -952,7 +958,7 @@ fn owner_suite_setup_quote(suite_base: &Path, runtime_type: &Path) -> TokenStrea
                 reporter.report_suite_setup_finished(
                     runtime_name, suite_label, __rudzio_setup_elapsed,
                     ::core::option::Option::Some("setup cancelled"),
-                );
+                )?;
                 #drain_cancelled
             }
             _ => {
@@ -962,7 +968,7 @@ fn owner_suite_setup_quote(suite_base: &Path, runtime_type: &Path) -> TokenStrea
                 reporter.report_suite_setup_finished(
                     runtime_name, suite_label, __rudzio_setup_elapsed,
                     ::core::option::Option::Some("setup unknown outcome"),
-                );
+                )?;
                 #drain_cancelled
             }
         };
@@ -975,7 +981,7 @@ fn owner_suite_setup_quote(suite_base: &Path, runtime_type: &Path) -> TokenStrea
 /// `TeardownResult`, and emits `report_suite_teardown_finished`.
 fn owner_suite_teardown_quote(runtime_type: &Path) -> TokenStream {
     quote! {
-        reporter.report_suite_teardown_started(runtime_name, suite_label);
+        reporter.report_suite_teardown_started(runtime_name, suite_label)?;
         let __rudzio_teardown_start = ::std::time::Instant::now();
         // Fresh, unparented phase token. Cleanup must run
         // to completion regardless of run-timeout / SIGINT
@@ -1033,7 +1039,7 @@ fn owner_suite_teardown_quote(runtime_type: &Path) -> TokenStream {
             suite_label,
             __rudzio_teardown_elapsed,
             __rudzio_teardown_result,
-        );
+        )?;
     }
 }
 
@@ -1091,7 +1097,9 @@ fn run_test_fn_quote(args: &RunTestFnArgs<'_>) -> TokenStream {
             root_token: ::rudzio::tokio_util::sync::CancellationToken,
             reporter: &'s dyn ::rudzio::suite::Reporter,
         ) -> ::std::pin::Pin<::std::boxed::Box<
-            dyn ::std::future::Future<Output = ::rudzio::suite::TestOutcome> + 's
+            dyn ::std::future::Future<
+                Output = ::rudzio::anyhow::Result<::rudzio::suite::TestOutcome>
+            > + 's
         >> {
             use ::rudzio::context::Suite as _;
             use ::rudzio::context::Test as _;
@@ -1149,7 +1157,7 @@ fn run_test_fn_quote(args: &RunTestFnArgs<'_>) -> TokenStream {
 
                 #lifecycle_complete
 
-                outcome
+                Ok(outcome)
             })
         }
     }
@@ -1331,7 +1339,7 @@ fn run_test_teardown_phase_quote(runtime_type: &Path) -> TokenStream {
                 token,
                 <#runtime_type as ::rudzio::runtime::Runtime<'_>>::name(rt),
                 __rudzio_test_teardown_result,
-            );
+            )?;
         }
     }
 }
@@ -1413,7 +1421,7 @@ fn runtime_group_owner_impl(args: &RuntimeGroupOwnerImplArgs<'_>) -> TokenStream
                 &self,
                 req: ::rudzio::suite::RunRequest<'_>,
                 reporter: &dyn ::rudzio::suite::Reporter,
-            ) -> ::rudzio::suite::Summary {
+            ) -> ::rudzio::anyhow::Result<::rudzio::suite::Summary> {
                 use ::rudzio::context::Suite as _;
                 use ::rudzio::context::Test as _;
                 use ::rudzio::runtime::Runtime as _;
@@ -1426,18 +1434,17 @@ fn runtime_group_owner_impl(args: &RuntimeGroupOwnerImplArgs<'_>) -> TokenStream
                 // Step 3: drive the suite under the runtime's own block_on.
                 // Borrows of `&rt` and `&suite` are scoped to this call;
                 // every lifetime here is tied to the local stack frame.
-                let async_summary: ::rudzio::suite::Summary =
-                    ::rudzio::runtime::Runtime::block_on(&rt, async {
-                        let mut summary = summary;
+                let async_summary: ::rudzio::anyhow::Result<::rudzio::suite::Summary> = ::rudzio::runtime::Runtime::block_on(&rt, async {
+                    let mut summary = summary;
 
-                        #suite_setup
+                    #suite_setup
 
-                        #dispatch_loop
+                    #dispatch_loop
 
-                        #suite_teardown
+                    #suite_teardown
 
-                        summary
-                    });
+                    Ok(summary)
+                });
 
                 drop(rt);
                 async_summary
