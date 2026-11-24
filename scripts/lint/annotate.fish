@@ -21,9 +21,10 @@ cd "$repo_root"
 #    `range.start.line`; the custom ndjson records already carry a 1-based
 #    `line`; clippy structured JSON carries a 1-based `line_start`.
 set -l findings_raw (mktemp)
-for src in tmp/panic.ndjson tmp/non-rudzio.ndjson tmp/no-suppressions.ndjson tmp/no-banner-comments.ndjson tmp/no-fallbacks.ndjson tmp/shared-error-types.ndjson tmp/module-only.ndjson tmp/no-new-get.ndjson tmp/no-static-lifetime.ndjson tmp/no-tokio-runtime.ndjson tmp/no-manual-fmt.ndjson tmp/no-std-io.ndjson tmp/no-std-fs.ndjson tmp/no-implicit-alloc.ndjson tmp/no-global-allocator.ndjson tmp/no-to-string.ndjson tmp/no-materialize.ndjson
+for src in tmp/*.ndjson
+    if test "$src" = tmp/clippy.ndjson; continue; end
     if test -s "$src"
-        jq -c 'if has("range") then {file, line:(.range.start.line + 1), ruleId, message} else {file, line, ruleId, message} end' "$src" >>"$findings_raw"
+        jq -c 'select(type=="object") | if has("range") then {file, line:(.range.start.line + 1), ruleId, message} else {file, line, ruleId, message} end' "$src" >>"$findings_raw"
     end
 end
 if test -s tmp/clippy.json
@@ -33,7 +34,12 @@ end
 # 2. Keep only Rust files under rudzio's source dirs, drop the todo-comments rule, dedup
 #    identical (file, line, ruleId) records, and sort by (file asc, line desc,
 #    ruleId asc) so a file's insertions are applied bottom-up.
-set -l findings (jq -sc 'map(select(.file | (startswith("src/") or startswith("macro/") or startswith("macro-internals/") or startswith("cargo-rudzio/") or startswith("cargo-rudzio-test-helpers/") or startswith("migrate/") or startswith("fixtures/") or startswith("linters/") or startswith("examples/") or startswith("example-projects/") or startswith("tests/"))) | select(.file | endswith(".rs")) | select(.ruleId != "todo-comments")) | unique | sort_by(.file, -(.line), .ruleId) | .[]' "$findings_raw")
+set -l tracked (mktemp)
+git ls-files >"$tracked"
+# Findings lacking file:line cannot be located: report, never drop silently.
+jq -r 'select(.file == null or .line == null) | "BLOCKED: \(.ruleId // "?") — no file:line: \(.message // "")"' "$findings_raw" >&2
+set -l findings (jq -sc --rawfile tracked "$tracked" '($tracked | split("\n")) as $t | map(select(.file != null and .line != null)) | map(select(.file as $f | $t | index($f))) | map(select(.ruleId != "todo-comments")) | unique | sort_by(.file, -(.line), .ruleId) | .[]' "$findings_raw")
+rm -f "$tracked"
 rm -f "$findings_raw"
 
 if test (count $findings) -eq 0
@@ -104,8 +110,34 @@ function _self_test
     return 0
 end
 
+function _cprefix --argument-names path
+    switch (path basename $path)
+        case Justfile justfile Dockerfile
+            echo '#'; return 0
+    end
+    switch (path extension $path)
+        case .rs .js .ts .c .h .cpp .go .java
+            echo '//'
+        case .fish .sh .toml .yaml .yml .nix .py .rb
+            echo '#'
+        case '*'
+            return 1
+    end
+end
+
 function _flush_file --argument-names path
     set -l inserted 0
+    if not grep -Iq . "$path"
+        echo "BLOCKED: $path — binary file cannot hold comments" >&2
+        set -g current_findings
+        return 0
+    end
+    set -l cp (_cprefix $path)
+    or begin
+        echo "BLOCKED: "(path extension $path)" — $path: file type cannot hold comments" >&2
+        set -g current_findings
+        return 0
+    end
     # Read the file into a list of lines (0-indexed).
     set -l file_lines
     while read -l ln
@@ -128,7 +160,7 @@ function _flush_file --argument-names path
         set -l seen 0
         while test $idx -ge 1
             set -l above (string trim -- "$file_lines[$idx]")
-            if not string match -q '//*' -- "$above"
+            if not string match -q "$cp*" -- "$above"
                 break
             end
             if string match -q "*TODO(lint/$rule)*" -- "$above"
@@ -148,7 +180,7 @@ function _flush_file --argument-names path
         if test $target -le (count $file_lines)
             set indent (string match -r '^\s*' -- "$file_lines[$target]")
         end
-        set -l marker "$indent// TODO(lint/$rule): $msg"
+        set -l marker "$indent$cp TODO(lint/$rule): $msg"
 
         # Insert before the target line (1-indexed).
         if test $target -eq 1
