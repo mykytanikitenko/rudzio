@@ -733,7 +733,18 @@ mod tests {
         );
         assert_summary(
             &text,
-            RunSummary::builder().passed(1).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(1).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(1)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(1)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(&text, &["consumer::smoke::smoke_uses_harness"])
     }
@@ -752,7 +763,18 @@ mod tests {
         );
         assert_summary(
             &text,
-            RunSummary::builder().passed(1).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(1).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(1)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(1)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(&text, &["consumer::smoke::smoke_uses_two_helpers"])
     }
@@ -773,7 +795,18 @@ mod tests {
         );
         assert_summary(
             &text,
-            RunSummary::builder().passed(1).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(1).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(1)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(1)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(&text, &["consumer::smoke::smoke_reads_binary_fixture"])
     }
@@ -792,7 +825,18 @@ mod tests {
         );
         assert_summary(
             &text,
-            RunSummary::builder().passed(1).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(1).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(1)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(1)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(&text, &["consumer::other::flat_root_uses_helper"])
     }
@@ -811,7 +855,18 @@ mod tests {
         );
         assert_summary(
             &text,
-            RunSummary::builder().passed(2).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(2).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(2)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(2)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(&text, &["consumer::a::a_test", "consumer::b::b_test"])
     }
@@ -830,7 +885,18 @@ mod tests {
         );
         assert_summary(
             &text,
-            RunSummary::builder().passed(1).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(1).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(1)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(1)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(&text, &["consumer::smoke::smoke_uses_nested_helper"])
     }
@@ -851,7 +917,18 @@ mod tests {
         );
         assert_summary(
             &text,
-            RunSummary::builder().passed(1).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(1).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(1)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(1)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(&text, &["consumer::cli::cli_uses_harness_and_bin"])
     }
@@ -871,7 +948,18 @@ mod tests {
         );
         assert_summary(
             &text,
-            RunSummary::builder().passed(2).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(2).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(2)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(2)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(
             &text,
@@ -916,7 +1004,18 @@ mod tests {
         );
         assert_summary(
             &text,
-            RunSummary::builder().passed(1).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(1).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(1)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(1)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(&text, &["consumer::a::autotests_a_uses_common"])
     }

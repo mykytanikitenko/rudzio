@@ -115,7 +115,8 @@ use rudzio::tokio_util::task::TaskTracker;
 use tempfile::TempDir;
 
 pub use summary::{
-    RunSummary, RunSummaryBuilder, assert_exact_test_names, assert_summary, combined_output, parse_summary,
+    RunSummary, RunSummaryBuilder, assert_exact_test_names, assert_summary, combined_output,
+    parse_summary,
 };
 
 /// Value of `CARGO_NET_OFFLINE` for every spawned/in-process cargo.
