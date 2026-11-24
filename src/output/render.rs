@@ -847,6 +847,17 @@ impl Drawer {
         Ok(())
     }
 
+    /// Column budget for right-aligning status-line trailers. Plain mode
+    /// is append-only and chosen precisely when no terminal exists, so
+    /// it never queries one: a zero budget makes `render_line` use the
+    /// minimum trailing pad. Live mode requires a real terminal size.
+    fn line_width(&self) -> Result<usize, TypedError> {
+        match self.output_mode {
+            OutputMode::Plain => Ok(0),
+            OutputMode::Live => self.render_size().map(|(cols, _rows)| cols),
+        }
+    }
+
     /// Build a drawer. Slots are allocated lazily as `TestStarted`
     /// events come in — one per distinct `ThreadId`, in first-seen
     /// order — so the runner doesn't have to know runtime names
@@ -1016,17 +1027,6 @@ impl Drawer {
         self.flush_terminal()?;
         self.last_live_rows = rows;
         Ok(())
-    }
-
-    /// Column budget for right-aligning status-line trailers. Plain mode
-    /// is append-only and chosen precisely when no terminal exists, so
-    /// it never queries one: a zero budget makes `render_line` use the
-    /// minimum trailing pad. Live mode requires a real terminal size.
-    fn line_width(&self) -> Result<usize, TypedError> {
-        match self.output_mode {
-            OutputMode::Plain => Ok(0),
-            OutputMode::Live => self.render_size().map(|(cols, _rows)| cols),
-        }
     }
 
     /// Return the `(cols, rows)` size to render against, honouring any

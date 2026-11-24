@@ -1071,8 +1071,7 @@ mod tests {
     use super::{
         BinaryOpts, Child, ChildWriteMode, Command, Duration, FixtureOpts, HostRuntime, Instant,
         IsolatedCargoTest, Path, PipeMode, RunSummary, SetupKind, Stdio, SuiteKind, TempDir,
-        assert_summary, kill_pgroup, rudzio_source_root, write_fixture,
-        write_fixture_with_opts,
+        assert_summary, kill_pgroup, rudzio_source_root, write_fixture, write_fixture_with_opts,
     };
 
     /// Spawn cargo-rudzio against `$root`, then await the wait-thread's

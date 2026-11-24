@@ -110,14 +110,6 @@ impl Harness {
         Self::spawn_with_size(Some((160, 50)))
     }
 
-    /// Spawn a `Drawer` against an on-disk synthetic terminal,
-    /// optionally forcing `(cols, rows)` so width-sensitive tests can
-    /// pin exact viewport geometry instead of inheriting whatever the
-    /// host environment exposes.
-    fn spawn_with_size(size: Option<(usize, usize)>) -> anyhow::Result<Self> {
-        Self::spawn_with_mode(size, OutputMode::Live)
-    }
-
     /// Spawn a `Drawer` in `OutputMode::Plain` with no size override,
     /// so any terminal-size query it makes would surface as an error.
     fn spawn_plain() -> anyhow::Result<Self> {
@@ -163,6 +155,14 @@ impl Harness {
             reader: writer,
             shutdown_tx,
         })
+    }
+
+    /// Spawn a `Drawer` against an on-disk synthetic terminal,
+    /// optionally forcing `(cols, rows)` so width-sensitive tests can
+    /// pin exact viewport geometry instead of inheriting whatever the
+    /// host environment exposes.
+    fn spawn_with_size(size: Option<(usize, usize)>) -> anyhow::Result<Self> {
+        Self::spawn_with_mode(size, OutputMode::Live)
     }
 }
 

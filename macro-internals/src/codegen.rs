@@ -142,12 +142,13 @@ pub fn extract_ignore_reason(func: &ItemFn) -> (TokenStream, TokenStream) {
         }
     }
 
-    let ignored = ignored_terms
-        .into_iter()
-        .reduce(|acc, term| quote! { (#acc) || (#term) });
-    let ignored = match ignored {
-        Some(expr) => expr,
-        None => quote! { false },
+    // No ignore attribute at all is the literal `false`; otherwise the
+    // terms are OR-ed with no constant seed, so a lone `#[ignore]`
+    // renders as plain `true`.
+    let ignored = if ignored_terms.is_empty() {
+        quote! { false }
+    } else {
+        quote! { #(#ignored_terms)||* }
     };
 
     (ignored, reason_expr)

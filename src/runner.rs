@@ -47,6 +47,12 @@ use crate::token::{TEST_TOKENS, Token as TestToken};
 /// nothing forces a wider layout.
 const MIN_TRAILING_PAD: usize = 2;
 
+/// Column budget for right-aligning trailers in plain (append-only)
+/// output. Plain mode is chosen when no terminal exists, so no terminal
+/// is queried: a zero budget makes `render_status_line` use the minimum
+/// trailing pad.
+const PLAIN_LINE_WIDTH: usize = 0;
+
 /// Max visible width (brackets inclusive) of any status label we emit,
 /// used to pad so everything after lines up.
 const STATUS_TAG_WIDTH: usize = 9; // `[TIMEOUT]` / `[CANCEL] ` / `[IGNORE] `
@@ -1631,12 +1637,6 @@ fn status_tag(outcome_label: StatusLabel, colored: bool) -> (String, usize) {
     }
     (out, STATUS_TAG_WIDTH)
 }
-
-/// Column budget for right-aligning trailers in plain (append-only)
-/// output. Plain mode is chosen when no terminal exists, so no terminal
-/// is queried: a zero budget makes `render_status_line` use the minimum
-/// trailing pad.
-const PLAIN_LINE_WIDTH: usize = 0;
 
 /// Decide whether a single test should run, given the user-supplied
 /// filter, `--skip` substrings, and `--ignored` / `--include-ignored`
