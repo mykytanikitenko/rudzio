@@ -187,18 +187,7 @@ mod tests {
         );
         assert_summary(
             &text,
-            RunSummary {
-                passed: 1,
-                failed: 0,
-                panicked: 0,
-                timed_out: 0,
-                cancelled: 0,
-                ignored: 0,
-                teardown_failed: 0,
-                measured: 0,
-                total: 1,
-                filtered_out: 0,
-            },
+            RunSummary::builder().passed(1).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(1).filtered_out(0).build()?,
         )?;
         assert_exact_test_names(&text, &["project::integration::self_named_module_answer"])
     }
@@ -250,18 +239,7 @@ mod tests {
         );
         assert_summary(
             &text,
-            RunSummary {
-                passed: 1,
-                failed: 0,
-                panicked: 0,
-                timed_out: 0,
-                cancelled: 0,
-                ignored: 0,
-                teardown_failed: 0,
-                measured: 0,
-                total: 1,
-                filtered_out: 0,
-            },
+            RunSummary::builder().passed(1).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(1).filtered_out(0).build()?,
         )?;
         assert_exact_test_names(&text, &["project::integration::struct_self_named_resolves"])
     }
@@ -303,18 +281,7 @@ mod tests {
         );
         assert_summary(
             &text,
-            RunSummary {
-                passed: 1,
-                failed: 0,
-                panicked: 0,
-                timed_out: 0,
-                cancelled: 0,
-                ignored: 0,
-                teardown_failed: 0,
-                measured: 0,
-                total: 1,
-                filtered_out: 0,
-            },
+            RunSummary::builder().passed(1).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(1).filtered_out(0).build()?,
         )?;
         assert_exact_test_names(
             &text,
@@ -374,18 +341,7 @@ mod tests {
         );
         assert_summary(
             &text,
-            RunSummary {
-                passed: 1,
-                failed: 0,
-                panicked: 0,
-                timed_out: 0,
-                cancelled: 0,
-                ignored: 0,
-                teardown_failed: 0,
-                measured: 0,
-                total: 1,
-                filtered_out: 0,
-            },
+            RunSummary::builder().passed(1).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(1).filtered_out(0).build()?,
         )?;
         assert_exact_test_names(
             &text,
@@ -425,18 +381,7 @@ mod tests {
         );
         assert_summary(
             &text,
-            RunSummary {
-                passed: 1,
-                failed: 0,
-                panicked: 0,
-                timed_out: 0,
-                cancelled: 0,
-                ignored: 0,
-                teardown_failed: 0,
-                measured: 0,
-                total: 1,
-                filtered_out: 0,
-            },
+            RunSummary::builder().passed(1).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(1).filtered_out(0).build()?,
         )?;
         assert_exact_test_names(
             &text,
@@ -475,18 +420,7 @@ mod tests {
         );
         assert_summary(
             &text,
-            RunSummary {
-                passed: 1,
-                failed: 0,
-                panicked: 0,
-                timed_out: 0,
-                cancelled: 0,
-                ignored: 0,
-                teardown_failed: 0,
-                measured: 0,
-                total: 1,
-                filtered_out: 0,
-            },
+            RunSummary::builder().passed(1).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(1).filtered_out(0).build()?,
         )?;
         assert_exact_test_names(&text, &["project::integration::control_alias_answer"])
     }
@@ -520,18 +454,7 @@ mod tests {
         );
         assert_summary(
             &text,
-            RunSummary {
-                passed: 1,
-                failed: 0,
-                panicked: 0,
-                timed_out: 0,
-                cancelled: 0,
-                ignored: 0,
-                teardown_failed: 0,
-                measured: 0,
-                total: 1,
-                filtered_out: 0,
-            },
+            RunSummary::builder().passed(1).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(1).filtered_out(0).build()?,
         )?;
         assert_exact_test_names(&text, &["project::integration::leading_colon_answer"])
     }
@@ -581,18 +504,7 @@ mod tests {
         );
         assert_summary(
             &text,
-            RunSummary {
-                passed: 1,
-                failed: 0,
-                panicked: 0,
-                timed_out: 0,
-                cancelled: 0,
-                ignored: 0,
-                teardown_failed: 0,
-                measured: 0,
-                total: 1,
-                filtered_out: 0,
-            },
+            RunSummary::builder().passed(1).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(1).filtered_out(0).build()?,
         )?;
         assert_exact_test_names(
             &text,
@@ -658,18 +570,7 @@ mod tests {
         );
         assert_summary(
             &text,
-            RunSummary {
-                passed: 1,
-                failed: 0,
-                panicked: 0,
-                timed_out: 0,
-                cancelled: 0,
-                ignored: 0,
-                teardown_failed: 0,
-                measured: 0,
-                total: 1,
-                filtered_out: 0,
-            },
+            RunSummary::builder().passed(1).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(1).filtered_out(0).build()?,
         )?;
         assert_exact_test_names(
             &text,
@@ -729,18 +630,7 @@ mod tests {
         );
         assert_summary(
             &text,
-            RunSummary {
-                passed: 1,
-                failed: 0,
-                panicked: 0,
-                timed_out: 0,
-                cancelled: 0,
-                ignored: 0,
-                teardown_failed: 0,
-                measured: 0,
-                total: 1,
-                filtered_out: 0,
-            },
+            RunSummary::builder().passed(1).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(1).filtered_out(0).build()?,
         )?;
         assert_exact_test_names(&text, &["project::integration::local_module_shadows_alias"])
     }

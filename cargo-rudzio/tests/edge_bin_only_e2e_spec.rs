@@ -208,18 +208,7 @@ mod tests {
         anyhow::ensure!(output.status.success(), "expected exit 0, output:\n{text}");
         assert_summary(
             &text,
-            RunSummary {
-                passed: 1,
-                failed: 0,
-                panicked: 0,
-                timed_out: 0,
-                cancelled: 0,
-                ignored: 0,
-                teardown_failed: 0,
-                measured: 0,
-                total: 1,
-                filtered_out: 0,
-            },
+            RunSummary::builder().passed(1).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(1).filtered_out(0).build()?,
         )?;
         assert_exact_test_names(&text, &["mybin::integration::bin_only_single_test"])?;
         Ok(())
@@ -252,18 +241,7 @@ mod tests {
         anyhow::ensure!(output.status.success(), "expected exit 0, output:\n{text}");
         assert_summary(
             &text,
-            RunSummary {
-                passed: 2,
-                failed: 0,
-                panicked: 0,
-                timed_out: 0,
-                cancelled: 0,
-                ignored: 0,
-                teardown_failed: 0,
-                measured: 0,
-                total: 2,
-                filtered_out: 0,
-            },
+            RunSummary::builder().passed(2).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(2).filtered_out(0).build()?,
         )?;
         assert_exact_test_names(&text, &["mybin::a::flat_a_test", "mybin::b::flat_b_test"])?;
         Ok(())
@@ -321,18 +299,7 @@ mod tests {
         anyhow::ensure!(output.status.success(), "expected exit 0, output:\n{text}");
         assert_summary(
             &text,
-            RunSummary {
-                passed: 1,
-                failed: 0,
-                panicked: 0,
-                timed_out: 0,
-                cancelled: 0,
-                ignored: 0,
-                teardown_failed: 0,
-                measured: 0,
-                total: 1,
-                filtered_out: 0,
-            },
+            RunSummary::builder().passed(1).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(1).filtered_out(0).build()?,
         )?;
         assert_exact_test_names(&text, &["mybin::x::directory_test_root_uses_helper"])?;
         Ok(())
@@ -363,18 +330,7 @@ mod tests {
         anyhow::ensure!(output.status.success(), "expected exit 0, output:\n{text}");
         assert_summary(
             &text,
-            RunSummary {
-                passed: 1,
-                failed: 0,
-                panicked: 0,
-                timed_out: 0,
-                cancelled: 0,
-                ignored: 0,
-                teardown_failed: 0,
-                measured: 0,
-                total: 1,
-                filtered_out: 0,
-            },
+            RunSummary::builder().passed(1).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(1).filtered_out(0).build()?,
         )?;
         assert_exact_test_names(&text, &["mybin::binexe::bin_exe_env_resolves"])?;
         Ok(())
@@ -410,18 +366,7 @@ mod tests {
         anyhow::ensure!(output.status.success(), "expected exit 0, output:\n{text}");
         assert_summary(
             &text,
-            RunSummary {
-                passed: 2,
-                failed: 0,
-                panicked: 0,
-                timed_out: 0,
-                cancelled: 0,
-                ignored: 0,
-                teardown_failed: 0,
-                measured: 0,
-                total: 2,
-                filtered_out: 0,
-            },
+            RunSummary::builder().passed(2).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(2).filtered_out(0).build()?,
         )?;
         assert_exact_test_names(
             &text,
@@ -468,18 +413,7 @@ mod tests {
         anyhow::ensure!(output.status.success(), "expected exit 0, output:\n{text}");
         assert_summary(
             &text,
-            RunSummary {
-                passed: 1,
-                failed: 0,
-                panicked: 0,
-                timed_out: 0,
-                cancelled: 0,
-                ignored: 0,
-                teardown_failed: 0,
-                measured: 0,
-                total: 1,
-                filtered_out: 0,
-            },
+            RunSummary::builder().passed(1).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(1).filtered_out(0).build()?,
         )?;
         assert_exact_test_names(&text, &["tested::integration::tested_member_test"])?;
         Ok(())
