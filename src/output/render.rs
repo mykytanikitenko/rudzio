@@ -306,7 +306,7 @@ impl Drawer {
         let trailing = trailing_info(outcome, state.runtime_name);
         let lhs_naked = format!("{:width$} {display}", "", width = STATUS_TAG_WIDTH);
         let lhs_rendered = format!("{tag_rendered} {display}");
-        let term_cols = terminal_width()?;
+        let term_cols = self.line_width()?;
         let header = render_line(&lhs_naked, &lhs_rendered, &trailing, term_cols)?;
         self.write_terminal(header.as_bytes())?;
         self.write_terminal(b"\n")?;
@@ -577,7 +577,7 @@ impl Drawer {
         let trailing = format!("<{runtime_name}, {elapsed:.2?}>");
         let lhs_naked = format!("{:width$} {display}", "", width = STATUS_TAG_WIDTH);
         let lhs_rendered = format!("{tag_rendered} {display}");
-        let header = render_line(&lhs_naked, &lhs_rendered, &trailing, terminal_width()?)?;
+        let header = render_line(&lhs_naked, &lhs_rendered, &trailing, self.line_width()?)?;
         self.write_terminal(header.as_bytes())?;
         self.write_terminal(b"\n")?;
 
@@ -742,7 +742,7 @@ impl Drawer {
         } else {
             format!("<{runtime_name}, {reason}>")
         };
-        let line = render_line(&lhs_naked, &lhs_rendered, &trailing, terminal_width()?)?;
+        let line = render_line(&lhs_naked, &lhs_rendered, &trailing, self.line_width()?)?;
         self.write_terminal(line.as_bytes())?;
         self.write_terminal(b"\n")?;
         self.last_live_rows = 0;
@@ -825,7 +825,7 @@ impl Drawer {
         let trailing = format!("<{runtime_name}>");
         let lhs_naked = format!("{:width$} {lhs_display}", "", width = STATUS_TAG_WIDTH);
         let lhs_rendered = format!("{tag_rendered} {lhs_display}");
-        let header = render_line(&lhs_naked, &lhs_rendered, &trailing, terminal_width()?)?;
+        let header = render_line(&lhs_naked, &lhs_rendered, &trailing, self.line_width()?)?;
         self.write_terminal(header.as_bytes())?;
         self.write_terminal(b"\n")?;
         let body = format!("  {label_text}: {message}\n");
@@ -845,6 +845,17 @@ impl Drawer {
         });
         self.last_live_rows = 0;
         Ok(())
+    }
+
+    /// Column budget for right-aligning status-line trailers. Plain mode
+    /// is append-only and chosen precisely when no terminal exists, so
+    /// it never queries one: a zero budget makes `render_line` use the
+    /// minimum trailing pad. Live mode requires a real terminal size.
+    fn line_width(&self) -> Result<usize, TypedError> {
+        match self.output_mode {
+            OutputMode::Plain => Ok(0),
+            OutputMode::Live => self.render_size().map(|(cols, _rows)| cols),
+        }
     }
 
     /// Build a drawer. Slots are allocated lazily as `TestStarted`

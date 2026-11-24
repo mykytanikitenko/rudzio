@@ -65,6 +65,7 @@ fn env_with(rust_test_threads: Option<&str>) -> BTreeMap<String, String> {
     (runtime = monoio::Runtime::new, suite = Suite, test = Test),
 ])]
 mod config_parser {
+    use std::collections::BTreeMap;
     use std::env::temp_dir;
     use std::fs;
     use std::process;
@@ -72,7 +73,7 @@ mod config_parser {
 
     use rudzio::TypedError;
     use rudzio::bench::strategy::iteration_increment;
-    use rudzio::config::{bump_index, threads_nonzero};
+    use rudzio::config::{OutputMode, bump_index, threads_nonzero};
     use rudzio::output::logfile::Writer as LogfileWriter;
     use rudzio::output::render::{classify_winsize, status_line_capacity};
     use rudzio::runner::filtered_out_count;
@@ -814,6 +815,14 @@ mod config_parser {
             matches!(result, Err(TypedError::InvalidParallelHardlimit)),
             "expected InvalidParallelHardlimit, got {result:?}",
         );
+        Ok(())
+    }
+
+    #[rudzio::test]
+    fn ci_env_resolves_output_mode_to_plain(_ctx: &Test) -> anyhow::Result<()> {
+        let mut env = BTreeMap::new();
+        let _inserted = env.insert("CI".to_owned(), "1".to_owned());
+        anyhow::ensure!(matches!(OutputMode::resolve(None, &env), OutputMode::Plain));
         Ok(())
     }
 

@@ -81,7 +81,7 @@ use cargo_rudzio_test_helpers::{
 use rudzio::runtime::monoio;
 use rudzio::runtime::tokio::{CurrentThread, Local, Multithread};
 use rudzio::runtime::{async_std, compio, embassy, smol};
-use rustix::process::{Pid, Signal, getpgrp, kill_process_group};
+use rustix::process::{Pid, Signal, kill_process_group};
 use tempfile::TempDir;
 
 /// Number of trivial `#[rudzio::test]` fns generated per test
@@ -1035,11 +1035,6 @@ fn kill_pgroup(pgid: libc::pid_t) {
     }
 }
 
-/// Query the calling process's process-group id.
-fn current_pgid() -> libc::pid_t {
-    getpgrp().as_raw_nonzero().get()
-}
-
 // Full 9-runtime matrix mirroring the rudzio-wide convention for
 // runtime-spanning tests. When the same spec runs concurrently under
 // every runtime, the 9 parallel `cargo-rudzio test` subprocesses
@@ -1076,8 +1071,7 @@ mod tests {
     use super::{
         BinaryOpts, Child, ChildWriteMode, Command, Duration, FixtureOpts, HostRuntime, Instant,
         IsolatedCargoTest, Path, PipeMode, RunSummary, SetupKind, Stdio, SuiteKind, TempDir,
-        assert_summary, current_pgid, kill_pgroup, rudzio_source_root, write_fixture,
-        write_fixture_with_opts,
+        assert_summary, kill_pgroup, rudzio_source_root, write_fixture, write_fixture_with_opts,
     };
 
     /// Spawn cargo-rudzio against `$root`, then await the wait-thread's
@@ -1149,6 +1143,7 @@ mod tests {
             };
             RunOutcome {
                 elapsed,
+                pgid,
                 status: output.status,
                 stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
                 stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
@@ -1165,12 +1160,23 @@ mod tests {
     /// wedged. The receiver+timeout is event-driven via futex (not a
     /// polling loop), so the wake-up is immediate when the child
     /// exits — no sleep, no busy-wait.
-    const SAFETY_BOUND: Duration = Duration::from_mins(5);
+    ///
+    /// 30 minutes: each run cold-compiles the whole dependency tree into
+    /// a per-test target dir, and under the full `just test` matrix
+    /// (~90 concurrent cold cargo builds on a 16-core host) that compile
+    /// alone exceeded the former 5-minute bound while the child was
+    /// healthy and still compiling. The bound exists to catch a hung
+    /// runner, not to cap build time under load.
+    const SAFETY_BOUND: Duration = Duration::from_mins(30);
 
     /// Outcome of one `cargo rudzio test` subprocess invocation.
     struct RunOutcome {
         /// Wall-clock elapsed from spawn to exit (or to wedge kill).
         elapsed: Duration,
+        /// Process group created for the spawned `cargo rudzio test`
+        /// (`process_group(0)`); holds it and every descendant that did
+        /// not leave the group. Empty once the run has been cleaned up.
+        pgid: libc::pid_t,
         /// Final exit status. Always present -- either from the natural
         /// exit or from the post-kill `wait_with_output()`.
         status: ExitStatus,
@@ -1593,9 +1599,9 @@ mod tests {
         // PIDs in OUR test process group should be gone. The child
         // binary has the unique name `sigkill_repro_child`; pgrep
         // filtered to our pgid scopes the check.
-        let our_pgid: libc::pid_t = current_pgid();
+        let run_pgid: libc::pid_t = run.pgid;
         let pgrep_out = Command::new("pgrep")
-            .args(["-g", &our_pgid.to_string(), "-f", "sigkill_repro_child"])
+            .args(["-g", &run_pgid.to_string(), "-f", "sigkill_repro_child"])
             .output()?;
         let stdout = String::from_utf8_lossy(&pgrep_out.stdout);
         let orphan_pids: Vec<&str> = stdout.lines().filter(|line| !line.is_empty()).collect();
@@ -1644,7 +1650,18 @@ mod tests {
         assert_run_reached_summary_and_not_sigkilled(&run, "summary-count primary run")?;
         assert_summary(
             &run.combined(),
-            RunSummary::builder().passed(200).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(200).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(200)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(200)
+                .filtered_out(0)
+                .build()?,
         )?;
         Ok(())
     }
@@ -1761,7 +1778,18 @@ mod tests {
         // alpha alone has 100 tests; beta should be filtered out.
         assert_summary(
             &run.combined(),
-            RunSummary::builder().passed(100).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(100).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(100)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(100)
+                .filtered_out(0)
+                .build()?,
         )?;
         Ok(())
     }
@@ -1778,7 +1806,18 @@ mod tests {
         assert_run_reached_summary_and_not_sigkilled(&run, "--test beta filter")?;
         assert_summary(
             &run.combined(),
-            RunSummary::builder().passed(100).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(100).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(100)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(100)
+                .filtered_out(0)
+                .build()?,
         )?;
         Ok(())
     }
@@ -1867,19 +1906,21 @@ mod tests {
         write_fixture(workspace.path(), &rudzio_source_root())?;
         let run = run_cargo_rudzio_against!(ctx, workspace.path(), &[]);
         assert_run_reached_summary_and_not_sigkilled(&run, "pgroup-count primary run")?;
-        let our_pgid: libc::pid_t = current_pgid();
+        // The spawned `cargo rudzio test` runs in its own process group
+        // (`process_group(0)`), so after it exits that group must hold
+        // no processes. Counting the test runner's OWN group instead
+        // would include every concurrent test's children under the
+        // full-suite matrix.
+        let run_pgid: libc::pid_t = run.pgid;
         let pgrep_out = Command::new("pgrep")
-            .args(["-g", &our_pgid.to_string()])
+            .args(["-g", &run_pgid.to_string()])
             .output()?;
         let stdout = String::from_utf8_lossy(&pgrep_out.stdout);
         let pid_count = stdout.lines().filter(|line| !line.is_empty()).count();
-        // Heuristic bound: post-run there should be a handful of
-        // processes (our test runner + maybe its parent shell). A
-        // count above 32 suggests orphan accumulation.
         anyhow::ensure!(
-            pid_count < 32,
-            "process count in our pgroup climbed to {pid_count}, above the 32 bound. \
-             Probably orphan accumulation from incomplete cleanup.\n\
+            pid_count == 0,
+            "{pid_count} process(es) remain in the run's process group {run_pgid} after \
+             `cargo rudzio test` exited. Orphan accumulation from incomplete cleanup.\n\
              --- captured stdout ---\n{}\n--- captured stderr ---\n{}",
             run.stdout,
             run.stderr,

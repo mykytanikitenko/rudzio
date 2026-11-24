@@ -251,7 +251,18 @@ mod tests {
         );
         assert_summary(
             &log,
-            RunSummary::builder().passed(3).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(3).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(3)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(3)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(
             &log,
@@ -274,7 +285,18 @@ mod tests {
         );
         assert_summary(
             &log,
-            RunSummary::builder().passed(2).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(2).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(2)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(2)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(&log, &["first_passes", "second_passes"])?;
         Ok(())
@@ -294,7 +316,18 @@ mod tests {
         );
         assert_summary(
             &log,
-            RunSummary::builder().passed(3).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(1).teardown_failed(0).measured(0).total(4).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(3)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(1)
+                .teardown_failed(0)
+                .measured(0)
+                .total(4)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(
             &log,
@@ -322,7 +355,18 @@ mod tests {
         );
         assert_summary(
             &log,
-            RunSummary::builder().passed(9).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(9).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(9)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(9)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(
             &log,
@@ -354,7 +398,18 @@ mod tests {
         );
         assert_summary(
             &log,
-            RunSummary::builder().passed(0).failed(0).panicked(0).timed_out(1).cancelled(0).ignored(1).teardown_failed(0).measured(0).total(2).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(0)
+                .failed(0)
+                .panicked(0)
+                .timed_out(1)
+                .cancelled(0)
+                .ignored(1)
+                .teardown_failed(0)
+                .measured(0)
+                .total(2)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(&log, &["attr_ignored", "attr_timeout"])?;
         Ok(())
@@ -376,7 +431,18 @@ mod tests {
         anyhow::ensure!(log.contains("tokio::CurrentThread"), "output:\n{log}");
         assert_summary(
             &log,
-            RunSummary::builder().passed(2).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(2).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(2)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(2)
+                .filtered_out(0)
+                .build()?,
         )?;
         // `shared_test` runs once per suite config (two total), never
         // cross-registered into the sibling suite (which would yield four).
@@ -408,7 +474,18 @@ mod tests {
             );
             assert_summary(
                 &log,
-                RunSummary::builder().passed(2).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(2).filtered_out(0).build()?,
+                RunSummary::builder()
+                    .passed(2)
+                    .failed(0)
+                    .panicked(0)
+                    .timed_out(0)
+                    .cancelled(0)
+                    .ignored(0)
+                    .teardown_failed(0)
+                    .measured(0)
+                    .total(2)
+                    .filtered_out(0)
+                    .build()?,
             )?;
             assert_exact_test_names(&log, &["always_on", "cfg_gated_on"])?;
         } else {
@@ -418,7 +495,18 @@ mod tests {
             );
             assert_summary(
                 &log,
-                RunSummary::builder().passed(1).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(1).filtered_out(0).build()?,
+                RunSummary::builder()
+                    .passed(1)
+                    .failed(0)
+                    .panicked(0)
+                    .timed_out(0)
+                    .cancelled(0)
+                    .ignored(0)
+                    .teardown_failed(0)
+                    .measured(0)
+                    .total(1)
+                    .filtered_out(0)
+                    .build()?,
             )?;
             assert_exact_test_names(&log, &["always_on"])?;
         }
@@ -445,7 +533,18 @@ mod tests {
         );
         assert_summary(
             &log,
-            RunSummary::builder().passed(2).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(2).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(2)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(2)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(&log, &["cfg_true_test", "ungated_test"])?;
         Ok(())
@@ -469,7 +568,18 @@ mod tests {
         );
         assert_summary(
             &log,
-            RunSummary::builder().passed(1).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(1).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(1)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(1)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(&log, &["always_on"])?;
         Ok(())
@@ -489,7 +599,18 @@ mod tests {
         anyhow::ensure!(log.contains("cfg_attr_runs"), "output:\n{log}");
         assert_summary(
             &log,
-            RunSummary::builder().passed(1).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(1).teardown_failed(0).measured(0).total(2).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(1)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(1)
+                .teardown_failed(0)
+                .measured(0)
+                .total(2)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(&log, &["cfg_attr_ignored", "cfg_attr_runs"])?;
         Ok(())
@@ -509,7 +630,18 @@ mod tests {
         );
         assert_summary(
             &log,
-            RunSummary::builder().passed(3).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(3).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(3)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(3)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(&log, &["r#type", "r#match", "ordinary_name"])?;
         Ok(())
@@ -531,7 +663,18 @@ mod tests {
         anyhow::ensure!(log.contains("inner_direct"), "output:\n{log}");
         assert_summary(
             &log,
-            RunSummary::builder().passed(2).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(2).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(2)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(2)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(&log, &["outer_direct", "outer::inner_direct"])?;
         Ok(())
@@ -557,7 +700,18 @@ mod tests {
             );
             assert_summary(
                 &log,
-                RunSummary::builder().passed(2).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(2).filtered_out(0).build()?,
+                RunSummary::builder()
+                    .passed(2)
+                    .failed(0)
+                    .panicked(0)
+                    .timed_out(0)
+                    .cancelled(0)
+                    .ignored(0)
+                    .teardown_failed(0)
+                    .measured(0)
+                    .total(2)
+                    .filtered_out(0)
+                    .build()?,
             )?;
             assert_exact_test_names(&log, &["always_on", "cfg_gated_suite_test"])?;
         } else {
@@ -567,7 +721,18 @@ mod tests {
             );
             assert_summary(
                 &log,
-                RunSummary::builder().passed(1).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(1).filtered_out(0).build()?,
+                RunSummary::builder()
+                    .passed(1)
+                    .failed(0)
+                    .panicked(0)
+                    .timed_out(0)
+                    .cancelled(0)
+                    .ignored(0)
+                    .teardown_failed(0)
+                    .measured(0)
+                    .total(1)
+                    .filtered_out(0)
+                    .build()?,
             )?;
             assert_exact_test_names(&log, &["always_on"])?;
         }
@@ -592,7 +757,18 @@ mod tests {
         );
         assert_summary(
             &log,
-            RunSummary::builder().passed(1).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(1).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(1)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(1)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(&log, &["passes_under_explicit_exitcode"])?;
         Ok(())
@@ -616,7 +792,18 @@ mod tests {
         );
         assert_summary(
             &log,
-            RunSummary::builder().passed(0).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(1).teardown_failed(0).measured(0).total(1).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(0)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(1)
+                .teardown_failed(0)
+                .measured(0)
+                .total(1)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(&log, &["cfg_attr_ignored_via_macro"])?;
         Ok(())
@@ -632,7 +819,18 @@ mod tests {
         );
         assert_summary(
             &log,
-            RunSummary::builder().passed(1).failed(1).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(2).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(1)
+                .failed(1)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(2)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(&log, &["passes", "fails"])?;
         Ok(())
@@ -651,7 +849,18 @@ mod tests {
         anyhow::ensure!(!log.contains("must not run"), "output:\n{log}");
         assert_summary(
             &log,
-            RunSummary::builder().passed(1).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(2).teardown_failed(0).measured(0).total(3).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(1)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(2)
+                .teardown_failed(0)
+                .measured(0)
+                .total(3)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(&log, &["runs", "ignored_bare", "ignored_with_reason"])?;
         Ok(())
@@ -668,7 +877,18 @@ mod tests {
         anyhow::ensure!(log.contains("yields_then_passes"), "output:\n{log}");
         assert_summary(
             &log,
-            RunSummary::builder().passed(1).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(1).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(1)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(1)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(&log, &["yields_then_passes"])?;
         Ok(())
@@ -685,7 +905,18 @@ mod tests {
         anyhow::ensure!(log.contains("passes_under_compio"), "output:\n{log}");
         assert_summary(
             &log,
-            RunSummary::builder().passed(1).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(1).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(1)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(1)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(&log, &["passes_under_compio"])?;
         Ok(())
@@ -702,7 +933,18 @@ mod tests {
         anyhow::ensure!(log.contains("futures::ThreadPool"), "output:\n{log}");
         assert_summary(
             &log,
-            RunSummary::builder().passed(2).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(2).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(2)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(2)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(&log, &["passes_under_futures", "spawn_works_under_futures"])?;
         Ok(())
@@ -720,7 +962,18 @@ mod tests {
         anyhow::ensure!(log.contains("compio::Runtime"), "output:\n{log}");
         assert_summary(
             &log,
-            RunSummary::builder().passed(2).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(2).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(2)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(2)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(&log, &["runs_on_every_runtime", "runs_on_every_runtime"])?;
         Ok(())
@@ -740,7 +993,18 @@ mod tests {
         );
         assert_summary(
             &log,
-            RunSummary::builder().passed(2).failed(0).panicked(1).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(3).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(2)
+                .failed(0)
+                .panicked(1)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(3)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(&log, &["before_panic", "panics", "after_panic"])?;
         Ok(())
@@ -760,7 +1024,18 @@ mod tests {
         anyhow::ensure!(log.contains("sync_panics"), "output:\n{log}");
         assert_summary(
             &log,
-            RunSummary::builder().passed(1).failed(1).panicked(1).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(3).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(1)
+                .failed(1)
+                .panicked(1)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(3)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(&log, &["sync_passes", "sync_returns_err", "sync_panics"])?;
         Ok(())
@@ -777,7 +1052,18 @@ mod tests {
         anyhow::ensure!(log.contains("runs_on_custom_context"), "output:\n{log}");
         assert_summary(
             &log,
-            RunSummary::builder().passed(1).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(1).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(1)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(1)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(&log, &["runs_on_custom_context"])?;
         Ok(())
@@ -801,7 +1087,18 @@ mod tests {
         anyhow::ensure!(!log.contains("[OK]"), "output:\n{log}");
         assert_summary(
             &log,
-            RunSummary::builder().passed(0).failed(0).panicked(0).timed_out(0).cancelled(1).ignored(0).teardown_failed(0).measured(0).total(1).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(0)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(1)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(1)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(&log, &["never_runs"])?;
         Ok(())
@@ -829,7 +1126,18 @@ mod tests {
         // failure), preserving the summary-stat semantics.
         assert_summary(
             &log,
-            RunSummary::builder().passed(0).failed(2).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(2).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(0)
+                .failed(2)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(2)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(&log, &["first", "second"])?;
         Ok(())
@@ -864,7 +1172,18 @@ mod tests {
         );
         assert_summary(
             &log,
-            RunSummary::builder().passed(2).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(2).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(2)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(2)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(&log, &["first_passes", "second_passes"])?;
         Ok(())
@@ -898,7 +1217,18 @@ mod tests {
         );
         assert_summary(
             &log,
-            RunSummary::builder().passed(1).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(1).measured(0).total(1).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(1)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(1)
+                .measured(0)
+                .total(1)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(&log, &["body_runs_then_teardown_fails"])?;
         Ok(())
@@ -930,7 +1260,18 @@ mod tests {
         );
         assert_summary(
             &log,
-            RunSummary::builder().passed(0).failed(0).panicked(0).timed_out(0).cancelled(1).ignored(0).teardown_failed(0).measured(0).total(1).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(0)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(1)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(1)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(&log, &["never_runs"])?;
         Ok(())
@@ -961,7 +1302,18 @@ mod tests {
         );
         assert_summary(
             &log,
-            RunSummary::builder().passed(1).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(1).measured(0).total(1).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(1)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(1)
+                .measured(0)
+                .total(1)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(&log, &["body_runs_then_teardown_panics"])?;
         Ok(())
@@ -990,7 +1342,18 @@ mod tests {
         );
         assert_summary(
             &log,
-            RunSummary::builder().passed(0).failed(1).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(1).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(0)
+                .failed(1)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(1)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(&log, &["body_never_runs"])?;
         Ok(())
@@ -1023,7 +1386,18 @@ mod tests {
         );
         assert_summary(
             &log,
-            RunSummary::builder().passed(1).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(1).measured(0).total(1).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(1)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(1)
+                .measured(0)
+                .total(1)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(&log, &["body_runs_then_teardown_panics"])?;
         Ok(())
@@ -1043,7 +1417,18 @@ mod tests {
         );
         assert_summary(
             &log,
-            RunSummary::builder().passed(1).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(1).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(1)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(1)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(&log, &["runs_via_plain_test_attribute"])?;
         Ok(())
@@ -1064,7 +1449,18 @@ mod tests {
         );
         assert_summary(
             &log,
-            RunSummary::builder().passed(5).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(5).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(5)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(5)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(
             &log,
@@ -1091,7 +1487,18 @@ mod tests {
         );
         assert_summary(
             &log,
-            RunSummary::builder().passed(3).failed(0).panicked(2).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(5).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(3)
+                .failed(0)
+                .panicked(2)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(5)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(
             &log,
@@ -1142,7 +1549,18 @@ mod tests {
         );
         assert_summary(
             &log,
-            RunSummary::builder().passed(1).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(1).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(1)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(1)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(&log, &["returns_before_tracked_task_completes"])?;
         Ok(())
@@ -1162,7 +1580,18 @@ mod tests {
         );
         assert_summary(
             &log,
-            RunSummary::builder().passed(1).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(1).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(1)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(1)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(&log, &["cancel_token_wakes_on_teardown"])?;
         Ok(())
@@ -1180,7 +1609,18 @@ mod tests {
         anyhow::ensure!(log.contains("cancel_token_is_child"), "output:\n{log}");
         assert_summary(
             &log,
-            RunSummary::builder().passed(2).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(2).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(2)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(2)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(&log, &["spawn_awaits_result", "cancel_token_is_child"])?;
         Ok(())
@@ -1204,7 +1644,18 @@ mod tests {
         );
         assert_summary(
             &log,
-            RunSummary::builder().passed(2).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(2).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(2)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(2)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(
             &log,
@@ -1228,7 +1679,18 @@ mod tests {
         );
         assert_summary(
             &log,
-            RunSummary::builder().passed(3).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(3).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(3)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(3)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(
             &log,
@@ -1258,7 +1720,18 @@ mod tests {
         anyhow::ensure!(log.contains("compio::Runtime"), "output:\n{log}");
         assert_summary(
             &log,
-            RunSummary::builder().passed(2).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(2).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(2)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(2)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(
             &log,
@@ -1299,7 +1772,18 @@ mod tests {
         );
         assert_summary(
             &log,
-            RunSummary::builder().passed(0).failed(0).panicked(0).timed_out(1).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(1).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(0)
+                .failed(0)
+                .panicked(0)
+                .timed_out(1)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(1)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(&log, &["body_times_out"])?;
         Ok(())
@@ -1329,7 +1813,18 @@ mod tests {
         );
         assert_summary(
             &log,
-            RunSummary::builder().passed(1).failed(0).panicked(0).timed_out(1).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(2).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(1)
+                .failed(0)
+                .panicked(0)
+                .timed_out(1)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(2)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(
             &log,
@@ -1371,7 +1866,18 @@ mod tests {
         );
         assert_summary(
             &log,
-            RunSummary::builder().passed(1).failed(0).panicked(0).timed_out(0).cancelled(2).ignored(0).teardown_failed(0).measured(0).total(3).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(1)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(2)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(3)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(
             &log,
@@ -1415,7 +1921,18 @@ mod tests {
         );
         assert_summary(
             &log,
-            RunSummary::builder().passed(0).failed(0).panicked(0).timed_out(0).cancelled(1).ignored(0).teardown_failed(0).measured(0).total(1).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(0)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(1)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(1)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(&log, &["never_runs"])?;
         Ok(())
@@ -1445,7 +1962,18 @@ mod tests {
         );
         assert_summary(
             &log,
-            RunSummary::builder().passed(1).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(1).measured(0).total(1).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(1)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(1)
+                .measured(0)
+                .total(1)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(&log, &["body_passes_then_suite_teardown_times_out"])?;
         Ok(())
@@ -1479,7 +2007,18 @@ mod tests {
         );
         assert_summary(
             &log,
-            RunSummary::builder().passed(0).failed(1).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(1).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(0)
+                .failed(1)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(1)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(&log, &["body_never_runs"])?;
         Ok(())
@@ -1509,7 +2048,18 @@ mod tests {
         );
         assert_summary(
             &log,
-            RunSummary::builder().passed(1).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(1).measured(0).total(1).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(1)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(1)
+                .measured(0)
+                .total(1)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(&log, &["body_passes_then_teardown_times_out"])?;
         Ok(())
@@ -1539,7 +2089,18 @@ mod tests {
         );
         assert_summary(
             &log,
-            RunSummary::builder().passed(1).failed(0).panicked(0).timed_out(1).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(2).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(1)
+                .failed(0)
+                .panicked(0)
+                .timed_out(1)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(2)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(
             &log,
@@ -1571,7 +2132,18 @@ mod tests {
         );
         assert_summary(
             &log,
-            RunSummary::builder().passed(0).failed(1).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(1).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(0)
+                .failed(1)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(1)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(&log, &["attr_setup_times_out"])?;
         Ok(())
@@ -1596,7 +2168,18 @@ mod tests {
         );
         assert_summary(
             &log,
-            RunSummary::builder().passed(1).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(1).measured(0).total(1).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(1)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(1)
+                .measured(0)
+                .total(1)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(&log, &["attr_teardown_times_out"])?;
         Ok(())
@@ -1791,7 +2374,18 @@ mod tests {
         );
         assert_summary(
             &log,
-            RunSummary::builder().passed(1).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(1).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(1)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(1)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(&log, &["task_cleans_up_on_cancel"])?;
         Ok(())
@@ -1809,7 +2403,18 @@ mod tests {
         );
         assert_summary(
             &log,
-            RunSummary::builder().passed(4).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(4).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(4)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(4)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(
             &log,
@@ -1896,7 +2501,18 @@ mod unix_tests {
         );
         assert_summary(
             &log,
-            RunSummary::builder().passed(1).failed(0).panicked(0).timed_out(0).cancelled(1).ignored(0).teardown_failed(0).measured(0).total(2).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(1)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(1)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(2)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(&log, &["waits_for_sigint", "never_runs_after_sigint"])?;
         Ok(())
@@ -1924,7 +2540,18 @@ mod unix_tests {
         );
         assert_summary(
             &stdout,
-            RunSummary::builder().passed(2).failed(0).panicked(1).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(3).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(2)
+                .failed(0)
+                .panicked(1)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(3)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(&stdout, &["alpha", "beta", "gamma_panics"])?;
 
@@ -2024,7 +2651,18 @@ mod unix_tests {
         );
         assert_summary(
             &log,
-            RunSummary::builder().passed(1).failed(1).panicked(1).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(3).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(1)
+                .failed(1)
+                .panicked(1)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(3)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(&log, &["passing", "failing", "panicking"])?;
         let line = log
@@ -2070,7 +2708,18 @@ mod unix_tests {
         );
         assert_summary(
             &log,
-            RunSummary::builder().passed(2).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(2).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(2)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(2)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(&log, &["in_first_mod", "in_second_mod"])?;
         Ok(())
@@ -2104,7 +2753,18 @@ mod unix_tests {
         );
         assert_summary(
             &log,
-            RunSummary::builder().passed(1).failed(0).panicked(0).timed_out(0).cancelled(1).ignored(0).teardown_failed(0).measured(0).total(2).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(1)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(1)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(2)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(&log, &["waits_for_sigint", "never_runs_after_sigint"])?;
         Ok(())

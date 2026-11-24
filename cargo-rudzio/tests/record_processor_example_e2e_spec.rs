@@ -80,7 +80,18 @@ mod tests {
         );
         assert_summary(
             &text,
-            RunSummary::builder().passed(158).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(158).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(158)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(158)
+                .filtered_out(0)
+                .build()?,
         )?;
         Ok(())
     }

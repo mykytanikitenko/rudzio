@@ -402,7 +402,18 @@ mod tests {
         let text = combined_output(&output);
         assert_summary(
             &text,
-            RunSummary::builder().passed(2).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(2).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(2)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(2)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(
             &text,
@@ -445,7 +456,18 @@ mod tests {
         let text = combined_output(&output);
         assert_summary(
             &text,
-            RunSummary::builder().passed(2).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(2).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(2)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(2)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(&text, &["lib_baseline_test", "ops::tests::bin_source_test"])?;
 
@@ -480,7 +502,18 @@ mod tests {
         let text = combined_output(&output);
         assert_summary(
             &text,
-            RunSummary::builder().passed(2).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(2).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(2)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(2)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(&text, &["lib_baseline_test", "ops::tests::bin_source_test"])?;
 
@@ -515,7 +548,18 @@ mod tests {
         let text = combined_output(&output);
         assert_summary(
             &text,
-            RunSummary::builder().passed(1).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(1).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(1)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(1)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(&text, &["common::tests::common_shared_test"])?;
 

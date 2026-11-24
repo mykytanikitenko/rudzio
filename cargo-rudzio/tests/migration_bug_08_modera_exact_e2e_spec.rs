@@ -356,7 +356,18 @@ mod tests {
         );
         assert_summary(
             &text,
-            RunSummary::builder().passed(3).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(3).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(3)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(3)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(
             &text,
@@ -397,7 +408,18 @@ mod tests {
         );
         assert_summary(
             &text,
-            RunSummary::builder().passed(3).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(3).filtered_out(0).build()?,
+            RunSummary::builder()
+                .passed(3)
+                .failed(0)
+                .panicked(0)
+                .timed_out(0)
+                .cancelled(0)
+                .ignored(0)
+                .teardown_failed(0)
+                .measured(0)
+                .total(3)
+                .filtered_out(0)
+                .build()?,
         )?;
         assert_exact_test_names(
             &text,
