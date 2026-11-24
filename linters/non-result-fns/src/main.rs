@@ -64,11 +64,14 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use anyhow::{Context as _, Result};
+use lint_ndjson::{extract_flag, write_file};
 use quote::ToTokens;
 use serde::Deserialize;
 use syn::visit::Visit;
 use syn::{BinOp, ImplItem, Item, ReturnType, Signature, TraitItem, Type};
 use walkdir::WalkDir;
+
+mod ndjson;
 
 /// Source roots scanned by the linter. Paths are relative to the
 /// directory where the linter is invoked (expected to be the repo
@@ -1136,6 +1139,37 @@ fn print_summary(
     }
 }
 
+/// Write one finding per non-allowlisted fn that has hazard ops.
+fn emit_ndjson(out: &Path, findings: &[Finding], repo_root: &Path) -> Result<()> {
+    let mut converted = Vec::new();
+    for f in findings.iter().filter(|f| !f.allowlisted && f.hazards.total() > 0_usize) {
+        let rel = f
+            .path
+            .strip_prefix(repo_root)
+            .with_context(|| format!("{} not under {}", f.path.display(), repo_root.display()))?;
+        let h = &f.hazards;
+        let breakdown = ndjson::Breakdown {
+            unwrap: h.unwrap,
+            expect: h.expect,
+            silencing: h.silencing,
+            arithmetic: h.arithmetic,
+            indexing: h.indexing,
+            panic_macros: h.panic_macros,
+            numeric_cast: h.numeric_cast,
+            masking_arith: h.masking_arith,
+        };
+        converted.push(ndjson::to_finding(&ndjson::Site {
+            path: &rel.to_string_lossy(),
+            line: f.line,
+            qualified_path: &f.qualified_path,
+            return_type: &f.return_type,
+            hazards: &breakdown,
+        })?);
+    }
+    write_file(out, &converted)?;
+    Ok(())
+}
+
 fn main() -> ExitCode {
     let cwd = match env::current_dir() {
         Ok(c) => c,
@@ -1144,7 +1178,14 @@ fn main() -> ExitCode {
             return ExitCode::from(1);
         }
     };
-    let argv: Vec<String> = env::args().skip(1).collect();
+    let raw_argv: Vec<String> = env::args().skip(1).collect();
+    let (ndjson_out, argv) = match extract_flag(&raw_argv) {
+        Ok(parsed) => parsed,
+        Err(e) => {
+            eprintln!("non-result-fns: {e}");
+            return ExitCode::from(2);
+        }
+    };
     let flags = parse_cli(&argv);
     let allowlist = match load_allowlist(&cwd) {
         Ok(a) => a,
@@ -1167,6 +1208,12 @@ fn main() -> ExitCode {
     if let Err(e) = fs::write(&report_path, &report) {
         eprintln!("write failed: {}: {e}", report_path.display());
         return ExitCode::from(1);
+    }
+    if let Some(out) = &ndjson_out
+        && let Err(e) = emit_ndjson(out, &findings, &cwd)
+    {
+        eprintln!("non-result-fns: ndjson emit failed: {e:#}");
+        return ExitCode::from(2);
     }
     print_summary(&findings, &counters, &flags, &cwd);
     println!();
