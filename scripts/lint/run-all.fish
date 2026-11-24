@@ -28,6 +28,14 @@ end
 # 1. rudzio's own linters (the ones `ci` also runs).
 _run "check-lints (rudzio)" just check-lints
 
+# 1b. The four `linters/` crates again, this time emitting
+#     tmp/<name>.ndjson for annotate. Their text output and exit code are
+#     identical to `check-lints`; the `--ndjson <path>` flag only adds the file.
+mkdir -p tmp
+for linter in dep-version-ranges expect-allow-ban no-default-impls non-result-fns
+    _run "lint/$linter (ndjson)" cargo run --quiet --manifest-path linters/Cargo.toml -p $linter -- --ndjson tmp/$linter.ndjson
+end
+
 # 2. Ported ast-grep rule packs + top-level rules + suppressions.
 for lint in no-fallbacks shared-error-types no-std-io no-new-get no-tokio-runtime no-implicit-alloc no-materialize no-manual-fmt no-std-fs no-static-lifetime no-global-allocator no-to-string module-only no-suppressions
     _run "lint/$lint" fish "$script_dir/$lint.fish"

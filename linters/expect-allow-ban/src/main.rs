@@ -76,10 +76,13 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+use lint_ndjson::{extract_flag, write_file};
 use serde::Deserialize;
 use syn::visit::{self, Visit};
 use syn::{Attribute, ImplItem, Item, TraitItem};
 use walkdir::WalkDir;
+
+mod ndjson;
 
 const ALLOWLIST_PATH: &str = "linters/expect-allow-ban/allowlist.toml";
 const REPORT_PATH: &str = "linters/expect-allow-ban-report.txt";
@@ -119,6 +122,8 @@ impl AttrKind {
 #[derive(Debug, Clone)]
 struct Hit {
     path: PathBuf,
+    /// 1-based line of the attribute.
+    line: usize,
     /// Structural identity: the `::`-joined enclosing-item path
     /// (`mod::fn`, `mod::Type::method`, or empty for a file-scope
     /// inner attribute). Line-independent, so allowlist entries do not
@@ -206,6 +211,7 @@ impl<'ast> Visit<'ast> for AttrVisitor<'_> {
         *n += 1;
         self.hits.push(Hit {
             path: self.path.to_path_buf(),
+            line: attr.pound_token.span.start().line,
             key,
             kind,
             lints,
@@ -535,19 +541,68 @@ fn print_summary(hits: &[Hit], unmatched: &[Hit], orphans: &[usize]) {
     }
 }
 
-fn run() -> anyhow::Result<bool> {
+fn emit_ndjson(
+    out: &Path,
+    allowlist: &Allowlist,
+    unmatched: &[Hit],
+    orphans: &[usize],
+    allowlist_text: &str,
+) -> anyhow::Result<()> {
+    let paths: Vec<String> = unmatched.iter().map(|h| h.path.to_string_lossy().into_owned()).collect();
+    let sites: Vec<ndjson::UnmatchedSite<'_>> = unmatched
+        .iter()
+        .zip(&paths)
+        .map(|(hit, path)| ndjson::UnmatchedSite {
+            path,
+            line: hit.line,
+            kind: hit.kind.as_str(),
+            key: &hit.key,
+            lints: &hit.lints,
+        })
+        .collect();
+    let orphan_sites: Vec<ndjson::OrphanSite<'_>> = orphans
+        .iter()
+        .map(|idx| {
+            let entry = &allowlist.entry[*idx];
+            ndjson::OrphanSite { path: &entry.path, key: &entry.key, kind: &entry.kind }
+        })
+        .collect();
+    let findings = ndjson::to_findings(&sites, &orphan_sites, allowlist_text)?;
+    write_file(out, &findings)?;
+    Ok(())
+}
+
+fn run(ndjson_out: Option<&Path>) -> anyhow::Result<bool> {
     let repo_root = env::current_dir()
         .map_err(|err| anyhow::anyhow!("getting current dir: {err}"))?;
     let allowlist = load_allowlist(&repo_root)?;
     let hits = collect_hits(&repo_root)?;
     let (unmatched, orphans) = diff(&hits, &allowlist);
     write_report(&repo_root, &hits, &unmatched, &orphans, &allowlist)?;
+    if let Some(out) = ndjson_out {
+        let allowlist_path = repo_root.join(ndjson::ALLOWLIST_PATH);
+        let allowlist_text = fs::read_to_string(&allowlist_path)
+            .map_err(|err| anyhow::anyhow!("reading {}: {err}", allowlist_path.display()))?;
+        emit_ndjson(out, &allowlist, &unmatched, &orphans, &allowlist_text)?;
+    }
     print_summary(&hits, &unmatched, &orphans);
     Ok(unmatched.is_empty() && orphans.is_empty())
 }
 
 fn main() -> ExitCode {
-    match run() {
+    let args: Vec<String> = env::args().skip(1).collect();
+    let (ndjson_out, rest) = match extract_flag(&args) {
+        Ok(parsed) => parsed,
+        Err(err) => {
+            eprintln!("expect-allow-ban: {err}");
+            return ExitCode::from(2);
+        }
+    };
+    if let Some(unknown) = rest.first() {
+        eprintln!("expect-allow-ban: unknown argument {unknown:?}");
+        return ExitCode::from(2);
+    }
+    match run(ndjson_out.as_deref()) {
         Ok(true) => ExitCode::SUCCESS,
         Ok(false) => ExitCode::FAILURE,
         Err(err) => {
