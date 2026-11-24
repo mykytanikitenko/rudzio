@@ -144,7 +144,11 @@ pub fn extract_ignore_reason(func: &ItemFn) -> (TokenStream, TokenStream) {
 
     let ignored = ignored_terms
         .into_iter()
-        .fold(quote! { false }, |acc, term| quote! { (#acc) || (#term) });
+        .reduce(|acc, term| quote! { (#acc) || (#term) });
+    let ignored = match ignored {
+        Some(expr) => expr,
+        None => quote! { false },
+    };
 
     (ignored, reason_expr)
 }
