@@ -85,20 +85,7 @@
 //! is consumed from `Config::unparsed`, leaving rudzio's own parsing
 //! untouched.
 
-use std::convert::Infallible;
-use std::env;
-use std::fmt;
-use std::fs;
-use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
-
-use anyhow::{Context as _, Result};
-use rudzio::Config;
-use rudzio::context;
-use rudzio::runtime::Runtime;
-use rudzio::tokio_util::sync::CancellationToken;
-use rudzio::tokio_util::task::TaskTracker;
-use tempfile::TempDir;
+mod summary;
 
 // Canonical content-fingerprint implementation, shared verbatim with
 // `cargo-rudzio/build.rs` via `include!` so the compile-time stamp and the
@@ -108,14 +95,32 @@ include!(concat!(
     "/../cargo-rudzio/build/source_fingerprint.rs"
 ));
 
-mod summary;
+use std::convert::Infallible;
+use std::env;
+use std::error::Error;
+use std::fmt;
+use std::fs;
+use std::future::ready;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::process::{Command, ExitStatus, Stdio};
+use std::string::FromUtf8Error;
+
+use anyhow::{Context as _, Result};
+use rudzio::Config;
+use rudzio::context;
+use rudzio::runtime::Runtime;
+use rudzio::tokio_util::sync::CancellationToken;
+use rudzio::tokio_util::task::TaskTracker;
+use tempfile::TempDir;
 
 pub use summary::{
-    RunSummary, assert_exact_test_names, assert_summary, combined_output, parse_summary,
+    RunSummary, RunSummaryBuilder, assert_exact_test_names, assert_summary, combined_output, parse_summary,
 };
 
-/// Value of `CARGO_NET_OFFLINE` for every spawned/in-process cargo in
-/// the e2e specs. Always `"false"`: fixtures declare
+/// Value of `CARGO_NET_OFFLINE` for every spawned/in-process cargo.
+///
+/// Used by the e2e specs. Always `"false"`: fixtures declare
 /// `rudzio = { git = "file://<repo_root>", rev = <current HEAD> }`, and
 /// offline cargo cannot fetch an unseen git rev (`can't checkout from
 /// 'file://...': you are in the offline mode`). Use this const instead
@@ -133,12 +138,13 @@ pub const CARGO_NET_OFFLINE: &str = "false";
 /// conflict.
 pub const ANYHOW_VERSION: &str = "1.0.105";
 
-/// Env pairs for passing to a cargo subprocess explicitly (e.g.
+/// Env pairs for passing to a cargo subprocess explicitly.
+///
+/// For example
 /// `plan_from_manifest(&manifest, CARGO_NET_OFFLINE_ENV)` or
 /// `Command::envs(CARGO_NET_OFFLINE_ENV.iter().copied())`). The process
 /// environment is never mutated.
-pub const CARGO_NET_OFFLINE_ENV: &[(&str, &str)] =
-    &[("CARGO_NET_OFFLINE", CARGO_NET_OFFLINE)];
+pub const CARGO_NET_OFFLINE_ENV: &[(&str, &str)] = &[("CARGO_NET_OFFLINE", CARGO_NET_OFFLINE)];
 
 /// Files inside `<CARGO_HOME>/registry/` that must NOT be hardlinked
 /// across per-test cargo homes. `.package-cache` is cargo's
@@ -164,8 +170,9 @@ const TEMPLATE_WORKSPACE_DIRNAME: &str = "consumer-workspace-template";
 /// [`IsolatedCargoTest::consumer_workspace`].
 const PER_TEST_WORKSPACE_DIRNAME: &str = "consumer-workspace";
 
-/// Rudzio Suite that allocates a per-suite tempdir + pre-warmed
-/// shared cargo home once in `setup()`. For each test, `context()`
+/// Rudzio Suite owning a per-suite tempdir and pre-warmed cargo home.
+///
+/// Allocated once in `setup()`. For each test, `context()`
 /// mints a per-test cargo home (hardlinked from the suite's pre-
 /// warm) and a per-test cargo target dir, both inside a per-test
 /// tempdir nested under the suite tempdir.
@@ -181,6 +188,12 @@ pub struct IsolatedCargoSuite<'suite_context, R>
 where
     R: Runtime<'suite_context> + Sync,
 {
+    /// Owned tempdir handle: kept inside the suite so its `Drop`
+    /// fires at teardown and the whole directory tree is removed
+    /// atomically (including every per-test tempdir nested under
+    /// it). Underscore-prefixed because nothing reads it directly —
+    /// it exists purely for its `Drop` side-effect.
+    _suite_tempdir: TempDir,
     /// Per-suite cancellation token: child of the runner's root token
     /// so `cargo rudzio test --run-timeout` / SIGINT / SIGTERM
     /// propagate to anything the tests spawned.
@@ -204,50 +217,18 @@ where
     template_workspace: PathBuf,
     /// Suite-shared task tracker (for the `&Test::tracker` contract).
     tracker: TaskTracker,
-    /// Owned tempdir handle: kept inside the suite so its `Drop`
-    /// fires at teardown and the whole directory tree is removed
-    /// atomically (including every per-test tempdir nested under
-    /// it). Underscore-prefixed because nothing reads it directly —
-    /// it exists purely for its `Drop` side-effect.
-    _suite_tempdir: TempDir,
 }
 
-impl<'suite_context, R> fmt::Debug for IsolatedCargoSuite<'suite_context, R>
-where
-    R: Runtime<'suite_context> + Sync,
-{
-    #[inline]
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("IsolatedCargoSuite")
-            .field("suite_tempdir_path", &self.suite_tempdir_path)
-            .field("cargo_home", &self.cargo_home)
-            .field("template_workspace", &self.template_workspace)
-            .finish_non_exhaustive()
-    }
-}
-
-impl<'suite_context, R> context::Suite<'suite_context, R> for IsolatedCargoSuite<'suite_context, R>
+impl<'suite_context, R> IsolatedCargoSuite<'suite_context, R>
 where
     R: for<'any> Runtime<'any> + Sync,
 {
-    type ContextError = anyhow::Error;
-    type SetupError = anyhow::Error;
-    type TeardownError = Infallible;
-    type Test<'test_context>
-        = IsolatedCargoTest<'test_context, R>
-    where
-        Self: 'test_context;
-
-    #[inline]
-    fn cancel_token(&self) -> &CancellationToken {
-        &self.cancel
-    }
-
-    async fn context<'test_context>(
+    /// Mint the per-test cargo state for one test.
+    fn mint_test_context<'test_context>(
         &'test_context self,
         cancel: CancellationToken,
         config: &'test_context Config,
-    ) -> Result<Self::Test<'test_context>, Self::ContextError> {
+    ) -> Result<IsolatedCargoTest<'test_context, R>> {
         let test_tempdir = TempDir::new_in(&self.suite_tempdir_path).with_context(|| {
             format!(
                 "creating per-test tempdir under {}",
@@ -304,16 +285,12 @@ where
         ))
     }
 
-    #[inline]
-    fn rt(&self) -> &'suite_context R {
-        self.rt
-    }
-
-    async fn setup(
+    /// Provision every suite-level resource.
+    fn provision(
         rt: &'suite_context R,
-        cancel: CancellationToken,
+        cancel: &CancellationToken,
         config: &'suite_context Config,
-    ) -> Result<Self, Self::SetupError> {
+    ) -> Result<Self> {
         let tmp_base = resolve_tmp_base(&config.unparsed);
         fs::create_dir_all(&tmp_base).with_context(|| {
             format!(
@@ -362,7 +339,64 @@ where
             _suite_tempdir: suite_tempdir,
         })
     }
+}
 
+impl<'suite_context, R> fmt::Debug for IsolatedCargoSuite<'suite_context, R>
+where
+    R: Runtime<'suite_context> + Sync,
+{
+    #[inline]
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("IsolatedCargoSuite")
+            .field("suite_tempdir_path", &self.suite_tempdir_path)
+            .field("cargo_home", &self.cargo_home)
+            .field("template_workspace", &self.template_workspace)
+            .finish_non_exhaustive()
+    }
+}
+
+impl<'suite_context, R> context::Suite<'suite_context, R> for IsolatedCargoSuite<'suite_context, R>
+where
+    R: for<'any> Runtime<'any> + Sync,
+{
+    type ContextError = anyhow::Error;
+    type SetupError = anyhow::Error;
+    type TeardownError = Infallible;
+    type Test<'test_context>
+        = IsolatedCargoTest<'test_context, R>
+    where
+        Self: 'test_context;
+
+    #[inline]
+    fn cancel_token(&self) -> &CancellationToken {
+        &self.cancel
+    }
+
+    #[inline]
+    fn context<'test_context>(
+        &'test_context self,
+        cancel: CancellationToken,
+        config: &'test_context Config,
+    ) -> impl Future<Output = Result<Self::Test<'test_context>, Self::ContextError>> + Send + 'test_context
+    {
+        ready(self.mint_test_context(cancel, config))
+    }
+
+    #[inline]
+    fn rt(&self) -> &'suite_context R {
+        self.rt
+    }
+
+    #[inline]
+    fn setup(
+        rt: &'suite_context R,
+        cancel: CancellationToken,
+        config: &'suite_context Config,
+    ) -> impl Future<Output = Result<Self, Self::SetupError>> + Send + 'suite_context {
+        ready(Self::provision(rt, &cancel, config))
+    }
+
+    #[inline]
     async fn teardown(self, _cancel: CancellationToken) -> Result<(), Self::TeardownError> {
         self.cancel.cancel();
         let _closed: bool = self.tracker.close();
@@ -417,6 +451,12 @@ pub struct IsolatedCargoTest<'test_context, R>
 where
     R: Runtime<'test_context> + Sync,
 {
+    /// Owned per-test tempdir handle: `Drop` removes the entire
+    /// `cargo_home` + `cargo_target_dir` + `consumer_workspace`
+    /// tree when the test drops. Underscore-prefixed because
+    /// nothing reads it directly — it exists purely for its `Drop`
+    /// side-effect.
+    _test_tempdir: TempDir,
     /// Per-test cancellation token (child of the suite's).
     cancel: CancellationToken,
     /// Per-test `CARGO_HOME` (owned; lives inside `_test_tempdir`).
@@ -445,12 +485,6 @@ where
     suite_tempdir: &'test_context Path,
     /// Suite-shared task tracker.
     tracker: TaskTracker,
-    /// Owned per-test tempdir handle: `Drop` removes the entire
-    /// `cargo_home` + `cargo_target_dir` + `consumer_workspace`
-    /// tree when the test drops. Underscore-prefixed because
-    /// nothing reads it directly — it exists purely for its `Drop`
-    /// side-effect.
-    _test_tempdir: TempDir,
 }
 
 /// Runtime + reporter bundle passed into [`IsolatedCargoTest::new`].
@@ -468,6 +502,17 @@ where
     pub rt: &'test_context R,
     /// Suite-shared task tracker.
     pub tracker: TaskTracker,
+}
+
+impl<'test_context, R> fmt::Debug for IsolatedCargoTestRuntimeCtx<'test_context, R>
+where
+    R: Runtime<'test_context> + Sync,
+{
+    #[inline]
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("IsolatedCargoTestRuntimeCtx")
+            .finish_non_exhaustive()
+    }
 }
 
 /// Filesystem-paths bundle passed into [`IsolatedCargoTest::new`].
@@ -488,43 +533,22 @@ pub struct IsolatedCargoTestPaths<'test_context> {
     pub test_tempdir: TempDir,
 }
 
+impl fmt::Debug for IsolatedCargoTestPaths<'_> {
+    #[inline]
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("IsolatedCargoTestPaths")
+            .field("cargo_home", &self.cargo_home)
+            .field("cargo_target_dir", &self.cargo_target_dir)
+            .field("consumer_workspace", &self.consumer_workspace)
+            .field("suite_tempdir", &self.suite_tempdir)
+            .finish_non_exhaustive()
+    }
+}
+
 impl<'test_context, R> IsolatedCargoTest<'test_context, R>
 where
     R: Runtime<'test_context> + Sync,
 {
-    /// Constructor: only the suite's `context()` builds these.
-    #[inline]
-    #[must_use]
-    pub fn new(
-        rt_ctx: IsolatedCargoTestRuntimeCtx<'test_context, R>,
-        paths: IsolatedCargoTestPaths<'test_context>,
-    ) -> Self {
-        let IsolatedCargoTestRuntimeCtx {
-            cancel,
-            config,
-            rt,
-            tracker,
-        } = rt_ctx;
-        let IsolatedCargoTestPaths {
-            suite_tempdir,
-            cargo_home,
-            cargo_target_dir,
-            consumer_workspace,
-            test_tempdir,
-        } = paths;
-        Self {
-            cancel,
-            cargo_home,
-            cargo_target_dir,
-            config,
-            consumer_workspace,
-            rt,
-            suite_tempdir,
-            tracker,
-            _test_tempdir: test_tempdir,
-        }
-    }
-
     /// Path to the **per-test** `CARGO_HOME`. Pass as
     /// `.env("CARGO_HOME", ctx.cargo_home())` on every cargo
     /// subprocess the test spawns. Sibling tests have independent
@@ -568,6 +592,39 @@ where
     #[must_use]
     pub fn consumer_workspace(&self) -> &Path {
         &self.consumer_workspace
+    }
+
+    /// Constructor: only the suite's `context()` builds these.
+    #[inline]
+    #[must_use]
+    pub fn new(
+        rt_ctx: IsolatedCargoTestRuntimeCtx<'test_context, R>,
+        paths: IsolatedCargoTestPaths<'test_context>,
+    ) -> Self {
+        let IsolatedCargoTestRuntimeCtx {
+            cancel,
+            config,
+            rt,
+            tracker,
+        } = rt_ctx;
+        let IsolatedCargoTestPaths {
+            suite_tempdir,
+            cargo_home,
+            cargo_target_dir,
+            consumer_workspace,
+            test_tempdir,
+        } = paths;
+        Self {
+            cancel,
+            cargo_home,
+            cargo_target_dir,
+            config,
+            consumer_workspace,
+            rt,
+            suite_tempdir,
+            tracker,
+            _test_tempdir: test_tempdir,
+        }
     }
 
     /// Path to the per-suite temp directory. Kept for back-compat:
@@ -618,18 +675,65 @@ where
     }
 
     #[inline]
-    async fn teardown(self, _cancel: CancellationToken) -> Result<(), Self::TeardownError> {
+    fn teardown(
+        self,
+        _cancel: CancellationToken,
+    ) -> impl Future<Output = Result<(), Self::TeardownError>> + Send + 'test_context {
         // The per-test view owns nothing the suite doesn't already
         // clean up at its own teardown. Tests are responsible for
         // their own per-fixture artefacts (workspaces under
         // `suite_tempdir`) — but those land inside the suite-owned
         // tempdir, so suite teardown handles them.
-        Ok(())
+        ready(Ok(()))
     }
 
     #[inline]
     fn tracker(&self) -> &TaskTracker {
         &self.tracker
+    }
+}
+
+/// Failure of a helper in this crate that cannot proceed.
+#[derive(Debug)]
+#[non_exhaustive]
+pub enum HelperError {
+    /// `git rev-parse HEAD` exited non-zero.
+    GitFailed(ExitStatus),
+    /// `git rev-parse HEAD` printed non-UTF-8 bytes.
+    GitOutputNotUtf8(FromUtf8Error),
+    /// `git rev-parse HEAD` could not be spawned.
+    GitSpawn(io::Error),
+    /// This crate's manifest dir has no parent, so the workspace root
+    /// cannot be derived.
+    NoWorkspaceRoot,
+}
+
+impl fmt::Display for HelperError {
+    #[inline]
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::GitFailed(status) => write!(f, "`git rev-parse HEAD` exited {status}"),
+            Self::GitOutputNotUtf8(err) => {
+                write!(f, "`git rev-parse HEAD` output is not UTF-8: {err}")
+            }
+            Self::GitSpawn(err) => write!(f, "spawning `git rev-parse HEAD` failed: {err}"),
+            Self::NoWorkspaceRoot => write!(
+                f,
+                "cargo-rudzio-test-helpers manifest dir has no parent; expected to live as a \
+                 workspace member at <workspace>/cargo-rudzio-test-helpers/"
+            ),
+        }
+    }
+}
+
+impl Error for HelperError {
+    #[inline]
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::GitOutputNotUtf8(err) => Some(err),
+            Self::GitSpawn(err) => Some(err),
+            Self::GitFailed(_) | Self::NoWorkspaceRoot => None,
+        }
     }
 }
 
@@ -790,7 +894,7 @@ rudzio = {{ path = "{rudzio_root}", features = ["common", "runtime-tokio-multi-t
 /// one `#[rudzio::test]`, cargo-rudzio emits no aggregator subdir
 /// and downstream tests have nothing to assert against. The
 /// `rudzio` workspace.dependency points at the rudzio repo this
-/// helper crate lives inside (env!("CARGO_MANIFEST_DIR") of this
+/// helper crate lives inside (`env!("CARGO_MANIFEST_DIR")` of this
 /// crate, parent dir = rudzio root), so the template exercises the
 /// rudzio code under test rather than a published version.
 ///
@@ -913,11 +1017,11 @@ fn materialize_consumer_workspace_template(dest: &Path) -> Result<()> {
 /// lose files.
 fn copy_dir_recursive(src: &Path, dst: &Path) -> Result<()> {
     fs::create_dir_all(dst).with_context(|| format!("creating {}", dst.display()))?;
-    for entry in
+    for dir_entry in
         fs::read_dir(src).with_context(|| format!("reading source dir {}", src.display()))?
     {
         let entry =
-            entry.with_context(|| format!("iterating dir entry under {}", src.display()))?;
+            dir_entry.with_context(|| format!("iterating dir entry under {}", src.display()))?;
         let file_type = entry
             .file_type()
             .with_context(|| format!("stat'ing dir entry {}", entry.path().display()))?;
@@ -925,16 +1029,16 @@ fn copy_dir_recursive(src: &Path, dst: &Path) -> Result<()> {
         let dst_path = dst.join(entry.file_name());
         if file_type.is_dir() {
             copy_dir_recursive(&src_path, &dst_path)?;
-        } else if file_type.is_file() {
-            fs::copy(&src_path, &dst_path).with_context(|| {
-                format!("copying {} -> {}", src_path.display(), dst_path.display())
-            })?;
-        } else {
+        } else if file_type.is_symlink() {
             anyhow::bail!(
-                "copy_dir_recursive: unsupported entry type at {} (only regular files and \
-                 directories are handled; symlinks/sockets/devices would silently drop bytes)",
+                "copy_dir_recursive: unsupported symlink at {} (only regular files and \
+                 directories are handled; a symlink would be silently followed)",
                 src_path.display(),
             );
+        } else {
+            let _copied_bytes: u64 = fs::copy(&src_path, &dst_path).with_context(|| {
+                format!("copying {} -> {}", src_path.display(), dst_path.display())
+            })?;
         }
     }
     Ok(())
@@ -996,11 +1100,8 @@ fn hardlink_cargo_home(src: &Path, dst: &Path) -> Result<()> {
 /// appears in [`REGISTRY_LOCK_FILES`] (cargo flock targets — those
 /// must be per-test, not shared).
 ///
-/// Symlinks inside `src` are skipped silently; a vanilla
-/// pre-populated cargo registry doesn't contain any (cargo extracts
-/// `.crate` tarballs into plain files), so silent-skip is the
-/// minimal-scope choice that avoids a `fs::read_link` /
-/// `symlink_metadata` branch the registry layout never exercises.
+/// Every non-directory entry is hardlinked (`fs::hard_link` fails
+/// loudly on anything it cannot link); nothing is skipped silently.
 ///
 /// # Errors
 ///
@@ -1009,11 +1110,11 @@ fn hardlink_cargo_home(src: &Path, dst: &Path) -> Result<()> {
 /// walk on first error (no partial-tree completion).
 fn hardlink_dir_recursive(src: &Path, dst: &Path) -> Result<()> {
     fs::create_dir_all(dst).with_context(|| format!("creating {}", dst.display()))?;
-    for entry in
+    for dir_entry in
         fs::read_dir(src).with_context(|| format!("reading source dir {}", src.display()))?
     {
         let entry =
-            entry.with_context(|| format!("iterating dir entry under {}", src.display()))?;
+            dir_entry.with_context(|| format!("iterating dir entry under {}", src.display()))?;
         let file_name = entry.file_name();
         if let Some(name_str) = file_name.to_str()
             && REGISTRY_LOCK_FILES.contains(&name_str)
@@ -1027,7 +1128,7 @@ fn hardlink_dir_recursive(src: &Path, dst: &Path) -> Result<()> {
         let dst_path = dst.join(&file_name);
         if file_type.is_dir() {
             hardlink_dir_recursive(&src_path, &dst_path)?;
-        } else if file_type.is_file() {
+        } else {
             fs::hard_link(&src_path, &dst_path).with_context(|| {
                 format!(
                     "hardlinking {} → {} (same-filesystem required)",
@@ -1036,45 +1137,46 @@ fn hardlink_dir_recursive(src: &Path, dst: &Path) -> Result<()> {
                 )
             })?;
         }
-        // Symlinks: skipped (vanilla cargo registries don't contain any).
     }
     Ok(())
+}
+
+/// Resolve the current checkout's git HEAD (full SHA) via
+/// `git rev-parse HEAD` scoped to [`repo_root`].
+///
+/// # Errors
+///
+/// Returns [`HelperError`] when the workspace root cannot be derived,
+/// `git` cannot be spawned, exits non-zero, or prints non-UTF-8.
+#[inline]
+pub fn current_git_head() -> Result<String, HelperError> {
+    let output = Command::new("git")
+        .arg("-C")
+        .arg(repo_root()?)
+        .args(["rev-parse", "HEAD"])
+        .output()
+        .map_err(HelperError::GitSpawn)?;
+    if !output.status.success() {
+        return Err(HelperError::GitFailed(output.status));
+    }
+    let stdout = String::from_utf8(output.stdout).map_err(HelperError::GitOutputNotUtf8)?;
+    Ok(stdout.trim().to_owned())
 }
 
 /// Workspace root, derived from this crate's manifest location
 /// (`<workspace>/cargo-rudzio-test-helpers` -> `<workspace>`). Used to
 /// scope `git` invocations for the freshness guard.
+///
+/// # Errors
+///
+/// Returns [`HelperError::NoWorkspaceRoot`] when the manifest dir has
+/// no parent.
 #[inline]
-#[must_use]
-pub fn repo_root() -> PathBuf {
-    match Path::new(env!("CARGO_MANIFEST_DIR")).parent() {
-        Some(parent) => parent.to_path_buf(),
-        None => PathBuf::from(env!("CARGO_MANIFEST_DIR")),
-    }
-}
-
-/// Resolve the current checkout's git HEAD (full SHA) via
-/// `git rev-parse HEAD` scoped to [`repo_root`]. `None` when `git` is
-/// unavailable or the tree is not a repository.
-#[must_use]
-pub fn current_git_head() -> Option<String> {
-    let output = match Command::new("git")
-        .arg("-C")
-        .arg(repo_root())
-        .args(["rev-parse", "HEAD"])
-        .output()
-    {
-        Ok(output) => output,
-        Err(_) => return None,
-    };
-    if !output.status.success() {
-        return None;
-    }
-    let stdout = match String::from_utf8(output.stdout) {
-        Ok(s) => s,
-        Err(_) => return None,
-    };
-    Some(stdout.trim().to_owned())
+pub fn repo_root() -> Result<PathBuf, HelperError> {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .map(Path::to_path_buf)
+        .ok_or(HelperError::NoWorkspaceRoot)
 }
 
 /// Proves `binary` was built from the current `cargo-rudzio` sources and
@@ -1105,8 +1207,12 @@ pub fn current_git_head() -> Option<String> {
 /// Any failed check returns an `Err` with an actionable message; callers
 /// propagate it via `?` so a stale/foreign binary aborts the test rather
 /// than silently running.
-pub fn assert_fresh_binary(binary: impl AsRef<Path>) -> Result<PathBuf> {
-    let binary = binary.as_ref().to_path_buf();
+#[inline]
+pub fn assert_fresh_binary<P>(binary_path: P) -> Result<PathBuf>
+where
+    P: AsRef<Path>,
+{
+    let binary = binary_path.as_ref().to_path_buf();
     anyhow::ensure!(
         binary.is_file(),
         "cargo-rudzio binary does not exist at {}",
@@ -1130,7 +1236,7 @@ pub fn assert_fresh_binary(binary: impl AsRef<Path>) -> Result<PathBuf> {
     // fingerprint.
     let reported_hash =
         build_id_field(&stdout, "source-hash").filter(|hash| hash != source_fingerprint::UNKNOWN);
-    let current_hash = source_fingerprint::of(&repo_root().join("cargo-rudzio"));
+    let current_hash = source_fingerprint::of(&repo_root()?.join("cargo-rudzio"));
 
     anyhow::ensure!(
         reported_hash.as_deref() == Some(current_hash.as_str()),
@@ -1149,5 +1255,5 @@ pub fn assert_fresh_binary(binary: impl AsRef<Path>) -> Result<PathBuf> {
 fn build_id_field(line: &str, key: &str) -> Option<String> {
     let prefix = format!("{key}=");
     line.split_whitespace()
-        .find_map(|tok| tok.strip_prefix(&prefix).map(str::to_owned))
+        .find_map(|token| token.strip_prefix(&prefix).map(str::to_owned))
 }

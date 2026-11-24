@@ -27,11 +27,11 @@ use std::path::Path;
 use std::process::{Command, Output};
 
 use cargo_rudzio::generate::{plan_from_manifest, write_runner};
+use cargo_rudzio_test_helpers::ANYHOW_VERSION;
 use cargo_rudzio_test_helpers::{
     IsolatedCargoSuite, IsolatedCargoTest, RunSummary, assert_exact_test_names, assert_summary,
     combined_output,
 };
-use cargo_rudzio_test_helpers::ANYHOW_VERSION;
 use rudzio::runtime::tokio::Multithread as TokioMultithread;
 use tempfile::TempDir;
 
@@ -169,7 +169,10 @@ mod tests {
         )
         .env("CARGO_HOME", cargo_home)
         .env("CARGO_TARGET_DIR", cargo_target_dir)
-        .env("CARGO_NET_OFFLINE", cargo_rudzio_test_helpers::CARGO_NET_OFFLINE)
+        .env(
+            "CARGO_NET_OFFLINE",
+            cargo_rudzio_test_helpers::CARGO_NET_OFFLINE,
+        )
         .output()
     }
 
@@ -237,18 +240,7 @@ mod tests {
         );
         assert_summary(
             &combined,
-            RunSummary {
-                passed: 1,
-                failed: 0,
-                panicked: 0,
-                timed_out: 0,
-                cancelled: 0,
-                ignored: 0,
-                teardown_failed: 0,
-                measured: 0,
-                total: 1,
-                filtered_out: 0,
-            },
+            RunSummary::builder().passed(1).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(1).filtered_out(0).build()?,
         )?;
         assert_exact_test_names(&combined, &["profile_test"])?;
         Ok(())
@@ -277,18 +269,7 @@ mod tests {
         );
         assert_summary(
             &combined,
-            RunSummary {
-                passed: 1,
-                failed: 0,
-                panicked: 0,
-                timed_out: 0,
-                cancelled: 0,
-                ignored: 0,
-                teardown_failed: 0,
-                measured: 0,
-                total: 1,
-                filtered_out: 0,
-            },
+            RunSummary::builder().passed(1).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(1).filtered_out(0).build()?,
         )?;
         assert_exact_test_names(&combined, &["profile_test"])?;
         Ok(())

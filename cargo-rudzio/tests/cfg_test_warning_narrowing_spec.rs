@@ -140,9 +140,9 @@ fn warnings_for(root: &Path) -> anyhow::Result<Vec<String>> {
 ])]
 mod tests {
     use super::{
-        fs, plan_from_manifest, rudzio_source_root, scan_unbroadened_cfg_test_mods_in_plan,
-        warnings_for, CARGO_NET_OFFLINE_ENV, write_fixture, write_fixture_with_lib_content,
-        write_workspace_skeleton,
+        CARGO_NET_OFFLINE_ENV, fs, plan_from_manifest, rudzio_source_root,
+        scan_unbroadened_cfg_test_mods_in_plan, warnings_for, write_fixture,
+        write_fixture_with_lib_content, write_workspace_skeleton,
     };
 
     #[rudzio::test]

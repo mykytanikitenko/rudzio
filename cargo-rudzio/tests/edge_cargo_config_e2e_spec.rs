@@ -51,11 +51,11 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
+use cargo_rudzio_test_helpers::ANYHOW_VERSION;
 use cargo_rudzio_test_helpers::{
     IsolatedCargoSuite, IsolatedCargoTest, RunSummary, assert_exact_test_names,
     assert_fresh_binary, assert_summary,
 };
-use cargo_rudzio_test_helpers::ANYHOW_VERSION;
 use rudzio::runtime::tokio::Multithread;
 
 /// Repo root = parent of `cargo-rudzio/` (where this spec lives). Used as
@@ -171,7 +171,10 @@ fn run_cargo_rudzio(
         .env("CARGO_HOME", cargo_home)
         .env("CARGO_TARGET_DIR", cargo_target_dir)
         .env("CARGO_BUILD_BUILD_DIR", cargo_build_dir)
-        .env("CARGO_NET_OFFLINE", cargo_rudzio_test_helpers::CARGO_NET_OFFLINE)
+        .env(
+            "CARGO_NET_OFFLINE",
+            cargo_rudzio_test_helpers::CARGO_NET_OFFLINE,
+        )
         .env("RUSTC_WRAPPER", "")
         .env("SCCACHE_DISABLE", "1")
         .env("NO_COLOR", "1")
@@ -233,18 +236,7 @@ mod tests {
         );
         assert_summary(
             &text,
-            RunSummary {
-                passed: 1,
-                failed: 0,
-                panicked: 0,
-                timed_out: 0,
-                cancelled: 0,
-                ignored: 0,
-                teardown_failed: 0,
-                measured: 0,
-                total: 1,
-                filtered_out: 0,
-            },
+            RunSummary::builder().passed(1).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(1).filtered_out(0).build()?,
         )?;
         assert_exact_test_names(&text, &[test_name])
     }

@@ -100,7 +100,7 @@ fn write_test_root(consumer_tests: &Path, name: &str, mod_decls: &str) -> io::Re
 ])]
 mod tests {
     use super::{
-        fs, plan_from_manifest, rudzio_source_root, CARGO_NET_OFFLINE_ENV, write_runner,
+        CARGO_NET_OFFLINE_ENV, fs, plan_from_manifest, rudzio_source_root, write_runner,
         write_test_root, write_workspace,
     };
 

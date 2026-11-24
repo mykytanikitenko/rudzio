@@ -1476,7 +1476,7 @@ fn emit_plain_lines(
 /// failed-byte count, then terminates — the caller is responsible
 /// for surfacing the failure (e.g. by writing a diagnostic marker
 /// to the terminal) instead of silently dropping the output. The
-/// previous contract — `unwrap_or("")` swallowing non-UTF-8 — has
+/// previous contract, which silently dropped non-UTF-8 output, has
 /// been replaced because it concealed real test output from the
 /// operator without any visible signal.
 fn split_lines(bytes: &[u8]) -> impl Iterator<Item = Result<&str>> {
@@ -1773,21 +1773,24 @@ pub fn bench_histogram_lines(
     if height_budget < 2 || cols < 20 || snap.done == 0 || snap.max == snap.min {
         return Ok(Vec::new());
     }
-    let Some(max_count) = snap.histogram.iter().copied().max() else {
-        return Ok(Vec::new()); // empty histogram: nothing to render
+    let max_count = match snap.histogram.iter().copied().max() {
+        Some(max_count) if max_count > 0 => max_count,
+        // Empty or all-zero histogram: nothing to render.
+        Some(_) | None => return Ok(Vec::new()),
     };
-    if max_count == 0 {
-        return Ok(Vec::new());
-    }
     let indent_width = RUNTIME_PREFIX_WIDTH
         .checked_add(STATUS_TAG_WIDTH)
         .and_then(|value| value.checked_add(1))
         .ok_or_else(|| anyhow!("histogram: indent width overflow"))?;
-    let Fit::Budget(line_budget) = fit(cols, &[1]) else {
-        return Ok(Vec::new()); // no columns at all; clipped to nothing
+    let line_budget = match fit(cols, &[1]) {
+        Fit::Budget(budget) => budget,
+        // No columns at all; clipped to nothing.
+        Fit::Overflow => return Ok(Vec::new()),
     };
-    let Fit::Budget(body_budget) = fit(line_budget, &[indent_width]) else {
-        return Ok(Vec::new()); // histogram doesn't fit; clipped to nothing
+    let body_budget = match fit(line_budget, &[indent_width]) {
+        Fit::Budget(budget) => budget,
+        // Histogram doesn't fit; clipped to nothing.
+        Fit::Overflow => return Ok(Vec::new()),
     };
     let bars_width = body_budget.min(HISTOGRAM_BUCKETS);
     if bars_width == 0 {
@@ -1818,7 +1821,8 @@ pub fn bench_histogram_lines(
                 .ok_or_else(|| anyhow!("histogram: level overflow"))?
                 .checked_div(max_count)
                 .ok_or_else(|| anyhow!("histogram: zero max count"))?
-                .min(8);
+                // A non-empty bin always draws at least the lowest glyph.
+                .clamp(1, 8);
             let level = scaled
                 .checked_sub(1)
                 .ok_or_else(|| anyhow!("histogram: scaled count underflow"))?;

@@ -44,17 +44,16 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
+use cargo_rudzio_test_helpers::ANYHOW_VERSION;
 use cargo_rudzio_test_helpers::{
     IsolatedCargoSuite, IsolatedCargoTest, assert_fresh_binary, current_git_head, repo_root,
 };
-use cargo_rudzio_test_helpers::ANYHOW_VERSION;
 use rudzio::runtime::tokio::Multithread;
 
 /// The checkout's real HEAD SHA, used as the `rev` pin so the git dependency
 /// builds the rudzio code under test rather than a published version.
 fn rudzio_git_rev() -> anyhow::Result<String> {
-    current_git_head()
-        .ok_or_else(|| anyhow::anyhow!("git HEAD must resolve for a faithful git-dep repro"))
+    current_git_head().map_err(anyhow::Error::from)
 }
 
 /// The absolute `file://` git URL for the rudzio repo this test lives in.
@@ -62,14 +61,14 @@ fn rudzio_git_rev() -> anyhow::Result<String> {
 /// A local `file://` source keeps the git dependency reachable without
 /// network. The pre-fetch step below warms the per-test cargo home's git
 /// cache so the actual `cargo rudzio test` run can stay offline.
-fn rudzio_git_url() -> String {
-    format!("file://{}", repo_root().display())
+fn rudzio_git_url() -> anyhow::Result<String> {
+    Ok(format!("file://{}", repo_root()?.display()))
 }
 
 /// Materialise the operator's exact token workspace under `parent/workspace`
 /// plus the ancestor `.cargo/config.toml` (rudzio repo's own `panic = "unwind"`)
 /// under `parent`.
-fn write_fixture(parent: &Path, rev: &str) -> io::Result<PathBuf> {
+fn write_fixture(parent: &Path, rev: &str) -> anyhow::Result<PathBuf> {
     // Ancestor config: replicate the rudzio repo's own `.cargo/config.toml`,
     // which intentionally pins `panic = "unwind"` so the framework's
     // self-tests unwind. Placed here so the inner build's config walk-up
@@ -92,7 +91,7 @@ fn write_fixture(parent: &Path, rev: &str) -> io::Result<PathBuf> {
         "[build]\nbuild-dir = \"tmp/build-dir\"\n",
     )?;
 
-    let git_url = rudzio_git_url();
+    let git_url = rudzio_git_url()?;
     fs::write(
         root.join("Cargo.toml"),
         format!(
@@ -202,7 +201,10 @@ fn prepopulate_git_dep(cargo_home: &Path, fixture_root: &Path) -> anyhow::Result
         .arg("--manifest-path")
         .arg(fixture_root.join("Cargo.toml"))
         .env("CARGO_HOME", cargo_home)
-        .env("CARGO_NET_OFFLINE", cargo_rudzio_test_helpers::CARGO_NET_OFFLINE)
+        .env(
+            "CARGO_NET_OFFLINE",
+            cargo_rudzio_test_helpers::CARGO_NET_OFFLINE,
+        )
         .env("RUSTC_WRAPPER", "")
         .env("SCCACHE_DISABLE", "1")
         .env("NO_COLOR", "1")
@@ -243,7 +245,10 @@ fn run_cargo_rudzio(
         .env("CARGO_HOME", cargo_home)
         .env("CARGO_TARGET_DIR", cargo_target_dir)
         .env("CARGO_BUILD_BUILD_DIR", cargo_build_dir)
-        .env("CARGO_NET_OFFLINE", cargo_rudzio_test_helpers::CARGO_NET_OFFLINE)
+        .env(
+            "CARGO_NET_OFFLINE",
+            cargo_rudzio_test_helpers::CARGO_NET_OFFLINE,
+        )
         .env("RUSTC_WRAPPER", "")
         .env("SCCACHE_DISABLE", "1")
         .env("NO_COLOR", "1")

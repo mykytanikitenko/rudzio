@@ -26,10 +26,16 @@
 //!   as `setup <suite>` / `teardown <suite>` with the same tags and are
 //!   excluded from the test-name set.
 
-use std::collections::BTreeMap;
 use std::process::Output;
 
 use anyhow::{Context as _, Result};
+
+/// Result-line status tags the runner paints. `SETUP` is the per-test
+/// context-failure tag (distinct from the `setup <suite>` lifecycle
+/// lines this filter excludes).
+const STATUS_TAGS: &[&str] = &[
+    "OK", "FAIL", "PANIC", "TIMEOUT", "CANCEL", "IGNORE", "BENCH", "SETUP", "HANG",
+];
 
 /// Exact counters from a plain-mode `test result: …` summary line.
 ///
@@ -37,35 +43,213 @@ use anyhow::{Context as _, Result};
 /// counter that should be non-zero can never silently fall back to
 /// zero via `..Default::default()`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct RunSummary {
-    /// Tests that passed.
-    pub passed: usize,
+    /// Tests cancelled before completion.
+    pub cancelled: usize,
     /// Tests that failed (assertion / `Err`) or whose per-test context
     /// (`Suite::context`) returned `Err` — both land in `failed`.
     pub failed: usize,
-    /// Tests that panicked.
-    pub panicked: usize,
-    /// Tests that exceeded their timeout.
-    pub timed_out: usize,
-    /// Tests cancelled before completion.
-    pub cancelled: usize,
-    /// Tests skipped via `#[ignore]`.
-    pub ignored: usize,
-    /// Combined suite-level + per-test teardown failures.
-    pub teardown_failed: usize,
-    /// Benchmark count — always `0` in plain mode (the runner prints
-    /// the literal `0 measured`), kept for shape-completeness.
-    pub measured: usize,
-    /// Total tests considered, including ignored.
-    pub total: usize,
     /// Tests filtered out by a CLI filter (always `0` when no filter
     /// is passed).
     pub filtered_out: usize,
+    /// Tests skipped via `#[ignore]`.
+    pub ignored: usize,
+    /// Benchmark count — always `0` in plain mode (the runner prints
+    /// the literal `0 measured`), kept for shape-completeness.
+    pub measured: usize,
+    /// Tests that panicked.
+    pub panicked: usize,
+    /// Tests that passed.
+    pub passed: usize,
+    /// Combined suite-level + per-test teardown failures.
+    pub teardown_failed: usize,
+    /// Tests that exceeded their timeout.
+    pub timed_out: usize,
+    /// Total tests considered, including ignored.
+    pub total: usize,
+}
+
+/// Builder for [`RunSummary`] that refuses to build unless every counter
+/// was set explicitly: a counter that should be non-zero can never
+/// silently fall back to zero.
+#[derive(Debug, Clone, Copy)]
+pub struct RunSummaryBuilder {
+    /// Cancelled counter, unset until [`Self::cancelled`].
+    cancelled: Option<usize>,
+    /// Failed counter, unset until [`Self::failed`].
+    failed: Option<usize>,
+    /// Filtered-out counter, unset until [`Self::filtered_out`].
+    filtered_out: Option<usize>,
+    /// Ignored counter, unset until [`Self::ignored`].
+    ignored: Option<usize>,
+    /// Measured counter, unset until [`Self::measured`].
+    measured: Option<usize>,
+    /// Panicked counter, unset until [`Self::panicked`].
+    panicked: Option<usize>,
+    /// Passed counter, unset until [`Self::passed`].
+    passed: Option<usize>,
+    /// Teardown-failed counter, unset until [`Self::teardown_failed`].
+    teardown_failed: Option<usize>,
+    /// Timed-out counter, unset until [`Self::timed_out`].
+    timed_out: Option<usize>,
+    /// Total counter, unset until [`Self::total`].
+    total: Option<usize>,
+}
+
+impl RunSummaryBuilder {
+    /// Finish the summary.
+    ///
+    /// # Errors
+    ///
+    /// Fails naming the first counter that was never set.
+    #[inline]
+    pub fn build(self) -> Result<RunSummary> {
+        Ok(RunSummary {
+            cancelled: self
+                .cancelled
+                .ok_or_else(|| anyhow::anyhow!("RunSummary builder: `cancelled` was never set"))?,
+            failed: self
+                .failed
+                .ok_or_else(|| anyhow::anyhow!("RunSummary builder: `failed` was never set"))?,
+            filtered_out: self.filtered_out.ok_or_else(|| {
+                anyhow::anyhow!("RunSummary builder: `filtered_out` was never set")
+            })?,
+            ignored: self
+                .ignored
+                .ok_or_else(|| anyhow::anyhow!("RunSummary builder: `ignored` was never set"))?,
+            measured: self
+                .measured
+                .ok_or_else(|| anyhow::anyhow!("RunSummary builder: `measured` was never set"))?,
+            panicked: self
+                .panicked
+                .ok_or_else(|| anyhow::anyhow!("RunSummary builder: `panicked` was never set"))?,
+            passed: self
+                .passed
+                .ok_or_else(|| anyhow::anyhow!("RunSummary builder: `passed` was never set"))?,
+            teardown_failed: self.teardown_failed.ok_or_else(|| {
+                anyhow::anyhow!("RunSummary builder: `teardown_failed` was never set")
+            })?,
+            timed_out: self
+                .timed_out
+                .ok_or_else(|| anyhow::anyhow!("RunSummary builder: `timed_out` was never set"))?,
+            total: self
+                .total
+                .ok_or_else(|| anyhow::anyhow!("RunSummary builder: `total` was never set"))?,
+        })
+    }
+
+    /// Set the cancelled counter.
+    #[inline]
+    #[must_use]
+    pub const fn cancelled(mut self, count: usize) -> Self {
+        self.cancelled = Some(count);
+        self
+    }
+
+    /// Start a builder with every counter unset.
+    const fn empty() -> Self {
+        Self {
+            cancelled: None,
+            failed: None,
+            filtered_out: None,
+            ignored: None,
+            measured: None,
+            panicked: None,
+            passed: None,
+            teardown_failed: None,
+            timed_out: None,
+            total: None,
+        }
+    }
+
+    /// Set the failed counter.
+    #[inline]
+    #[must_use]
+    pub const fn failed(mut self, count: usize) -> Self {
+        self.failed = Some(count);
+        self
+    }
+
+    /// Set the filtered-out counter.
+    #[inline]
+    #[must_use]
+    pub const fn filtered_out(mut self, count: usize) -> Self {
+        self.filtered_out = Some(count);
+        self
+    }
+
+    /// Set the ignored counter.
+    #[inline]
+    #[must_use]
+    pub const fn ignored(mut self, count: usize) -> Self {
+        self.ignored = Some(count);
+        self
+    }
+
+    /// Set the measured counter.
+    #[inline]
+    #[must_use]
+    pub const fn measured(mut self, count: usize) -> Self {
+        self.measured = Some(count);
+        self
+    }
+
+    /// Set the panicked counter.
+    #[inline]
+    #[must_use]
+    pub const fn panicked(mut self, count: usize) -> Self {
+        self.panicked = Some(count);
+        self
+    }
+
+    /// Set the passed counter.
+    #[inline]
+    #[must_use]
+    pub const fn passed(mut self, count: usize) -> Self {
+        self.passed = Some(count);
+        self
+    }
+
+    /// Set the teardown-failed counter.
+    #[inline]
+    #[must_use]
+    pub const fn teardown_failed(mut self, count: usize) -> Self {
+        self.teardown_failed = Some(count);
+        self
+    }
+
+    /// Set the timed-out counter.
+    #[inline]
+    #[must_use]
+    pub const fn timed_out(mut self, count: usize) -> Self {
+        self.timed_out = Some(count);
+        self
+    }
+
+    /// Set the total counter.
+    #[inline]
+    #[must_use]
+    pub const fn total(mut self, count: usize) -> Self {
+        self.total = Some(count);
+        self
+    }
+}
+
+impl RunSummary {
+    /// Start a [`RunSummaryBuilder`]; every counter must be set before
+    /// [`RunSummaryBuilder::build`] succeeds.
+    #[inline]
+    #[must_use]
+    pub const fn builder() -> RunSummaryBuilder {
+        RunSummaryBuilder::empty()
+    }
 }
 
 /// Merge a child's stdout and stderr into one lossy string — the
 /// runner prints the summary and result lines to stdout, while some
 /// diagnostics land on stderr, so exact-summary lookups scan the union.
+#[inline]
 #[must_use]
 pub fn combined_output(output: &Output) -> String {
     let mut buf = String::from_utf8_lossy(&output.stdout).into_owned();
@@ -83,20 +267,21 @@ pub fn combined_output(output: &Output) -> String {
 /// Fails loudly when no summary line is present, or when any counter
 /// is missing or not a non-negative integer — never returns a
 /// partially-filled summary.
+#[inline]
 pub fn parse_summary(output: &str) -> Result<RunSummary> {
     let tail = summary_tail(output)?;
-    Ok(RunSummary {
-        passed: counter(tail, "passed")?,
-        failed: counter(tail, "failed")?,
-        panicked: counter(tail, "panicked")?,
-        timed_out: counter(tail, "timed out")?,
-        cancelled: counter(tail, "cancelled")?,
-        ignored: counter(tail, "ignored")?,
-        teardown_failed: counter(tail, "teardown failed")?,
-        measured: counter(tail, "measured")?,
-        total: counter(tail, "total")?,
-        filtered_out: counter(tail, "filtered out")?,
-    })
+    RunSummary::builder()
+        .passed(counter(tail, "passed")?)
+        .failed(counter(tail, "failed")?)
+        .panicked(counter(tail, "panicked")?)
+        .timed_out(counter(tail, "timed out")?)
+        .cancelled(counter(tail, "cancelled")?)
+        .ignored(counter(tail, "ignored")?)
+        .teardown_failed(counter(tail, "teardown failed")?)
+        .measured(counter(tail, "measured")?)
+        .total(counter(tail, "total")?)
+        .filtered_out(counter(tail, "filtered out")?)
+        .build()
 }
 
 /// Assert that `output`'s summary counters equal `expected` exactly.
@@ -104,6 +289,7 @@ pub fn parse_summary(output: &str) -> Result<RunSummary> {
 /// # Errors
 ///
 /// Fails when the summary cannot be parsed or any counter differs.
+#[inline]
 pub fn assert_summary(output: &str, expected: RunSummary) -> Result<()> {
     let actual =
         parse_summary(output).with_context(|| format!("parsing runner summary from:\n{output}"))?;
@@ -130,15 +316,15 @@ pub fn assert_summary(output: &str, expected: RunSummary) -> Result<()> {
 /// # Errors
 ///
 /// Fails when the executed-name multiset differs from `expected`.
+#[inline]
 pub fn assert_exact_test_names(output: &str, expected: &[&str]) -> Result<()> {
-    let mut actual: BTreeMap<String, usize> = BTreeMap::new();
-    for name in output.lines().filter_map(test_name_from_result_line) {
-        *actual.entry(name).or_insert(0) += 1;
-    }
-    let mut wanted: BTreeMap<String, usize> = BTreeMap::new();
-    for name in expected {
-        *wanted.entry((*name).to_owned()).or_insert(0) += 1;
-    }
+    let mut actual: Vec<String> = output
+        .lines()
+        .filter_map(test_name_from_result_line)
+        .collect();
+    actual.sort();
+    let mut wanted: Vec<String> = expected.iter().map(|name| (*name).to_owned()).collect();
+    wanted.sort();
     anyhow::ensure!(
         actual == wanted,
         "executed-test-name set mismatch.\n  expected: {wanted:?}\n  actual:   {actual:?}\n--- output ---\n{output}",
@@ -172,8 +358,7 @@ fn summary_tail(output: &str) -> Result<&str> {
 /// collide with them.
 fn counter(tail: &str, key: &str) -> Result<usize> {
     for segment in tail.split(';') {
-        let segment = segment.trim();
-        let Some((number, rest_key)) = segment.split_once(' ') else {
+        let Some((number, rest_key)) = segment.trim().split_once(' ') else {
             continue;
         };
         if rest_key.trim() == key {
@@ -184,13 +369,6 @@ fn counter(tail: &str, key: &str) -> Result<usize> {
     }
     anyhow::bail!("summary tail is missing the `{key}` counter: {tail}")
 }
-
-/// Result-line status tags the runner paints. `SETUP` is the per-test
-/// context-failure tag (distinct from the `setup <suite>` lifecycle
-/// lines this filter excludes).
-const STATUS_TAGS: &[&str] = &[
-    "OK", "FAIL", "PANIC", "TIMEOUT", "CANCEL", "IGNORE", "BENCH", "SETUP", "HANG",
-];
 
 /// Extract the qualified test name from a `[{TAG}] {name} <…>` result
 /// line, skipping suite `setup`/`teardown` lifecycle lines and any

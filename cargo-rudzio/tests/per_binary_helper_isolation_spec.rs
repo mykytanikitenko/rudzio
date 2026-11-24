@@ -63,7 +63,8 @@ fn write_fixture(root: &Path, rudzio_root: &Path) -> io::Result<()> {
     fs::create_dir_all(consumer.join("src"))?;
     fs::write(
         consumer.join("Cargo.toml"),
-        format!("[package]\n\
+        format!(
+            "[package]\n\
          name = \"consumer\"\n\
          version = \"0.0.0\"\n\
          edition = \"2024\"\n\
@@ -86,7 +87,8 @@ fn write_fixture(root: &Path, rudzio_root: &Path) -> io::Result<()> {
          \n\
          [dev-dependencies]\n\
          rudzio = {{ workspace = true }}\n\
-         anyhow = \"={ANYHOW_VERSION}\"\n"),
+         anyhow = \"={ANYHOW_VERSION}\"\n"
+        ),
     )?;
     fs::write(
         consumer.join("src").join("lib.rs"),
@@ -150,7 +152,7 @@ fn write_test_binary(consumer: &Path, name: &str, token_name: &str) -> io::Resul
 ])]
 mod tests {
     use super::{
-        plan_from_manifest, rudzio_source_root, CARGO_NET_OFFLINE_ENV, write_fixture, write_runner,
+        CARGO_NET_OFFLINE_ENV, plan_from_manifest, rudzio_source_root, write_fixture, write_runner,
     };
 
     #[rudzio::test]

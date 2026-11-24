@@ -156,7 +156,7 @@ fn read_emitted_sources(out_dir: &Path) -> io::Result<String> {
 ])]
 mod tests {
     use super::{
-        plan_from_manifest, read_emitted_sources, rudzio_source_root, CARGO_NET_OFFLINE_ENV,
+        CARGO_NET_OFFLINE_ENV, plan_from_manifest, read_emitted_sources, rudzio_source_root,
         write_fixture, write_runner,
     };
 

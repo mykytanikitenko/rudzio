@@ -13,3 +13,6 @@ path = "src/lib.rs"
 anyhow = { workspace = true }
 rudzio = { workspace = true, features = ["common"] }
 tempfile = "=3.27.0"
+
+[lints]
+workspace = true

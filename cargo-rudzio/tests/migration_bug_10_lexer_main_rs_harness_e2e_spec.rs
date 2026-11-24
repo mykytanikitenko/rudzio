@@ -58,27 +58,26 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
+use cargo_rudzio_test_helpers::ANYHOW_VERSION;
 use cargo_rudzio_test_helpers::{
     IsolatedCargoSuite, IsolatedCargoTest, RunSummary, assert_exact_test_names,
     assert_fresh_binary, assert_summary, combined_output, current_git_head, repo_root,
 };
-use cargo_rudzio_test_helpers::ANYHOW_VERSION;
 use rudzio::runtime::tokio::Multithread;
 
 /// The checkout's real HEAD SHA, used as the `rev` pin so the git dependency
 /// builds the rudzio code under test rather than a published version.
 fn rudzio_git_rev() -> anyhow::Result<String> {
-    current_git_head()
-        .ok_or_else(|| anyhow::anyhow!("git HEAD must resolve for a faithful git-dep repro"))
+    current_git_head().map_err(anyhow::Error::from)
 }
 
 /// The absolute `file://` git URL for the rudzio repo this test lives in.
-fn rudzio_git_url() -> String {
-    format!("file://{}", repo_root().display())
+fn rudzio_git_url() -> anyhow::Result<String> {
+    Ok(format!("file://{}", repo_root()?.display()))
 }
 
 /// Materialise the operator's exact `lexer` workspace under `parent/workspace`.
-fn write_fixture(parent: &Path, rev: &str) -> io::Result<PathBuf> {
+fn write_fixture(parent: &Path, rev: &str) -> anyhow::Result<PathBuf> {
     let root = parent.join("workspace");
     let lexer = root.join("crates").join("lexer");
     fs::create_dir_all(lexer.join("src"))?;
@@ -91,7 +90,7 @@ fn write_fixture(parent: &Path, rev: &str) -> io::Result<PathBuf> {
         "[build]\nbuild-dir = \"tmp/build-dir\"\n",
     )?;
 
-    let git_url = rudzio_git_url();
+    let git_url = rudzio_git_url()?;
     fs::write(
         root.join("Cargo.toml"),
         format!(
@@ -238,7 +237,10 @@ fn prepopulate_git_dep(cargo_home: &Path, fixture_root: &Path) -> anyhow::Result
         .arg("--manifest-path")
         .arg(fixture_root.join("Cargo.toml"))
         .env("CARGO_HOME", cargo_home)
-        .env("CARGO_NET_OFFLINE", cargo_rudzio_test_helpers::CARGO_NET_OFFLINE)
+        .env(
+            "CARGO_NET_OFFLINE",
+            cargo_rudzio_test_helpers::CARGO_NET_OFFLINE,
+        )
         .env("RUSTC_WRAPPER", "")
         .env("SCCACHE_DISABLE", "1")
         .env("NO_COLOR", "1")
@@ -279,7 +281,10 @@ fn run_cargo_rudzio(
         .env("CARGO_HOME", cargo_home)
         .env("CARGO_TARGET_DIR", cargo_target_dir)
         .env("CARGO_BUILD_BUILD_DIR", cargo_build_dir)
-        .env("CARGO_NET_OFFLINE", cargo_rudzio_test_helpers::CARGO_NET_OFFLINE)
+        .env(
+            "CARGO_NET_OFFLINE",
+            cargo_rudzio_test_helpers::CARGO_NET_OFFLINE,
+        )
         .env("RUSTC_WRAPPER", "")
         .env("SCCACHE_DISABLE", "1")
         .env("NO_COLOR", "1")
@@ -353,18 +358,7 @@ mod tests {
         );
         assert_summary(
             &text,
-            RunSummary {
-                passed: 4,
-                failed: 0,
-                panicked: 0,
-                timed_out: 0,
-                cancelled: 0,
-                ignored: 0,
-                teardown_failed: 0,
-                measured: 0,
-                total: 4,
-                filtered_out: 0,
-            },
+            RunSummary::builder().passed(4).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(4).filtered_out(0).build()?,
         )?;
         assert_exact_test_names(
             &text,
@@ -400,18 +394,7 @@ mod tests {
         );
         assert_summary(
             &text,
-            RunSummary {
-                passed: 4,
-                failed: 0,
-                panicked: 0,
-                timed_out: 0,
-                cancelled: 0,
-                ignored: 0,
-                teardown_failed: 0,
-                measured: 0,
-                total: 4,
-                filtered_out: 0,
-            },
+            RunSummary::builder().passed(4).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(4).filtered_out(0).build()?,
         )?;
         assert_exact_test_names(
             &text,

@@ -73,10 +73,10 @@ use std::time::{Duration, Instant};
 
 use rudzio::runtime::futures::ThreadPool;
 
+use cargo_rudzio_test_helpers::ANYHOW_VERSION;
 use cargo_rudzio_test_helpers::{
     IsolatedCargoSuite, IsolatedCargoTest, RunSummary, assert_summary,
 };
-use cargo_rudzio_test_helpers::ANYHOW_VERSION;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 use rudzio::runtime::monoio;
 use rudzio::runtime::tokio::{CurrentThread, Local, Multithread};
@@ -1249,7 +1249,10 @@ mod tests {
             .env("NO_COLOR", "1")
             .env("CARGO_HOME", cargo_home)
             .env("CARGO_TARGET_DIR", cargo_target_dir)
-            .env("CARGO_NET_OFFLINE", cargo_rudzio_test_helpers::CARGO_NET_OFFLINE)
+            .env(
+                "CARGO_NET_OFFLINE",
+                cargo_rudzio_test_helpers::CARGO_NET_OFFLINE,
+            )
             .process_group(0_i32);
         let child: Child = command.spawn()?;
         let pgid: libc::pid_t = libc::pid_t::try_from(child.id())
@@ -1641,18 +1644,7 @@ mod tests {
         assert_run_reached_summary_and_not_sigkilled(&run, "summary-count primary run")?;
         assert_summary(
             &run.combined(),
-            RunSummary {
-                passed: 200,
-                failed: 0,
-                panicked: 0,
-                timed_out: 0,
-                cancelled: 0,
-                ignored: 0,
-                teardown_failed: 0,
-                measured: 0,
-                total: 200,
-                filtered_out: 0,
-            },
+            RunSummary::builder().passed(200).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(200).filtered_out(0).build()?,
         )?;
         Ok(())
     }
@@ -1769,18 +1761,7 @@ mod tests {
         // alpha alone has 100 tests; beta should be filtered out.
         assert_summary(
             &run.combined(),
-            RunSummary {
-                passed: 100,
-                failed: 0,
-                panicked: 0,
-                timed_out: 0,
-                cancelled: 0,
-                ignored: 0,
-                teardown_failed: 0,
-                measured: 0,
-                total: 100,
-                filtered_out: 0,
-            },
+            RunSummary::builder().passed(100).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(100).filtered_out(0).build()?,
         )?;
         Ok(())
     }
@@ -1797,18 +1778,7 @@ mod tests {
         assert_run_reached_summary_and_not_sigkilled(&run, "--test beta filter")?;
         assert_summary(
             &run.combined(),
-            RunSummary {
-                passed: 100,
-                failed: 0,
-                panicked: 0,
-                timed_out: 0,
-                cancelled: 0,
-                ignored: 0,
-                teardown_failed: 0,
-                measured: 0,
-                total: 100,
-                filtered_out: 0,
-            },
+            RunSummary::builder().passed(100).failed(0).panicked(0).timed_out(0).cancelled(0).ignored(0).teardown_failed(0).measured(0).total(100).filtered_out(0).build()?,
         )?;
         Ok(())
     }
