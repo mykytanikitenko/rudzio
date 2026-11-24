@@ -46,6 +46,8 @@ name = "dep-version-ranges"
 version = "0.0.0"
 dependencies = [
  "anyhow",
+ "lint-ndjson",
+ "rudzio",
  "toml",
  "walkdir",
 ]

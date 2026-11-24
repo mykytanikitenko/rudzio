@@ -50,8 +50,11 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use anyhow::{Result, anyhow};
+use lint_ndjson::{extract_flag, write_file};
 use toml::Value;
 use walkdir::WalkDir;
+
+mod locate;
 
 const CONFIG_PATH: &str = "linters/dep-version-ranges/library-crates.toml";
 const REPORT_PATH: &str = "linters/dep-version-ranges-report.txt";
@@ -509,10 +512,35 @@ fn write_report(repo_root: &Path, violations: &[Violation]) -> Result<()> {
     Ok(())
 }
 
-fn run() -> Result<bool> {
+fn emit_ndjson(repo_root: &Path, out: &Path, violations: &[Violation]) -> Result<()> {
+    let mut findings = Vec::new();
+    for v in violations {
+        let relative = v
+            .manifest
+            .strip_prefix(repo_root)
+            .map_err(|err| anyhow!("{} not under {}: {err}", v.manifest.display(), repo_root.display()))?;
+        let relative = relative.to_string_lossy();
+        let text = fs::read_to_string(&v.manifest)
+            .map_err(|err| anyhow!("reading {}: {}", v.manifest.display(), err))?;
+        findings.push(locate::to_finding(&locate::Site {
+            manifest: &relative,
+            location: &v.location,
+            key: &v.key,
+            detail: &v.detail,
+            manifest_text: &text,
+        })?);
+    }
+    write_file(out, &findings)?;
+    Ok(())
+}
+
+fn run(ndjson_out: Option<&Path>) -> Result<bool> {
     let repo_root = env::current_dir().map_err(|err| anyhow!("getting cwd: {err}"))?;
     let violations = run_validation(&repo_root)?;
     write_report(&repo_root, &violations)?;
+    if let Some(out) = ndjson_out {
+        emit_ndjson(&repo_root, out, &violations)?;
+    }
     println!(
         "dep-version-ranges: scanned. violations={}.",
         violations.len()
@@ -527,7 +555,19 @@ fn run() -> Result<bool> {
 }
 
 fn main() -> ExitCode {
-    match run() {
+    let args: Vec<String> = env::args().skip(1).collect();
+    let (ndjson_out, rest) = match extract_flag(&args) {
+        Ok(parsed) => parsed,
+        Err(err) => {
+            eprintln!("dep-version-ranges: {err}");
+            return ExitCode::from(2);
+        }
+    };
+    if let Some(unknown) = rest.first() {
+        eprintln!("dep-version-ranges: unknown argument {unknown:?}");
+        return ExitCode::from(2);
+    }
+    match run(ndjson_out.as_deref()) {
         Ok(true) => ExitCode::SUCCESS,
         Ok(false) => ExitCode::FAILURE,
         Err(err) => {

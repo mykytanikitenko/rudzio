@@ -10,5 +10,14 @@ path = "src/main.rs"
 
 [dependencies]
 anyhow = { workspace = true }
+lint-ndjson = { path = "../lint-ndjson" }
 toml = { workspace = true }
 walkdir = { workspace = true }
+
+[dev-dependencies]
+rudzio = { workspace = true, features = ["common", "runtime-tokio-multi-thread"] }
+
+[[test]]
+name = "main"
+path = "tests/main.rs"
+harness = false
