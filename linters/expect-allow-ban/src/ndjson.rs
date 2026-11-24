@@ -1,0 +1,125 @@
+//! ndjson conversion for unmatched suppressions and orphan allowlist entries.
+
+use lint_ndjson::{Finding, NdjsonError};
+
+/// ndjson `ruleId` for an attribute missing from the allowlist.
+pub const RULE_UNMATCHED: &str = "expect-allow-ban";
+/// ndjson `ruleId` for an allowlist entry whose site no longer exists.
+pub const RULE_ORPHAN: &str = "expect-allow-ban-orphan";
+/// Repo-relative path of the allowlist file.
+pub const ALLOWLIST_PATH: &str = "linters/expect-allow-ban/allowlist.toml";
+
+/// Failure while turning scan results into findings.
+#[derive(Debug)]
+pub enum ConvertError {
+    /// Orphan allowlist entry could not be located in the allowlist text.
+    OrphanNotLocated { path: String, key: String },
+    /// Finding construction/serialization failed.
+    Ndjson(NdjsonError),
+}
+
+impl std::fmt::Display for ConvertError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::OrphanNotLocated { path, key } => {
+                write!(f, "orphan allowlist entry path={path} key={key} not found in {ALLOWLIST_PATH}")
+            }
+            Self::Ndjson(err) => write!(f, "{err}"),
+        }
+    }
+}
+
+impl std::error::Error for ConvertError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::OrphanNotLocated { .. } => None,
+            Self::Ndjson(err) => Some(err),
+        }
+    }
+}
+
+impl From<NdjsonError> for ConvertError {
+    fn from(err: NdjsonError) -> Self {
+        Self::Ndjson(err)
+    }
+}
+
+/// Attribute occurrence that has no allowlist entry.
+pub struct UnmatchedSite<'a> {
+    pub path: &'a str,
+    pub line: usize,
+    pub kind: &'a str,
+    pub key: &'a str,
+    pub lints: &'a [String],
+}
+
+/// Allowlist entry with no matching attribute in the source.
+pub struct OrphanSite<'a> {
+    pub path: &'a str,
+    pub key: &'a str,
+    pub kind: &'a str,
+}
+
+/// 1-based line of the `[[entry]]` block's `path = ...` line for the entry
+/// whose `path` and `key` both match.
+pub fn locate_orphan(allowlist_text: &str, path: &str, key: &str) -> Option<usize> {
+    let path_line = format!("path = \"{path}\"");
+    let key_line = format!("key = \"{key}\"");
+    let mut start: Option<usize> = None;
+    let mut block: Vec<(usize, &str)> = Vec::new();
+    let mut blocks: Vec<Vec<(usize, &str)>> = Vec::new();
+    for (idx, line) in allowlist_text.lines().enumerate() {
+        if line.trim() == "[[entry]]" {
+            if start.is_some() {
+                blocks.push(std::mem::take(&mut block));
+            }
+            start = Some(idx + 1);
+        }
+        if start.is_some() {
+            block.push((idx + 1, line.trim()));
+        }
+    }
+    if start.is_some() {
+        blocks.push(block);
+    }
+    blocks.into_iter().find_map(|entries| {
+        let has_path = entries.iter().find(|(_, l)| *l == path_line);
+        let has_key = entries.iter().any(|(_, l)| *l == key_line);
+        match (has_path, has_key) {
+            (Some((line, _)), true) => Some(*line),
+            _ => None,
+        }
+    })
+}
+
+/// Convert scan results to findings.
+pub fn to_findings(
+    unmatched: &[UnmatchedSite<'_>],
+    orphans: &[OrphanSite<'_>],
+    allowlist_text: &str,
+) -> Result<Vec<Finding>, ConvertError> {
+    let mut out: Vec<Finding> = Vec::new();
+    for site in unmatched {
+        let message = format!(
+            "{}({}) at key `{}` is not in linters/expect-allow-ban/allowlist.toml — remove the suppression or fix the code",
+            site.kind,
+            site.lints.join(", "),
+            site.key,
+        );
+        out.push(Finding::new(site.path, site.line, RULE_UNMATCHED, &message)?);
+    }
+    for orphan in orphans {
+        let line = locate_orphan(allowlist_text, orphan.path, orphan.key).ok_or_else(|| {
+            ConvertError::OrphanNotLocated {
+                path: orphan.path.to_owned(),
+                key: orphan.key.to_owned(),
+            }
+        })?;
+        let message = format!(
+            "allowlist entry for {} {} at key `{}` has no matching attribute — delete the entry",
+            orphan.kind, orphan.path, orphan.key,
+        );
+        out.push(Finding::new(ALLOWLIST_PATH, line, RULE_ORPHAN, &message)?);
+    }
+    Ok(out)
+}

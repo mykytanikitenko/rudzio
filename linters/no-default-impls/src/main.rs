@@ -36,9 +36,14 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+use lint_ndjson::{extract_flag, write_file};
+
 use syn::visit::Visit;
 use syn::{Attribute, ItemImpl, spanned::Spanned as _};
 use walkdir::WalkDir;
+
+mod hit;
+use hit::{Hit, HitKind, message, to_findings};
 
 const SKIP_DIRS: &[&str] = &[
     "target",
@@ -47,21 +52,6 @@ const SKIP_DIRS: &[&str] = &[
     "linters/expect-allow-ban/tests/fixtures",
     "linters/no-default-impls/tests/fixtures",
 ];
-
-#[derive(Debug)]
-struct Hit {
-    path: PathBuf,
-    line: usize,
-    kind: HitKind,
-}
-
-#[derive(Debug)]
-enum HitKind {
-    /// `impl Default for T { ... }`.
-    ManualImpl(String),
-    /// `#[derive(Default, ...)]` on a struct/enum.
-    Derive,
-}
 
 struct Visitor<'a> {
     path: &'a Path,
@@ -185,7 +175,25 @@ fn collect_hits(repo_root: &Path) -> anyhow::Result<Vec<Hit>> {
     Ok(hits)
 }
 
+fn emit_ndjson(hits: &[Hit], out: &Path) -> anyhow::Result<()> {
+    let findings = to_findings(hits)?;
+    write_file(out, &findings)?;
+    Ok(())
+}
+
 fn main() -> ExitCode {
+    let args: Vec<String> = env::args().skip(1).collect();
+    let (ndjson_out, rest) = match extract_flag(&args) {
+        Ok(parsed) => parsed,
+        Err(err) => {
+            eprintln!("no-default-impls: {err}");
+            return ExitCode::from(2);
+        }
+    };
+    if let Some(unknown) = rest.first() {
+        eprintln!("no-default-impls: unknown argument {unknown:?}");
+        return ExitCode::from(2);
+    }
     let repo_root = env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
     let hits = match collect_hits(&repo_root) {
         Ok(hits) => hits,
@@ -194,29 +202,19 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
+    if let Some(out) = ndjson_out {
+        if let Err(err) = emit_ndjson(&hits, &out) {
+            eprintln!("no-default-impls: ndjson emit failed: {err:#}");
+            return ExitCode::from(2);
+        }
+    }
     if hits.is_empty() {
         println!("no-default-impls: scanned. total hits=0.");
         return ExitCode::SUCCESS;
     }
     println!("no-default-impls: {} hit(s) — workspace forbids Default impls per PLAN.md P-1.", hits.len());
     for hit in &hits {
-        match &hit.kind {
-            HitKind::ManualImpl(ty) => {
-                println!(
-                    "  {}:{} manual `impl Default for {}` — remove and replace with explicit `empty()` / `new(...)` constructor.",
-                    hit.path.display(),
-                    hit.line,
-                    ty,
-                );
-            }
-            HitKind::Derive => {
-                println!(
-                    "  {}:{} `#[derive(Default)]` — drop the derive and add an explicit `empty()` / `new(...)` constructor; if it's an enum, callers pick a variant explicitly.",
-                    hit.path.display(),
-                    hit.line,
-                );
-            }
-        }
+        println!("  {}:{} {}", hit.path.display(), hit.line, message(hit));
     }
     ExitCode::FAILURE
 }

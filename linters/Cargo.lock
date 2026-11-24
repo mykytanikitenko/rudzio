@@ -71,7 +71,9 @@ name = "expect-allow-ban"
 version = "0.0.0"
 dependencies = [
  "anyhow",
+ "lint-ndjson",
  "proc-macro2",
+ "rudzio",
  "serde",
  "syn 2.0.119",
  "toml",
@@ -219,7 +221,9 @@ name = "no-default-impls"
 version = "0.0.0"
 dependencies = [
  "anyhow",
+ "lint-ndjson",
  "proc-macro2",
+ "rudzio",
  "syn 2.0.119",
  "walkdir",
 ]
