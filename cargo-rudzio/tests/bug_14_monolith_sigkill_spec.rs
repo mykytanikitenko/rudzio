@@ -1165,7 +1165,14 @@ mod tests {
     /// wedged. The receiver+timeout is event-driven via futex (not a
     /// polling loop), so the wake-up is immediate when the child
     /// exits — no sleep, no busy-wait.
-    const SAFETY_BOUND: Duration = Duration::from_mins(5);
+    ///
+    /// 30 minutes: each run cold-compiles the whole dependency tree into
+    /// a per-test target dir, and under the full `just test` matrix
+    /// (~90 concurrent cold cargo builds on a 16-core host) that compile
+    /// alone exceeded the former 5-minute bound while the child was
+    /// healthy and still compiling. The bound exists to catch a hung
+    /// runner, not to cap build time under load.
+    const SAFETY_BOUND: Duration = Duration::from_mins(30);
 
     /// Outcome of one `cargo rudzio test` subprocess invocation.
     struct RunOutcome {
