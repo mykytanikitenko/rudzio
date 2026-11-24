@@ -818,6 +818,17 @@ mod config_parser {
     }
 
     #[rudzio::test]
+    fn ci_env_resolves_output_mode_to_plain(_ctx: &Test) -> anyhow::Result<()> {
+        let mut env = std::collections::BTreeMap::new();
+        let _inserted = env.insert("CI".to_owned(), "1".to_owned());
+        anyhow::ensure!(matches!(
+            rudzio::config::OutputMode::resolve(None, &env),
+            rudzio::config::OutputMode::Plain
+        ));
+        Ok(())
+    }
+
+    #[rudzio::test]
     fn zero_winsize_is_no_terminal(_ctx: &Test) -> anyhow::Result<()> {
         anyhow::ensure!(matches!(
             classify_winsize(0, 24),

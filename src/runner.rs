@@ -4,7 +4,6 @@ use std::fmt;
 use std::fmt::Write as _;
 use std::io::{self, IsTerminal as _, Write as _};
 #[cfg(unix)]
-use std::mem;
 use std::process::ExitCode;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -284,12 +283,8 @@ impl SuiteReporter for ModeReporter {
                     let lhs_naked = format!("{:width$} {display}", "", width = tag_visible);
                     let lhs_rendered = format!("{tag_rendered} {display}");
                     let trailing = runtime_only_info(runtime_name);
-                    let line = render_status_line(
-                        &lhs_naked,
-                        &lhs_rendered,
-                        &trailing,
-                        terminal_width()?,
-                    )?;
+                    let line =
+                        render_status_line(&lhs_naked, &lhs_rendered, &trailing, PLAIN_LINE_WIDTH)?;
                     write_stdout(&format!("{line}\n"));
                 }
             }
@@ -330,12 +325,8 @@ impl SuiteReporter for ModeReporter {
                     };
                     let lhs_naked = format!("{:width$} {display}", "", width = tag_visible);
                     let lhs_rendered = format!("{tag_rendered} {display}");
-                    let line = render_status_line(
-                        &lhs_naked,
-                        &lhs_rendered,
-                        &trailing,
-                        terminal_width()?,
-                    )?;
+                    let line =
+                        render_status_line(&lhs_naked, &lhs_rendered, &trailing, PLAIN_LINE_WIDTH)?;
                     write_stdout(&format!("{line}\n"));
                 }
             }
@@ -404,7 +395,7 @@ impl SuiteReporter for ModeReporter {
                 let lhs_naked = format!("{:width$} {display}", "", width = tag_visible);
                 let lhs_rendered = format!("{tag_rendered} {display}");
                 let line =
-                    render_status_line(&lhs_naked, &lhs_rendered, &trailing, terminal_width()?)?;
+                    render_status_line(&lhs_naked, &lhs_rendered, &trailing, PLAIN_LINE_WIDTH)?;
                 write_stdout(&format!("{line}\n"));
                 if let Some(msg) = error {
                     write_stdout(&format!(
@@ -480,7 +471,7 @@ impl SuiteReporter for ModeReporter {
                 let lhs_naked = format!("{:width$} {display}", "", width = tag_visible);
                 let lhs_rendered = format!("{tag_rendered} {display}");
                 let line =
-                    render_status_line(&lhs_naked, &lhs_rendered, &trailing, terminal_width()?)?;
+                    render_status_line(&lhs_naked, &lhs_rendered, &trailing, PLAIN_LINE_WIDTH)?;
                 write_stdout(&format!("{line}\n"));
                 match &result {
                     TeardownResult::Ok => {}
@@ -601,7 +592,7 @@ impl SuiteReporter for ModeReporter {
                 let lhs_naked = format!("{:width$} {lhs_display}", "", width = tag_visible);
                 let lhs_rendered = format!("{tag_rendered} {lhs_display}");
                 let line =
-                    render_status_line(&lhs_naked, &lhs_rendered, &trailing, terminal_width()?)?;
+                    render_status_line(&lhs_naked, &lhs_rendered, &trailing, PLAIN_LINE_WIDTH)?;
                 write_stdout(&format!("{line}\n"));
                 match &result {
                     TeardownResult::Ok => {}
@@ -1006,7 +997,7 @@ fn pretty_outcome_block(
     let trailing = trailing_info(outcome, runtime_name);
     let lhs_naked = format!("{:width$} {display}", "", width = tag_visible);
     let lhs_rendered = format!("{tag_rendered} {display}");
-    let header = render_status_line(&lhs_naked, &lhs_rendered, &trailing, terminal_width()?)?;
+    let header = render_status_line(&lhs_naked, &lhs_rendered, &trailing, PLAIN_LINE_WIDTH)?;
     let mut buf = header;
     if let TestOutcome::Benched {
         report,
@@ -1641,38 +1632,11 @@ fn status_tag(outcome_label: StatusLabel, colored: bool) -> (String, usize) {
     (out, STATUS_TAG_WIDTH)
 }
 
-/// Terminal column count for right-aligning the trailing info. A
-/// non-terminal stdout (or a zero `ws_col`) is an error, not a
-/// hardcoded fallback width.
-#[cfg(unix)]
-fn terminal_width() -> Result<usize, TypedError> {
-    use std::os::fd::AsRawFd as _;
-    #[expect(
-        unsafe_code,
-        reason = "zero-initialised winsize; FFI; see SAFETY comment below"
-    )]
-    // SAFETY: zeroing a libc::winsize is safe — it's a plain C struct
-    // of integers with no validity invariants beyond bit-pattern.
-    let mut ws: libc::winsize = unsafe { mem::zeroed() };
-    let fd = io::stdout().as_raw_fd();
-    #[expect(
-        unsafe_code,
-        reason = "ioctl TIOCGWINSZ FFI call; see SAFETY comment below"
-    )]
-    // SAFETY: ioctl TIOCGWINSZ writes into the `winsize` we allocated
-    // above; the pointer is properly aligned and exclusively owned.
-    // Result is read only on success.
-    let ioctl_ret = unsafe { libc::ioctl(fd, libc::TIOCGWINSZ, &raw mut ws) };
-    if ioctl_ret == 0_i32 && ws.ws_col > 0 {
-        return Ok(usize::from(ws.ws_col));
-    }
-    Err(TypedError::NoTerminal)
-}
-
-#[cfg(not(unix))]
-fn terminal_width() -> Result<usize, TypedError> {
-    Err(TypedError::NoTerminal)
-}
+/// Column budget for right-aligning trailers in plain (append-only)
+/// output. Plain mode is chosen when no terminal exists, so no terminal
+/// is queried: a zero budget makes `render_status_line` use the minimum
+/// trailing pad.
+const PLAIN_LINE_WIDTH: usize = 0;
 
 /// Decide whether a single test should run, given the user-supplied
 /// filter, `--skip` substrings, and `--ignored` / `--include-ignored`

@@ -103,11 +103,11 @@ impl Harness {
         Ok(captured)
     }
 
-    /// Spawn a `Drawer` against an on-disk synthetic terminal at the
-    /// drawer's natural detected size. Equivalent to
-    /// `spawn_with_size(None)`.
+    /// Spawn a `Drawer` against an on-disk synthetic terminal with a
+    /// pinned 160x50 viewport. Live mode requires a terminal size and
+    /// the host may have none (piped runs), so the tests pin it.
     fn spawn() -> anyhow::Result<Self> {
-        Self::spawn_with_size(None)
+        Self::spawn_with_size(Some((160, 50)))
     }
 
     /// Spawn a `Drawer` against an on-disk synthetic terminal,
@@ -115,6 +115,21 @@ impl Harness {
     /// pin exact viewport geometry instead of inheriting whatever the
     /// host environment exposes.
     fn spawn_with_size(size: Option<(usize, usize)>) -> anyhow::Result<Self> {
+        Self::spawn_with_mode(size, OutputMode::Live)
+    }
+
+    /// Spawn a `Drawer` in `OutputMode::Plain` with no size override,
+    /// so any terminal-size query it makes would surface as an error.
+    fn spawn_plain() -> anyhow::Result<Self> {
+        Self::spawn_with_mode(None, OutputMode::Plain)
+    }
+
+    /// Shared spawn path: on-disk synthetic terminal, chosen output
+    /// mode, optional forced `(cols, rows)`.
+    fn spawn_with_mode(
+        size: Option<(usize, usize)>,
+        output_mode: OutputMode,
+    ) -> anyhow::Result<Self> {
         let path = unique_terminal_path();
         let writer = OpenOptions::new()
             .read(true)
@@ -132,7 +147,7 @@ impl Harness {
             pipe_rx,
             shutdown_rx,
             writer_for_drawer,
-            OutputMode::Live,
+            output_mode,
             Format::Pretty,
             ColorPolicy::off(),
         );
@@ -188,6 +203,34 @@ mod tests {
              `last_live_rows` only counts logical lines, so the cursor-up \
              clear can't reach the wrap-overflow row — it stays in \
              scrollback as a stale `[RUN]` stripe. Rendered:\n{row:?}",
+        );
+        Ok(())
+    }
+
+    #[rudzio::test]
+    fn plain_mode_completion_line_needs_no_terminal() -> anyhow::Result<()> {
+        let harness = Harness::spawn_plain()?;
+        let test_id = TestId::next();
+        let drawer_owner_thread = harness.drawer_thread.thread().id();
+        harness.life_tx.send(LifecycleEvent::TestStarted {
+            test_id,
+            module_path: "synthetic::module",
+            test_name: "demo",
+            runtime_name: "tokio::Multithread",
+            thread: drawer_owner_thread,
+            at: Instant::now(),
+        })?;
+        harness.life_tx.send(LifecycleEvent::TestCompleted {
+            test_id,
+            outcome: TestOutcome::Passed {
+                elapsed: Duration::from_millis(100),
+            },
+        })?;
+        thread::sleep(Duration::from_millis(120));
+        let captured = harness.finish()?;
+        anyhow::ensure!(
+            captured.contains("[OK]") && captured.contains("demo"),
+            "plain-mode drawer must write the completion line without a terminal; got:\n{captured}",
         );
         Ok(())
     }
