@@ -234,9 +234,11 @@ mod tests {
         anyhow::ensure!(
             status.code() == Some(1_i32),
             "expected a clean exit 1 for an unwinding panic (no panic=abort), but got \
-             {status:?} (code={:?}, signal={:?})",
+             {status:?} (code={:?}, signal={:?})\n--- stdout ---\n{}\n--- stderr ---\n{}",
             status.code(),
             status.signal(),
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr),
         );
         let combined = format!(
             "{}\n{}",
