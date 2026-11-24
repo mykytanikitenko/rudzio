@@ -33,7 +33,7 @@ end
 # 2. Keep only Rust files under rudzio's source dirs, drop the todo-comments rule, dedup
 #    identical (file, line, ruleId) records, and sort by (file asc, line desc,
 #    ruleId asc) so a file's insertions are applied bottom-up.
-set -l findings (jq -sc 'map(select(.file | (startswith("src/") or startswith("macro/") or startswith("cargo-rudzio/") or startswith("migrate/") or startswith("fixtures/") or startswith("linters/") or startswith("examples/") or startswith("example-projects/") or startswith("tests/"))) | select(.file | endswith(".rs")) | select(.ruleId != "todo-comments")) | unique | sort_by(.file, -(.line), .ruleId) | .[]' "$findings_raw")
+set -l findings (jq -sc 'map(select(.file | (startswith("src/") or startswith("macro/") or startswith("macro-internals/") or startswith("cargo-rudzio/") or startswith("cargo-rudzio-test-helpers/") or startswith("migrate/") or startswith("fixtures/") or startswith("linters/") or startswith("examples/") or startswith("example-projects/") or startswith("tests/"))) | select(.file | endswith(".rs")) | select(.ruleId != "todo-comments")) | unique | sort_by(.file, -(.line), .ruleId) | .[]' "$findings_raw")
 rm -f "$findings_raw"
 
 if test (count $findings) -eq 0

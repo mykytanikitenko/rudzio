@@ -8,6 +8,9 @@
 //! per-flag parsers in a fixed order and returns a structured result so
 //! `run_test` can wire selectors into the `Plan` without re-parsing.
 
+use std::error::Error as StdError;
+use std::fmt;
+use std::num::TryFromIntError;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Result, bail};
@@ -114,33 +117,62 @@ impl ParsedTestArgs {
     }
 }
 
-/// How `cargo rudzio test` should terminate after the runner exits.
-#[derive(Debug, Clone, Copy, Eq, PartialEq)]
+/// Why a runner's exit status could not be turned into a clean exit code.
+#[derive(Debug)]
 #[non_exhaustive]
-pub enum RunnerExit {
+pub enum RunnerExitError {
+    /// The raw exit code did not fit in a `u8` after masking.
+    CodeOutOfRange(
+        /// The raw exit code reported by the OS.
+        i32,
+        /// The underlying conversion failure.
+        TryFromIntError,
+    ),
     /// The runner was terminated by a signal (e.g. SIGABRT from
-    /// `[profile.*] panic = "abort"`); propagate the abnormal
-    /// termination by aborting rather than reporting a clean exit.
-    Abort,
-    /// Exit cleanly with this exit code.
-    Code(u8),
+    /// `[profile.*] panic = "abort"`); the top-level handler must
+    /// propagate the abnormal termination by aborting rather than
+    /// reporting a clean exit.
+    SignalTerminated,
 }
 
-/// Translate a runner's raw `ExitStatus::code()` into a [`RunnerExit`].
+impl fmt::Display for RunnerExitError {
+    #[inline]
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::CodeOutOfRange(code, source) => {
+                write!(f, "runner exit code {code} does not fit in a u8: {source}")
+            }
+            Self::SignalTerminated => write!(f, "runner was terminated by a signal"),
+        }
+    }
+}
+
+impl StdError for RunnerExitError {
+    #[inline]
+    fn source(&self) -> Option<&(dyn StdError + 'static)> {
+        match self {
+            Self::CodeOutOfRange(_, source) => Some(source),
+            Self::SignalTerminated => None,
+        }
+    }
+}
+
+/// Translate a runner's raw `ExitStatus::code()` into a process exit code.
 ///
-/// `None` means the runner was terminated by a signal (Unix) — the
-/// caller must abort rather than mask that as a clean `exit 1` (Bug #4).
 /// A `Some` code is reduced to its low byte, matching what the OS
-/// reports for exit codes ≥ 256.
+/// reports for exit codes >= 256.
+///
+/// # Errors
+///
+/// [`RunnerExitError::SignalTerminated`] when `code` is `None` (the
+/// runner was killed by a signal on Unix; the caller must abort rather
+/// than mask that as a clean `exit 1`, Bug #4).
+/// [`RunnerExitError::CodeOutOfRange`] if the masked code does not fit in a `u8`.
 #[inline]
-pub fn runner_exit(code: Option<i32>) -> Result<RunnerExit> {
-    let Some(exit_code) = code else {
-        return Ok(RunnerExit::Abort);
-    };
-    let low = u8::try_from(exit_code & 0xFF_i32).map_err(|err| {
-        anyhow::anyhow!("runner exit code {exit_code} does not fit in a u8: {err}")
-    })?;
-    Ok(RunnerExit::Code(low))
+pub fn runner_exit(code: Option<i32>) -> Result<u8, RunnerExitError> {
+    let exit_code = code.ok_or(RunnerExitError::SignalTerminated)?;
+    u8::try_from(exit_code & 0xFF_i32)
+        .map_err(|source| RunnerExitError::CodeOutOfRange(exit_code, source))
 }
 
 /// Build the argv we hand to `cargo` for the aggregator invocation.
@@ -819,43 +851,38 @@ where
 ])]
 #[cfg(any(test, rudzio_test))]
 mod tests {
-    use super::{ParsedTestArgs, RunnerExit, Test, aggregator_cargo_args, runner_exit};
+    use super::{ParsedTestArgs, RunnerExitError, Test, aggregator_cargo_args, runner_exit};
 
-    /// `None` (signal-terminated runner) maps to `Abort`, not a clean exit.
+    /// `None` (signal-terminated runner) is an error, not a clean exit.
     #[rudzio::test]
-    async fn runner_exit_none_is_abort(_ctx: &Test) -> anyhow::Result<()> {
-        assert_eq!(
-            runner_exit(None)?,
-            RunnerExit::Abort,
-            "signal-terminated runner must abort, not exit cleanly"
+    async fn runner_exit_none_is_signal_terminated(_ctx: &Test) -> anyhow::Result<()> {
+        let result = runner_exit(None);
+        anyhow::ensure!(
+            matches!(result, Err(RunnerExitError::SignalTerminated)),
+            "signal-terminated runner must be an error, got {result:?}"
         );
         Ok(())
     }
 
     /// A `Some` code is reduced to its low byte, matching what the OS
-    /// reports for exit codes >= 256. Covers the `Result` refactor's
-    /// happy paths (the `u8::try_from` error branch is unreachable by
-    /// construction: `& 0xFF` always yields 0..=255).
+    /// reports for exit codes >= 256 (the `u8::try_from` error branch is
+    /// unreachable by construction: `& 0xFF` always yields 0..=255).
     #[rudzio::test]
     async fn runner_exit_code_is_masked_to_low_byte(_ctx: &Test) -> anyhow::Result<()> {
-        assert_eq!(
-            runner_exit(Some(0_i32))?,
-            RunnerExit::Code(0),
-            "clean exit 0 passes through"
-        );
+        assert_eq!(runner_exit(Some(0_i32))?, 0, "clean exit 0 passes through");
         assert_eq!(
             runner_exit(Some(255_i32))?,
-            RunnerExit::Code(255),
+            255,
             "max u8 exit passes through"
         );
         assert_eq!(
             runner_exit(Some(256_i32))?,
-            RunnerExit::Code(0),
+            0,
             "exit codes >= 256 reduce to their low byte"
         );
         assert_eq!(
             runner_exit(Some(-1_i32))?,
-            RunnerExit::Code(255),
+            255,
             "negative exit code reduces to its low byte"
         );
         Ok(())

@@ -20,7 +20,7 @@ use anyhow::{Context as _, Result, bail};
 use cargo_metadata::{Message, TargetKind};
 use cargo_rudzio::build_id;
 use cargo_rudzio::cli::{
-    ParsedTestArgs, RunnerExit, aggregator_cargo_args, extract_config_values,
+    ParsedTestArgs, RunnerExitError, aggregator_cargo_args, extract_config_values,
     format_target_flag_warning, parse_test_args, runner_exit,
 };
 use cargo_rudzio::config_env;
@@ -163,6 +163,15 @@ fn main() -> ExitCode {
     match dispatch(&argv) {
         Ok(code) => code,
         Err(err) => {
+            // A signal-terminated runner (Bug #4): propagate the abnormal
+            // termination by aborting so the parent observes a
+            // signal-killed process instead of a clean exit 1.
+            if matches!(
+                err.downcast_ref::<RunnerExitError>(),
+                Some(RunnerExitError::SignalTerminated)
+            ) {
+                abort();
+            }
             write_stderr(&format!("cargo-rudzio: {err:#}\n"));
             ExitCode::from(1)
         }
@@ -412,16 +421,8 @@ fn run_test(rest: &[String]) -> Result<ExitCode> {
             runner_path = runner_path.display(),
         )
     })?;
-    match runner_exit(runner_status.code())? {
-        RunnerExit::Code(code) => Ok(ExitCode::from(code)),
-        // Abort (signal-terminated runner) and any future [`RunnerExit`]
-        // variant: propagate the abnormal termination by aborting so the
-        // parent observes a signal-killed process instead of a clean
-        // exit 1 (Bug #4).
-        RunnerExit::Abort | _ => {
-            abort();
-        }
-    }
+    let code = runner_exit(runner_status.code())?;
+    Ok(ExitCode::from(code))
 }
 
 /// Build the directly exec'd runner command: user runner args plus the
@@ -565,10 +566,12 @@ fn emit_diagnostic_warnings(plan: &generate::Plan) {
 /// Resolve the workspace [`generate::Plan`] from the user's `--manifest-path`
 /// (or the current directory when absent).
 fn resolve_plan(parsed: &ParsedTestArgs) -> Result<generate::Plan> {
-    parsed.manifest_path.as_deref().map_or_else(
-        generate::plan_from_cwd,
-        |manifest| generate::plan_from_manifest(manifest, &[]),
-    )
+    parsed
+        .manifest_path
+        .as_deref()
+        .map_or_else(generate::plan_from_cwd, |manifest| {
+            generate::plan_from_manifest(manifest, &[])
+        })
 }
 
 /// Handler for `cargo rudzio migrate`: forward every arg verbatim into `rudzio_migrate::run::entry_with_args`.

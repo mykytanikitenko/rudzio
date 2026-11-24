@@ -72,9 +72,7 @@ pub fn run(args: &cli::Cli) -> anyhow::Result<ExitCode> {
     if let Some(exit) = run_preflight(args, &mut stdout_locked)? {
         return Ok(exit);
     }
-    let Some(want_shared_runner) = prompt_shared_runner(args, &mut stdout_locked)? else {
-        return Ok(ExitCode::from(1));
-    };
+    let want_shared_runner = prompt_shared_runner(args, &mut stdout_locked)?;
 
     let mut packages = discovery::discover(&args.path)?;
     if let Some(filter) = args.only_package.as_deref() {
@@ -156,15 +154,15 @@ fn run_preflight(
     }
 }
 
-/// Prompt for the shared-runner scaffold. Returns `Some(true)` /
-/// `Some(false)` for the user's answer, or `None` if reading stdin
-/// failed in a way that should abort the run.
-fn prompt_shared_runner(
-    args: &cli::Cli,
-    stdout: &mut io::StdoutLock<'_>,
-) -> anyhow::Result<Option<bool>> {
+/// Prompt for the shared-runner scaffold. Returns the user's answer;
+/// EOF on stdin and `--no-shared-runner` both mean "no".
+///
+/// # Errors
+///
+/// Propagates stdout write/flush and stdin read failures.
+fn prompt_shared_runner(args: &cli::Cli, stdout: &mut io::StdoutLock<'_>) -> anyhow::Result<bool> {
     if args.generation.no_shared_runner {
-        return Ok(Some(false));
+        return Ok(false);
     }
     write!(stdout, "{SHARED_RUNNER_PROMPT}")?;
     stdout.flush()?;
@@ -175,12 +173,12 @@ fn prompt_shared_runner(
         stdin_locked.read_line(&mut reply)?
     };
     if bytes_read == 0 {
-        return Ok(Some(false));
+        return Ok(false);
     }
-    Ok(Some(matches!(
+    Ok(matches!(
         reply.trim().to_ascii_lowercase().as_str(),
         "y" | "yes"
-    )))
+    ))
 }
 
 /// Process a single package: rewrite its files, emit auxiliary edits
