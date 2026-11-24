@@ -89,7 +89,13 @@ impl Strategy for Sequential {
         P: FnMut(ProgressSnapshot),
     {
         let iterations = self.0;
-        let stride = iterations.checked_div(100).map_or(1, |value| value.max(1));
+        // Progress granularity: report every ~1% of iterations. The divisor
+        // is a non-zero literal so `checked_div` cannot fail; `.max(1)` floors
+        // the stride at one tick per iteration for tiny budgets.
+        let stride = iterations
+            .checked_div(100)
+            .ok_or(TypedError::IterationCount)?
+            .max(1);
         let mut samples = Vec::with_capacity(iterations);
         let mut failures = Vec::new();
         let mut panics: usize = 0;
@@ -156,7 +162,13 @@ impl Strategy for Concurrent {
         P: FnMut(ProgressSnapshot),
     {
         let iterations = self.0;
-        let stride = iterations.checked_div(100).map_or(1, |value| value.max(1));
+        // Progress granularity: report every ~1% of iterations. The divisor
+        // is a non-zero literal so `checked_div` cannot fail; `.max(1)` floors
+        // the stride at one tick per iteration for tiny budgets.
+        let stride = iterations
+            .checked_div(100)
+            .ok_or(TypedError::IterationCount)?
+            .max(1);
         let start = Instant::now();
         // body() is `FnMut`; we call it sequentially up front, then
         // drive the resulting futures via `FuturesUnordered` so we can

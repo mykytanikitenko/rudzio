@@ -22,6 +22,7 @@ use crate::errors::TypedError;
 use crate::output;
 use crate::output::events::LifecycleEvent;
 use crate::output::logfile::Writer as LogfileWriter;
+use crate::output::render::{Fit, fit};
 use crate::output::{write_stderr, write_stdout};
 use crate::shuffle::permute_with_seed;
 use crate::suite::{
@@ -261,7 +262,11 @@ impl StatusLabel {
 }
 
 impl SuiteReporter for ModeReporter {
-    fn report_cancelled(&self, token: &'static TestToken, runtime_name: &'static str) {
+    fn report_cancelled(
+        &self,
+        token: &'static TestToken,
+        runtime_name: &'static str,
+    ) -> anyhow::Result<()> {
         if self.logfile.is_enabled() {
             let qualified = qualified_test_name(token.module_path, token.name);
             self.logfile.write_line("ignored", &qualified);
@@ -279,16 +284,16 @@ impl SuiteReporter for ModeReporter {
                     let lhs_naked = format!("{:width$} {display}", "", width = tag_visible);
                     let lhs_rendered = format!("{tag_rendered} {display}");
                     let trailing = runtime_only_info(runtime_name);
-                    match render_status_line(&lhs_naked, &lhs_rendered, &trailing, terminal_width())
-                    {
-                        Ok(line) => write_stdout(&format!("{line}\n")),
-                        Err(render_error) => {
-                            write_stderr(&format!("render failed: {render_error}\n"));
-                        }
-                    }
+                    let line = render_status_line(
+                        &lhs_naked,
+                        &lhs_rendered,
+                        &trailing,
+                        terminal_width()?,
+                    )?;
+                    write_stdout(&format!("{line}\n"));
                 }
             }
-            return;
+            return Ok(());
         }
         output::send_lifecycle(LifecycleEvent::TestIgnored {
             module_path: token.module_path,
@@ -296,9 +301,14 @@ impl SuiteReporter for ModeReporter {
             runtime_name,
             reason: "cancelled before dispatch",
         });
+        Ok(())
     }
 
-    fn report_ignored(&self, token: &'static TestToken, runtime_name: &'static str) {
+    fn report_ignored(
+        &self,
+        token: &'static TestToken,
+        runtime_name: &'static str,
+    ) -> anyhow::Result<()> {
         if self.logfile.is_enabled() {
             let qualified = qualified_test_name(token.module_path, token.name);
             self.logfile.write_line("ignored", &qualified);
@@ -320,16 +330,16 @@ impl SuiteReporter for ModeReporter {
                     };
                     let lhs_naked = format!("{:width$} {display}", "", width = tag_visible);
                     let lhs_rendered = format!("{tag_rendered} {display}");
-                    match render_status_line(&lhs_naked, &lhs_rendered, &trailing, terminal_width())
-                    {
-                        Ok(line) => write_stdout(&format!("{line}\n")),
-                        Err(render_error) => {
-                            write_stderr(&format!("render failed: {render_error}\n"));
-                        }
-                    }
+                    let line = render_status_line(
+                        &lhs_naked,
+                        &lhs_rendered,
+                        &trailing,
+                        terminal_width()?,
+                    )?;
+                    write_stdout(&format!("{line}\n"));
                 }
             }
-            return;
+            return Ok(());
         }
         output::send_lifecycle(LifecycleEvent::TestIgnored {
             module_path: token.module_path,
@@ -337,6 +347,7 @@ impl SuiteReporter for ModeReporter {
             runtime_name,
             reason: token.ignore_reason,
         });
+        Ok(())
     }
 
     fn report_outcome(
@@ -344,7 +355,7 @@ impl SuiteReporter for ModeReporter {
         token: &'static TestToken,
         runtime_name: &'static str,
         outcome: TestOutcome,
-    ) {
+    ) -> anyhow::Result<()> {
         if self.logfile.is_enabled() {
             let qualified = qualified_test_name(token.module_path, token.name);
             self.logfile
@@ -363,7 +374,7 @@ impl SuiteReporter for ModeReporter {
         let Some(plain) = &self.plain else {
             // Live mode: macro-generated dispatch already emitted
             // TestCompleted with the full outcome; nothing to do.
-            return;
+            return Ok(());
         };
         match plain.fmt {
             Format::Terse => {
@@ -383,10 +394,8 @@ impl SuiteReporter for ModeReporter {
                 let _flush = io::stdout().flush();
             }
             Format::Pretty => {
-                match pretty_outcome_block(token, runtime_name, &outcome, plain.colored) {
-                    Ok(block) => write_stdout(&format!("{block}\n")),
-                    Err(error) => write_stderr(&format!("render failed: {error:#}\n")),
-                }
+                let block = pretty_outcome_block(token, runtime_name, &outcome, plain.colored)?;
+                write_stdout(&format!("{block}\n"));
             }
         }
 
@@ -428,6 +437,7 @@ impl SuiteReporter for ModeReporter {
                 message,
             });
         }
+        Ok(())
     }
 
     fn report_suite_setup_finished(
@@ -436,7 +446,7 @@ impl SuiteReporter for ModeReporter {
         suite: &'static str,
         elapsed: Duration,
         error: Option<&str>,
-    ) {
+    ) -> anyhow::Result<()> {
         if let Some(plain) = &self.plain {
             if matches!(plain.fmt, Format::Pretty) {
                 // Suite-level setup failure: render as [FAIL]. The
@@ -454,12 +464,9 @@ impl SuiteReporter for ModeReporter {
                 let trailing = format!("<{runtime_name}, {}>", format_elapsed(elapsed));
                 let lhs_naked = format!("{:width$} {display}", "", width = tag_visible);
                 let lhs_rendered = format!("{tag_rendered} {display}");
-                match render_status_line(&lhs_naked, &lhs_rendered, &trailing, terminal_width()) {
-                    Ok(line) => write_stdout(&format!("{line}\n")),
-                    Err(render_error) => {
-                        write_stderr(&format!("render failed: {render_error}\n"));
-                    }
-                }
+                let line =
+                    render_status_line(&lhs_naked, &lhs_rendered, &trailing, terminal_width()?)?;
+                write_stdout(&format!("{line}\n"));
                 if let Some(msg) = error {
                     write_stdout(&format!(
                         "  {}\n",
@@ -476,7 +483,7 @@ impl SuiteReporter for ModeReporter {
                     ),
                 });
             }
-            return;
+            return Ok(());
         }
         output::send_lifecycle(LifecycleEvent::SuiteSetupFinished {
             runtime_name,
@@ -485,9 +492,14 @@ impl SuiteReporter for ModeReporter {
             elapsed,
             error: error.map(str::to_owned),
         });
+        Ok(())
     }
 
-    fn report_suite_setup_started(&self, runtime_name: &'static str, suite: &'static str) {
+    fn report_suite_setup_started(
+        &self,
+        runtime_name: &'static str,
+        suite: &'static str,
+    ) -> anyhow::Result<()> {
         if let Some(plain) = &self.plain {
             if matches!(plain.fmt, Format::Pretty) {
                 let suite_disp = normalize_module_path(suite);
@@ -495,7 +507,7 @@ impl SuiteReporter for ModeReporter {
                     "setup    {suite_disp} ... started <{runtime_name}>\n"
                 ));
             }
-            return;
+            return Ok(());
         }
         output::send_lifecycle(LifecycleEvent::SuiteSetupStarted {
             runtime_name,
@@ -503,6 +515,7 @@ impl SuiteReporter for ModeReporter {
             thread: thread::current().id(),
             at: Instant::now(),
         });
+        Ok(())
     }
 
     fn report_suite_teardown_finished(
@@ -511,7 +524,7 @@ impl SuiteReporter for ModeReporter {
         suite: &'static str,
         elapsed: Duration,
         result: TeardownResult,
-    ) {
+    ) -> anyhow::Result<()> {
         if let Some(plain) = &self.plain {
             let suite_disp = normalize_module_path(suite);
             if matches!(plain.fmt, Format::Pretty) {
@@ -527,12 +540,9 @@ impl SuiteReporter for ModeReporter {
                 let trailing = format!("<{runtime_name}, {}>", format_elapsed(elapsed));
                 let lhs_naked = format!("{:width$} {display}", "", width = tag_visible);
                 let lhs_rendered = format!("{tag_rendered} {display}");
-                match render_status_line(&lhs_naked, &lhs_rendered, &trailing, terminal_width()) {
-                    Ok(line) => write_stdout(&format!("{line}\n")),
-                    Err(render_error) => {
-                        write_stderr(&format!("render failed: {render_error}\n"));
-                    }
-                }
+                let line =
+                    render_status_line(&lhs_naked, &lhs_rendered, &trailing, terminal_width()?)?;
+                write_stdout(&format!("{line}\n"));
                 match &result {
                     TeardownResult::Ok => {}
                     TeardownResult::Err(msg) => {
@@ -592,7 +602,7 @@ impl SuiteReporter for ModeReporter {
                     });
                 }
             }
-            return;
+            return Ok(());
         }
         output::send_lifecycle(LifecycleEvent::SuiteTeardownFinished {
             runtime_name,
@@ -601,9 +611,14 @@ impl SuiteReporter for ModeReporter {
             elapsed,
             result,
         });
+        Ok(())
     }
 
-    fn report_suite_teardown_started(&self, runtime_name: &'static str, suite: &'static str) {
+    fn report_suite_teardown_started(
+        &self,
+        runtime_name: &'static str,
+        suite: &'static str,
+    ) -> anyhow::Result<()> {
         if let Some(plain) = &self.plain {
             if matches!(plain.fmt, Format::Pretty) {
                 let suite_disp = normalize_module_path(suite);
@@ -611,7 +626,7 @@ impl SuiteReporter for ModeReporter {
                     "teardown {suite_disp} ... started <{runtime_name}>\n"
                 ));
             }
-            return;
+            return Ok(());
         }
         output::send_lifecycle(LifecycleEvent::SuiteTeardownStarted {
             runtime_name,
@@ -619,6 +634,7 @@ impl SuiteReporter for ModeReporter {
             thread: thread::current().id(),
             at: Instant::now(),
         });
+        Ok(())
     }
 
     fn report_test_teardown_failure(
@@ -626,7 +642,7 @@ impl SuiteReporter for ModeReporter {
         token: &'static TestToken,
         runtime_name: &'static str,
         result: TeardownResult,
-    ) {
+    ) -> anyhow::Result<()> {
         if !matches!(result, TeardownResult::Ok) {
             let _prev = self.test_teardown_failures.fetch_add(1, Ordering::Relaxed);
         }
@@ -634,7 +650,7 @@ impl SuiteReporter for ModeReporter {
             let display = qualified_test_name(token.module_path, token.name);
             if matches!(plain.fmt, Format::Pretty) {
                 let label = match result {
-                    TeardownResult::Ok => return,
+                    TeardownResult::Ok => return Ok(()),
                     TeardownResult::Err(_) => StatusLabel::Fail,
                     TeardownResult::Panicked(_) => StatusLabel::Panic,
                     TeardownResult::TimedOut => StatusLabel::Timeout,
@@ -645,12 +661,9 @@ impl SuiteReporter for ModeReporter {
                 let trailing = format!("<{runtime_name}>");
                 let lhs_naked = format!("{:width$} {lhs_display}", "", width = tag_visible);
                 let lhs_rendered = format!("{tag_rendered} {lhs_display}");
-                match render_status_line(&lhs_naked, &lhs_rendered, &trailing, terminal_width()) {
-                    Ok(line) => write_stdout(&format!("{line}\n")),
-                    Err(render_error) => {
-                        write_stderr(&format!("render failed: {render_error}\n"));
-                    }
-                }
+                let line =
+                    render_status_line(&lhs_naked, &lhs_rendered, &trailing, terminal_width()?)?;
+                write_stdout(&format!("{line}\n"));
                 match &result {
                     TeardownResult::Ok => {}
                     TeardownResult::Err(msg) => {
@@ -710,7 +723,7 @@ impl SuiteReporter for ModeReporter {
                     });
                 }
             }
-            return;
+            return Ok(());
         }
         output::send_lifecycle(LifecycleEvent::TestTeardownFailed {
             module_path: token.module_path,
@@ -718,10 +731,12 @@ impl SuiteReporter for ModeReporter {
             runtime_name,
             result,
         });
+        Ok(())
     }
 
-    fn report_warning(&self, message: &str) {
+    fn report_warning(&self, message: &str) -> anyhow::Result<()> {
         write_stderr(&format!("warning: {message}\n"));
+        Ok(())
     }
 }
 
@@ -1001,9 +1016,14 @@ pub fn normalize_module_path(mp: &str) -> String {
     // `<member>__<stem>`, so the binary id always starts with that
     // ident plus `__`. Capture the prefix once so we can dedupe the
     // member name out of every unwrapped binary id in this pass.
-    let head_segment = mp.split("::").next().map_or("", |head| head);
-    let member_prefix =
-        (is_aggregator && !head_segment.is_empty()).then(|| format!("{head_segment}__"));
+    let member_prefix = if is_aggregator {
+        mp.split("::")
+            .next()
+            .filter(|head| !head.is_empty())
+            .map(|head| format!("{head}__"))
+    } else {
+        None
+    };
     let mut out: Vec<&str> = Vec::new();
     let mut just_dropped_crate = false;
     for (i, seg) in mp.split("::").enumerate() {
@@ -1020,12 +1040,14 @@ pub fn normalize_module_path(mp: &str) -> String {
             continue;
         }
         if let Some(test_id) = seg.strip_prefix("__rudzio_test_") {
-            let cleaned = member_prefix
+            // If the member prefix doesn't match, keep the raw binary id.
+            // Not a failure: a binary id without the member prefix is shown raw.
+            let kept = member_prefix
                 .as_deref()
                 .and_then(|prefix| test_id.strip_prefix(prefix))
                 .map_or(test_id, |cleaned| cleaned);
-            if !cleaned.is_empty() {
-                out.push(cleaned);
+            if !kept.is_empty() {
+                out.push(kept);
             }
             continue;
         }
@@ -1052,7 +1074,7 @@ fn pretty_outcome_block(
     let trailing = trailing_info(outcome, runtime_name);
     let lhs_naked = format!("{:width$} {display}", "", width = tag_visible);
     let lhs_rendered = format!("{tag_rendered} {display}");
-    let header = render_status_line(&lhs_naked, &lhs_rendered, &trailing, terminal_width())?;
+    let header = render_status_line(&lhs_naked, &lhs_rendered, &trailing, terminal_width()?)?;
     let mut buf = header;
     if let TestOutcome::Benched {
         report,
@@ -1174,10 +1196,11 @@ fn render_status_line(
 ) -> Result<String, TypedError> {
     let lhs_visible = lhs_naked.chars().count();
     let trailing_visible = trailing.chars().count();
-    let pad = term_cols
-        .checked_sub(lhs_visible)
-        .and_then(|value| value.checked_sub(trailing_visible))
-        .map_or(MIN_TRAILING_PAD, |value| value.max(MIN_TRAILING_PAD));
+    let pad = match fit(term_cols, &[lhs_visible, trailing_visible]) {
+        Fit::Budget(value) => value.max(MIN_TRAILING_PAD),
+        // Line wider than the terminal: render with the minimum pad.
+        Fit::Overflow => MIN_TRAILING_PAD,
+    };
     let capacity = lhs_rendered
         .len()
         .checked_add(pad)
@@ -1336,15 +1359,20 @@ fn dispatch_test_groups(
         let mut total = TestSummary::zero();
         for handle in handles {
             match handle.join() {
-                Ok(suite_summary) => {
+                Ok(Ok(suite_summary)) => {
                     total = total.merge(TestSummary::from(suite_summary))?;
+                }
+                Ok(Err(error)) => {
+                    return Err(anyhow::anyhow!("run group failed: {error}"));
                 }
                 Err(payload) => {
                     let msg = payload
                         .downcast_ref::<&str>()
                         .copied()
                         .or_else(|| payload.downcast_ref::<String>().map(String::as_str))
-                        .map_or("unknown panic", |message| message);
+                        .ok_or_else(|| {
+                            anyhow::anyhow!("runtime thread panicked with a non-string payload")
+                        })?;
                     write_stderr(&format!("error: runtime thread panicked: {msg}\n"));
                     total = total.merge(TestSummary {
                         panicked: 1,
@@ -1723,10 +1751,11 @@ fn status_tag(outcome_label: StatusLabel, colored: bool) -> (String, usize) {
     (out, STATUS_TAG_WIDTH)
 }
 
-/// Best-effort terminal column count for right-aligning the trailing
-/// info. Falls back to 100 when we can't query the TTY.
+/// Terminal column count for right-aligning the trailing info. A
+/// non-terminal stdout (or a zero `ws_col`) is an error, not a
+/// hardcoded fallback width.
 #[cfg(unix)]
-fn terminal_width() -> usize {
+fn terminal_width() -> Result<usize, TypedError> {
     use std::os::fd::AsRawFd as _;
     #[expect(
         unsafe_code,
@@ -1745,14 +1774,14 @@ fn terminal_width() -> usize {
     // Result is read only on success.
     let ioctl_ret = unsafe { libc::ioctl(fd, libc::TIOCGWINSZ, &raw mut ws) };
     if ioctl_ret == 0_i32 && ws.ws_col > 0 {
-        return usize::from(ws.ws_col);
+        return Ok(usize::from(ws.ws_col));
     }
-    100
+    Err(TypedError::NoTerminal)
 }
 
 #[cfg(not(unix))]
-fn terminal_width() -> usize {
-    100
+fn terminal_width() -> Result<usize, TypedError> {
+    Err(TypedError::NoTerminal)
 }
 
 /// Decide whether a single test should run, given the user-supplied

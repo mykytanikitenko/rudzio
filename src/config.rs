@@ -484,7 +484,7 @@ pub struct Config {
     /// | `=<N>` with N>0 | `Some(N)` |
     /// | `=threads` | `Some(threads)` (explicit spelling of default) |
     /// | `=none` | `None` (gate disabled) |
-    /// | `=0` / garbage | falls back to default |
+    /// | `=0` / garbage | config error (`TypedError::InvalidParallelHardlimit`) |
     ///
     /// When `--bench` is passed without an explicit hardlimit flag, the
     /// gate auto-disables (`None`) so benchmark timing isn't perturbed
@@ -771,8 +771,7 @@ struct ParsedArgs {
     /// seen with a parseable value (libtest implies shuffle).
     shuffle: bool,
     /// `Some(N)` from `--shuffle-seed=<N>` / `--shuffle-seed <N>`. A
-    /// garbage value falls through (leaves `None`) without enabling
-    /// shuffle; this matches how libtest treats unparsable seeds.
+    /// garbage value is a config error ([`TypedError::InvalidShuffleSeed`]).
     shuffle_seed: Option<u64>,
     /// Substring filters from each `--skip=<text>` flag, in order.
     skip_filters: Vec<String>,
@@ -903,7 +902,7 @@ impl Config {
         // harness configuration) outranks an ancestor's inherited
         // `--test-threads` / `--concurrency-limit`.
         let local_threads = resolve_local_threads(own.threads, &env);
-        let resolved_threads = resolve_threads(local_threads, parsed.threads);
+        let resolved_threads = resolve_threads(local_threads, parsed.threads)?;
 
         // `concurrency_limit` defaults to `threads` so the single-flag
         // `--test-threads=N` invocation keeps behaving the way libtest users
@@ -934,7 +933,7 @@ impl Config {
             color: parsed.color,
             compat_consumed: parsed.compat_consumed,
             concurrency_limit: resolved_concurrency_limit,
-            ensure_time: resolve_ensure_time(parsed.ensure_time, &env),
+            ensure_time: resolve_ensure_time(parsed.ensure_time, &env)?,
             env,
             exact_match: parsed.exact_match,
             filter: parsed.filter,
@@ -1130,11 +1129,17 @@ fn resolve_local_threads(threads: Option<usize>, env: &BTreeMap<String, String>)
 /// Resolve the worker-thread count across the configuration layers: the
 /// child's own value (`--test-threads` or `RUST_TEST_THREADS`), else the
 /// inherited `--test-threads`, else `available_parallelism()`.
-fn resolve_threads(local: Option<usize>, inherited: Option<usize>) -> usize {
+///
+/// `available_parallelism` fails with an `io::Error` when the system
+/// refuses to report a CPU count; that is surfaced as [`TypedError::Io`]
+/// (not defaulted to 1).
+fn resolve_threads(local: Option<usize>, inherited: Option<usize>) -> Result<usize, TypedError> {
     if let Some(n) = local.or(inherited) {
-        return n;
+        return Ok(n);
     }
-    thread::available_parallelism().map_or(1, NonZeroUsize::get)
+    thread::available_parallelism()
+        .map(NonZeroUsize::get)
+        .map_err(TypedError::Io)
 }
 
 /// Checked `threads -> NonZeroUsize`, surfacing a zero count as a typed
@@ -1205,37 +1210,47 @@ fn parse_ensure_time_pair(text: &str) -> Option<EnsureTimeArg> {
 /// 1. Inline `--ensure-time=<warn>,<critical>` value, if cleanly
 ///    parsed (`EnsureTimeArg::Explicit`).
 /// 2. `RUST_TEST_TIME_INTEGRATION` env var with the same `<warn>,<critical>`
-///    millisecond shape.
+///    millisecond shape. A present-but-malformed value is now an error
+///    ([`TypedError::InvalidEnsureTimeEnv`]), not a silent fallthrough.
 /// 3. [`EnsureTimes::integration_defaults`] (500ms / 1000ms).
 fn resolve_ensure_time(
     arg: Option<EnsureTimeArg>,
     env: &BTreeMap<String, String>,
-) -> Option<EnsureTimes> {
-    let resolved = arg?;
+) -> Result<Option<EnsureTimes>, TypedError> {
+    let Some(resolved) = arg else {
+        return Ok(None);
+    };
     match resolved {
-        EnsureTimeArg::Explicit { critical, warn } => Some(EnsureTimes { critical, warn }),
+        EnsureTimeArg::Explicit { critical, warn } => Ok(Some(EnsureTimes { critical, warn })),
         EnsureTimeArg::Default => {
-            let env_value = env
-                .get("RUST_TEST_TIME_INTEGRATION")
-                .and_then(|raw| parse_ensure_time_pair(raw));
-            match env_value {
-                Some(EnsureTimeArg::Explicit { critical, warn }) => {
-                    Some(EnsureTimes { critical, warn })
-                }
-                _ => Some(EnsureTimes::integration_defaults()),
-            }
+            let Some(raw) = env.get("RUST_TEST_TIME_INTEGRATION") else {
+                return Ok(Some(EnsureTimes::integration_defaults()));
+            };
+            let Some(EnsureTimeArg::Explicit { critical, warn }) = parse_ensure_time_pair(raw)
+            else {
+                return Err(TypedError::InvalidEnsureTimeEnv);
+            };
+            Ok(Some(EnsureTimes { critical, warn }))
         }
     }
 }
 
-/// Map a `--threads-parallel-hardlimit=<value>` string to a [`HardlimitArg`].
-fn classify_hardlimit(text: &str) -> Option<HardlimitArg> {
+/// Map a `--threads-parallel-hardlimit=<value>` string to a
+/// [`HardlimitArg`]. `none` / `threads` / a positive `<N>` are accepted;
+/// anything else (including `=0` and non-numeric text) is
+/// [`TypedError::InvalidParallelHardlimit`].
+fn classify_hardlimit(text: &str) -> Result<HardlimitArg, TypedError> {
     match text {
-        "none" => Some(HardlimitArg::Disabled),
-        "threads" => Some(HardlimitArg::Threads),
-        _ => text.parse::<usize>().map_or(None, |count| {
-            NonZeroUsize::new(count).map(HardlimitArg::Explicit)
-        }),
+        "none" => Ok(HardlimitArg::Disabled),
+        "threads" => Ok(HardlimitArg::Threads),
+        _ => {
+            let count = text
+                .parse::<usize>()
+                .map_err(|_parse_error| TypedError::InvalidParallelHardlimit)?;
+            NonZeroUsize::new(count)
+                .map(HardlimitArg::Explicit)
+                .ok_or(TypedError::InvalidParallelHardlimit)
+        }
     }
 }
 
@@ -1285,7 +1300,10 @@ fn flag_value<'argv>(
 }
 
 /// Parse a positive `usize` value from one of the `--flag=<n>` /
-/// `--flag <n>` flags. Returns `Some(n)` only when the value is `>= 1`.
+/// `--flag <n>` flags. Returns `Some(n)` only when the value is `>= 1`;
+/// a zero or non-numeric value is [`TypedError::InvalidPositiveUsize`]
+/// (libtest likewise rejects a non-positive `--test-threads` /
+/// `--concurrency-limit` rather than falling through).
 fn parse_positive_usize_flag(
     arg: &str,
     flag_name: &str,
@@ -1298,7 +1316,7 @@ fn parse_positive_usize_flag(
     };
     match value.parse::<usize>() {
         Ok(n) if n > 0 => Ok(Some(n)),
-        Ok(_) | Err(_) => Ok(None),
+        Ok(_) | Err(_) => Err(TypedError::InvalidPositiveUsize),
     }
 }
 
@@ -1306,6 +1324,7 @@ fn parse_positive_usize_flag(
 /// `Some(Duration::from_secs(secs))` for any non-negative integer; an
 /// explicit `0` here is preserved as `Duration::ZERO` (callers that want
 /// "0 means disabled" should use [`parse_optional_duration_secs_flag`]).
+/// A non-numeric value is [`TypedError::InvalidDuration`].
 fn parse_duration_secs_flag(
     arg: &str,
     flag_name: &str,
@@ -1316,9 +1335,10 @@ fn parse_duration_secs_flag(
     let Some(value) = flag_value(arg, flag_name, prefix_eq, argv, i)? else {
         return Ok(None);
     };
-    Ok(value
+    let secs = value
         .parse::<u64>()
-        .map_or(None, |secs| Some(Duration::from_secs(secs))))
+        .map_err(|_parse_error| TypedError::InvalidDuration)?;
+    Ok(Some(Duration::from_secs(secs)))
 }
 
 /// Parse a `--flag=<secs>` / `--flag <secs>` duration flag where `secs == 0`
@@ -1326,8 +1346,9 @@ fn parse_duration_secs_flag(
 ///
 /// Returns [`OptionalDurationParse::Set`] for a non-zero value,
 /// [`OptionalDurationParse::Disabled`] for an explicit `0`, and
-/// [`OptionalDurationParse::NotMatched`] when the flag wasn't matched at all
-/// (or when its value didn't parse as `u64`).
+/// [`OptionalDurationParse::NotMatched`] when the flag wasn't matched at
+/// all. A non-numeric value is [`TypedError::InvalidDuration`] (it is no
+/// longer treated as "not matched" and silently left as a positional).
 fn parse_optional_duration_secs_flag(
     arg: &str,
     flag_name: &str,
@@ -1338,9 +1359,9 @@ fn parse_optional_duration_secs_flag(
     let Some(value) = flag_value(arg, flag_name, prefix_eq, argv, i)? else {
         return Ok(OptionalDurationParse::NotMatched);
     };
-    let Ok(secs) = value.parse::<u64>() else {
-        return Ok(OptionalDurationParse::NotMatched);
-    };
+    let secs = value
+        .parse::<u64>()
+        .map_err(|_parse_error| TypedError::InvalidDuration)?;
     if secs == 0 {
         Ok(OptionalDurationParse::Disabled)
     } else {
@@ -1373,21 +1394,22 @@ fn handle_concurrency_flag(
         argv,
         i,
     )? {
-        if let Some(parsed) = classify_hardlimit(value) {
-            state.hardlimit_arg = parsed;
-        }
+        state.hardlimit_arg = classify_hardlimit(value)?;
         return Ok(true);
     }
     Ok(false)
 }
 
-/// Parse a `ColorMode` from its CLI string spelling, defaulting unknown
-/// values to [`ColorMode::Auto`].
-fn color_mode_from_str(text: &str) -> ColorMode {
+/// Parse a `ColorMode` from its CLI string spelling. Unknown values are a
+/// [`TypedError::InvalidColor`] — mirroring libtest, which rejects an
+/// unrecognised `--color` value ("argument for --color must be auto,
+/// always, or never").
+fn color_mode_from_str(text: &str) -> Result<ColorMode, TypedError> {
     match text {
-        "always" => ColorMode::Always,
-        "never" => ColorMode::Never,
-        _ => ColorMode::Auto,
+        "auto" => Ok(ColorMode::Auto),
+        "always" => Ok(ColorMode::Always),
+        "never" => Ok(ColorMode::Never),
+        _ => Err(TypedError::InvalidColor),
     }
 }
 
@@ -1400,14 +1422,14 @@ fn handle_presentation_flag(
     i: &mut usize,
 ) -> Result<bool, TypedError> {
     if let Some(value) = flag_value(arg, "--color", "--color=", argv, i)? {
-        state.color = color_mode_from_str(value);
+        state.color = color_mode_from_str(value)?;
         return Ok(true);
     }
     if let Some(value) = flag_value(arg, "--format", "--format=", argv, i)? {
-        state.format = if value == "terse" {
-            Format::Terse
-        } else {
-            Format::Pretty
+        state.format = match value {
+            "pretty" => Format::Pretty,
+            "terse" => Format::Terse,
+            _ => return Err(TypedError::InvalidFormat),
         };
         return Ok(true);
     }
@@ -1415,7 +1437,7 @@ fn handle_presentation_flag(
         match value {
             "live" => state.output_mode_explicit = Some(OutputMode::Live),
             "plain" => state.output_mode_explicit = Some(OutputMode::Plain),
-            _ => {}
+            _ => return Err(TypedError::InvalidOutput),
         }
         return Ok(true);
     }
@@ -1452,12 +1474,11 @@ fn handle_presentation_flag(
         return Ok(true);
     }
     if let Some(value) = flag_value(arg, "--shuffle-seed", "--shuffle-seed=", argv, i)? {
-        if let Ok(seed) = value.parse::<u64>() {
-            state.shuffle_seed = Some(seed);
-            state.shuffle = true;
-        }
-        // Garbage value: leave shuffle off, leave seed None — matches
-        // how libtest treats an unparsable seed (silent fallthrough).
+        let seed = value
+            .parse::<u64>()
+            .map_err(|_parse_error| TypedError::InvalidShuffleSeed)?;
+        state.shuffle_seed = Some(seed);
+        state.shuffle = true;
         return Ok(true);
     }
     if arg == "--shuffle" {

@@ -74,7 +74,7 @@ mod config_parser {
     use rudzio::bench::strategy::iteration_increment;
     use rudzio::config::{bump_index, threads_nonzero};
     use rudzio::output::logfile::Writer as LogfileWriter;
-    use rudzio::output::render::status_line_capacity;
+    use rudzio::output::render::{classify_winsize, status_line_capacity};
     use rudzio::runner::filtered_out_count;
     use rudzio::shuffle::permute_with_seed;
 
@@ -127,7 +127,7 @@ mod config_parser {
             threads_nonzero(0),
             Err(TypedError::InvalidThreadCount)
         ));
-        anyhow::ensure!(threads_nonzero(1).map(NonZeroUsize::get) == Ok(1));
+        anyhow::ensure!(matches!(threads_nonzero(1).map(NonZeroUsize::get), Ok(1)));
         Ok(())
     }
 
@@ -137,7 +137,7 @@ mod config_parser {
             bump_index(usize::MAX),
             Err(TypedError::ArgumentIndex)
         ));
-        anyhow::ensure!(bump_index(0) == Ok(1));
+        anyhow::ensure!(matches!(bump_index(0), Ok(1)));
         Ok(())
     }
 
@@ -147,14 +147,14 @@ mod config_parser {
             iteration_increment(usize::MAX),
             Err(TypedError::IterationCount)
         ));
-        anyhow::ensure!(iteration_increment(0) == Ok(1));
+        anyhow::ensure!(matches!(iteration_increment(0), Ok(1)));
         Ok(())
     }
 
     #[rudzio::test]
     fn filtered_out_count_underflows(_ctx: &Test) -> anyhow::Result<()> {
         anyhow::ensure!(matches!(filtered_out_count(1, 2), Err(TypedError::Offset)));
-        anyhow::ensure!(filtered_out_count(5, 3) == Ok(2));
+        anyhow::ensure!(matches!(filtered_out_count(5, 3), Ok(2)));
         Ok(())
     }
 
@@ -164,7 +164,7 @@ mod config_parser {
             status_line_capacity(usize::MAX, 1, 0),
             Err(TypedError::StatusLineCapacityOverflow)
         ));
-        anyhow::ensure!(status_line_capacity(3, 2, 1) == Ok(6));
+        anyhow::ensure!(matches!(status_line_capacity(3, 2, 1), Ok(6)));
         Ok(())
     }
 
@@ -210,24 +210,44 @@ mod config_parser {
     }
 
     #[rudzio::test]
-    fn zero_threads_falls_through_to_available_parallelism(_ctx: &Test) -> anyhow::Result<()> {
-        let cfg = Config::from_argv_and_env(
+    fn zero_threads_is_a_config_error(_ctx: &Test) -> anyhow::Result<()> {
+        let result = Config::from_argv_and_env(
             &argv(&["--test-threads=0"]),
             env_with(Some("0")),
             rudzio::cargo_meta!(),
-        )?;
-        anyhow::ensure!(cfg.threads >= 1);
+        );
+        anyhow::ensure!(
+            matches!(result, Err(TypedError::InvalidPositiveUsize)),
+            "expected InvalidPositiveUsize, got {result:?}",
+        );
         Ok(())
     }
 
     #[rudzio::test]
-    fn garbage_threads_falls_through(_ctx: &Test) -> anyhow::Result<()> {
-        let cfg = Config::from_argv_and_env(
+    fn garbage_threads_is_a_config_error(_ctx: &Test) -> anyhow::Result<()> {
+        let result = Config::from_argv_and_env(
             &argv(&["--test-threads=abc"]),
             env_with(Some("xyz")),
             rudzio::cargo_meta!(),
-        )?;
-        anyhow::ensure!(cfg.threads >= 1);
+        );
+        anyhow::ensure!(
+            matches!(result, Err(TypedError::InvalidPositiveUsize)),
+            "expected InvalidPositiveUsize, got {result:?}",
+        );
+        Ok(())
+    }
+
+    #[rudzio::test]
+    fn garbage_concurrency_limit_is_a_config_error(_ctx: &Test) -> anyhow::Result<()> {
+        let result = Config::from_argv_and_env(
+            &argv(&["--concurrency-limit=nope"]),
+            env_with(None),
+            rudzio::cargo_meta!(),
+        );
+        anyhow::ensure!(
+            matches!(result, Err(TypedError::InvalidPositiveUsize)),
+            "expected InvalidPositiveUsize, got {result:?}",
+        );
         Ok(())
     }
 
@@ -245,12 +265,7 @@ mod config_parser {
     #[rudzio::test]
     fn unknown_flags_are_preserved_in_unparsed(_ctx: &Test) -> anyhow::Result<()> {
         let cfg = Config::from_argv_and_env(
-            &argv(&[
-                "--nocapture",
-                "--color=always",
-                "--test-threads=3",
-                "--format=json",
-            ]),
+            &argv(&["--nocapture", "--color=always", "--test-threads=3"]),
             env_with(None),
             rudzio::cargo_meta!(),
         )?;
@@ -259,6 +274,48 @@ mod config_parser {
             cfg.unparsed.iter().any(|item| item == "--nocapture"),
             "unparsed = {:?}",
             cfg.unparsed,
+        );
+        Ok(())
+    }
+
+    #[rudzio::test]
+    fn unknown_format_is_a_config_error(_ctx: &Test) -> anyhow::Result<()> {
+        let result = Config::from_argv_and_env(
+            &argv(&["--format=json"]),
+            env_with(None),
+            rudzio::cargo_meta!(),
+        );
+        anyhow::ensure!(
+            matches!(result, Err(TypedError::InvalidFormat)),
+            "expected InvalidFormat, got {result:?}",
+        );
+        Ok(())
+    }
+
+    #[rudzio::test]
+    fn unknown_color_is_a_config_error(_ctx: &Test) -> anyhow::Result<()> {
+        let result = Config::from_argv_and_env(
+            &argv(&["--color=sometimes"]),
+            env_with(None),
+            rudzio::cargo_meta!(),
+        );
+        anyhow::ensure!(
+            matches!(result, Err(TypedError::InvalidColor)),
+            "expected InvalidColor, got {result:?}",
+        );
+        Ok(())
+    }
+
+    #[rudzio::test]
+    fn unknown_output_is_a_config_error(_ctx: &Test) -> anyhow::Result<()> {
+        let result = Config::from_argv_and_env(
+            &argv(&["--output=streaming"]),
+            env_with(None),
+            rudzio::cargo_meta!(),
+        );
+        anyhow::ensure!(
+            matches!(result, Err(TypedError::InvalidOutput)),
+            "expected InvalidOutput, got {result:?}",
         );
         Ok(())
     }
@@ -477,17 +534,16 @@ mod config_parser {
     }
 
     #[rudzio::test]
-    fn shuffle_seed_garbage_value_falls_through(_ctx: &Test) -> anyhow::Result<()> {
-        let cfg = Config::from_argv_and_env(
+    fn shuffle_seed_garbage_is_a_config_error(_ctx: &Test) -> anyhow::Result<()> {
+        let result = Config::from_argv_and_env(
             &argv(&["--shuffle-seed=not-a-number", "my_filter"]),
             env_with(None),
             rudzio::cargo_meta!(),
-        )?;
-        anyhow::ensure!(
-            !cfg.shuffle,
-            "garbage shuffle-seed value should not enable shuffle",
         );
-        anyhow::ensure!(cfg.shuffle_seed.is_none());
+        anyhow::ensure!(
+            matches!(result, Err(TypedError::InvalidShuffleSeed)),
+            "expected InvalidShuffleSeed, got {result:?}",
+        );
         Ok(())
     }
 
@@ -694,6 +750,64 @@ mod config_parser {
             matches!(result, Err(TypedError::InvalidEnsureTime)),
             "expected InvalidEnsureTime, got {result:?}",
         );
+        Ok(())
+    }
+
+    #[rudzio::test]
+    fn garbage_integration_time_env_is_a_config_error(_ctx: &Test) -> anyhow::Result<()> {
+        let mut env = env_with(None);
+        let _prev = env.insert(
+            "RUST_TEST_TIME_INTEGRATION".to_owned(),
+            "not-a-pair".to_owned(),
+        );
+        let result =
+            Config::from_argv_and_env(&argv(&["--ensure-time"]), env, rudzio::cargo_meta!());
+        anyhow::ensure!(
+            matches!(result, Err(TypedError::InvalidEnsureTimeEnv)),
+            "expected InvalidEnsureTimeEnv, got {result:?}",
+        );
+        Ok(())
+    }
+
+    #[rudzio::test]
+    fn garbage_timeout_is_a_config_error(_ctx: &Test) -> anyhow::Result<()> {
+        let result = Config::from_argv_and_env(
+            &argv(&["--test-timeout=abc"]),
+            env_with(None),
+            rudzio::cargo_meta!(),
+        );
+        anyhow::ensure!(
+            matches!(result, Err(TypedError::InvalidDuration)),
+            "expected InvalidDuration, got {result:?}",
+        );
+        Ok(())
+    }
+
+    #[rudzio::test]
+    fn garbage_hardlimit_is_a_config_error(_ctx: &Test) -> anyhow::Result<()> {
+        let result = Config::from_argv_and_env(
+            &argv(&["--threads-parallel-hardlimit=bogus"]),
+            env_with(None),
+            rudzio::cargo_meta!(),
+        );
+        anyhow::ensure!(
+            matches!(result, Err(TypedError::InvalidParallelHardlimit)),
+            "expected InvalidParallelHardlimit, got {result:?}",
+        );
+        Ok(())
+    }
+
+    #[rudzio::test]
+    fn zero_winsize_is_no_terminal(_ctx: &Test) -> anyhow::Result<()> {
+        anyhow::ensure!(matches!(
+            classify_winsize(0, 24),
+            Err(TypedError::NoTerminal)
+        ));
+        anyhow::ensure!(matches!(
+            classify_winsize(80, 0),
+            Err(TypedError::NoTerminal)
+        ));
+        anyhow::ensure!(matches!(classify_winsize(80, 24), Ok((80, 24))));
         Ok(())
     }
 
