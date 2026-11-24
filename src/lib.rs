@@ -16,6 +16,12 @@ pub mod suite;
 pub mod test_case;
 pub mod token;
 
+/// Re-exported so the `#[rudzio::suite]`-generated dispatch code can name
+/// [`anyhow::Result`] in its `Result`-returning `run_group` / `run_test`
+/// signatures without requiring the consuming crate to depend on `anyhow`
+/// directly (mirrors the `futures_util` / `tokio_util` re-exports below).
+#[doc(hidden)]
+pub use anyhow;
 /// Re-export of the `async-std` runtime crate. Available whenever the
 /// `runtime-async-std` cargo feature is on; lets downstream tests reach
 /// `async_std::*` items without listing async-std as a separate dev-dep

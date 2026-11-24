@@ -53,8 +53,8 @@ fn main() -> IoResult<()> {
     // regression check would trivially pass.
     let argv: Vec<String> = vec!["fixture".to_owned(), "--output=live".to_owned()];
     let env_snapshot: BTreeMap<String, String> = env::vars().collect();
-    let config = Config::from_argv_and_env(&argv, env_snapshot, cargo_meta!())
-        .map_err(|e| IoError::other(e))?;
+    let config =
+        Config::from_argv_and_env(&argv, env_snapshot, cargo_meta!()).map_err(IoError::other)?;
 
     // Initialise capture. FDs 1 and 2 are now pipe write ends without
     // `FD_CLOEXEC` (`dup2` clears it; the saved originals returned
