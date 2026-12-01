@@ -102,6 +102,14 @@
             pkgs.jq
             pkgs.podman
             pkgs.git
+
+            # Demo GIF generation (`just demo`): asciinema records the
+            # terminal session to a .cast; agg (asciinema-agg) renders it
+            # to assets/demo.gif. Both are needed only to regenerate the
+            # README demo, but live in the devShell so the recipe is
+            # runnable out of the box.
+            pkgs.asciinema
+            pkgs.asciinema-agg
           ];
 
           shellHook = ''

@@ -203,6 +203,48 @@ release-watch:
 release-dry-run:
     cargo package --workspace --exclude rudzio-fixtures --exclude cargo-rudzio-test-helpers
 
+# Publish every workspace crate to crates.io in dependency order — the local
+# stand-in for the `release.yml` "Publish in dep order" step, for when the
+# self-hosted runner is down. A publish is irrevocable, so this refuses to
+# run unless CARGO_REGISTRY_TOKEN is set (the same token the CI runner
+# holds) AND the working tree is clean. Each `cargo publish` also runs that
+# crate's build-time verification before uploading (the per-crate equivalent
+# of `just release-dry-run`).
+#
+# Order is a strict topological sort of the workspace dep graph:
+#   rudzio-macro-internals -> rudzio-macro -> rudzio -> rudzio-migrate -> cargo-rudzio
+# with a 30s sleep between publishes so crates.io's index propagates before
+# the next crate's dep resolution.
+release-publish:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [[ -z "${CARGO_REGISTRY_TOKEN:-}" ]]; then
+        echo "error: CARGO_REGISTRY_TOKEN is not set" >&2
+        echo "       export it (the same token the CI runner holds) before publishing." >&2
+        exit 1
+    fi
+    if ! git diff --quiet; then
+        echo "error: working tree has uncommitted changes — publish is irrevocable, commit first" >&2
+        exit 1
+    fi
+    if ! git diff --cached --quiet; then
+        echo "error: staged changes present — publish is irrevocable, commit first" >&2
+        exit 1
+    fi
+    publish() {
+        local crate="$1"
+        echo "==> cargo publish -p $crate"
+        cargo publish -p "$crate"
+        # Wait for crates.io index propagation so the next crate's dep
+        # resolution sees the just-published version.
+        sleep 30
+    }
+    publish rudzio-macro-internals
+    publish rudzio-macro
+    publish rudzio
+    publish rudzio-migrate
+    publish cargo-rudzio
+
 # Tag current commit and instruct on push, e.g. `just release-tag 0.2.0`
 release-tag VERSION:
     git tag -a "v{{VERSION}}" -m "Release v{{VERSION}}"
