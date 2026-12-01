@@ -245,11 +245,18 @@ release-publish:
     publish rudzio-migrate
     publish cargo-rudzio
 
-# Tag current commit and instruct on push, e.g. `just release-tag 0.2.0`
+# Create the GitHub release for a published tag — the local stand-in for the
+# `softprops/action-gh-release` step in release.yml. e.g. `just release-gh 0.2.0`.
+release-gh VERSION:
+    gh release create "v{{VERSION}}" --generate-notes
+
+# Tag current commit, then publish locally (self-hosted runner is down), e.g.
+# `just release-tag 0.2.0` followed by `just release-publish`.
 release-tag VERSION:
     git tag -a "v{{VERSION}}" -m "Release v{{VERSION}}"
-    @echo "Created tag v{{VERSION}}. Push it to trigger crates.io publish:"
-    @echo "    git push origin v{{VERSION}}"
+    @echo "Created tag v{{VERSION}}. Publish locally with:"
+    @echo "    export CARGO_REGISTRY_TOKEN=..."
+    @echo "    just release-publish"
 
 # --- Demo ---
 
