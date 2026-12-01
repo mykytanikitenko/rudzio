@@ -143,14 +143,20 @@
             # still reports a real git identity instead of `unknown`. The
             # build script honours these over `git rev-parse`.
             export CARGO_RUDZIO_BUILD_GIT_HEAD="${
-              if self ? rev then self.rev
-              else if self ? dirtyRev then self.dirtyRev
-              else ""
+              if self ? rev then
+                self.rev
+              else if self ? dirtyRev then
+                self.dirtyRev
+              else
+                ""
             }"
             export CARGO_RUDZIO_BUILD_GIT_DIRTY="${
-              if self ? rev then "clean"
-              else if self ? dirtyRev then "dirty"
-              else "unknown"
+              if self ? rev then
+                "clean"
+              else if self ? dirtyRev then
+                "dirty"
+              else
+                "unknown"
             }"
 
             # Isolated opencode configuration (use nix-specific config)
@@ -170,7 +176,12 @@
             export ATUIN_DB_DIR="$PWD/.data/atuin"
 
             # Podman/Docker socket for host access (macOS only)
-            ${if isDarwin then ''export DOCKER_HOST="unix://$HOME/.local/share/containers/podman/machine/podman.sock"'' else ""}
+            ${
+              if isDarwin then
+                ''export DOCKER_HOST="unix://$HOME/.local/share/containers/podman/machine/podman.sock"''
+              else
+                ""
+            }
 
             # Start fish shell as default ONLY for interactive shells.
             # `nix develop --command <CMD>` (CI, `just` recipes, scripts)
