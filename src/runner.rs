@@ -97,6 +97,13 @@ struct ModeReporter {
     /// Libtest `--logfile <PATH>` sink. Disabled (no-op) when the user
     /// did not pass the flag or the file failed to open.
     logfile: LogfileWriter,
+    /// Count of `TestOutcome::Benched` outcomes (benchmark cases that
+    /// actually ran through a strategy). Per-test
+    /// [`Self::report_outcome`] runs without the per-thread
+    /// `SuiteSummary` in scope, so the runner folds this atomic into
+    /// the grand-total `TestSummary.measured` after dispatch — same
+    /// pattern as `ensure_time_exceeded` and `test_teardown_failures`.
+    measured: AtomicUsize,
     /// Plain-mode rendering state; `None` when running in live mode.
     plain: Option<PlainState>,
     /// Count of per-test teardown failures (Err or panic). The codegen
@@ -175,6 +182,10 @@ pub struct TestSummary {
     pub hung: usize,
     /// Tests skipped via `#[ignore]`.
     pub ignored: usize,
+    /// Benchmark cases actually measured (dispatched through a strategy).
+    /// Distinct from [`Self::passed`]: a successful benchmark is counted
+    /// in both, but `measured` reflects only benchmark cases.
+    pub measured: usize,
     /// Tests that panicked.
     pub panicked: usize,
     /// Tests that passed.
@@ -217,6 +228,7 @@ impl ModeReporter {
                 ensure_time: config.ensure_time,
                 ensure_time_exceeded: AtomicUsize::new(0),
                 logfile,
+                measured: AtomicUsize::new(0),
                 plain: Some(PlainState {
                     failures: Mutex::new(Vec::new()),
                     fmt: config.format,
@@ -228,6 +240,7 @@ impl ModeReporter {
                 ensure_time: config.ensure_time,
                 ensure_time_exceeded: AtomicUsize::new(0),
                 logfile,
+                measured: AtomicUsize::new(0),
                 plain: None,
                 test_teardown_failures: AtomicUsize::new(0),
             },
@@ -357,6 +370,13 @@ impl SuiteReporter for ModeReporter {
             let qualified = qualified_test_name(token.module_path, token.name);
             self.logfile
                 .write_line(Self::logfile_status_for(&outcome), &qualified);
+        }
+        // A benchmark case that actually ran counts toward the plain-mode
+        // `measured` total regardless of whether its report was clean —
+        // mirroring the live-mode drawer's `benched` counter (which is
+        // incremented for every `TestOutcome::Benched`).
+        if matches!(&outcome, TestOutcome::Benched { .. }) {
+            let _prev = self.measured.fetch_add(1, Ordering::Relaxed);
         }
         if let (Some(thresholds), TestOutcome::Passed { elapsed }) = (self.ensure_time, &outcome)
             && let Some(level) = thresholds.violation(*elapsed)
@@ -707,6 +727,7 @@ impl TestSummary {
             failed: sum(self.failed, other.failed)?,
             hung: sum(self.hung, other.hung)?,
             ignored: sum(self.ignored, other.ignored)?,
+            measured: sum(self.measured, other.measured)?,
             panicked: sum(self.panicked, other.panicked)?,
             passed: sum(self.passed, other.passed)?,
             timed_out: sum(self.timed_out, other.timed_out)?,
@@ -724,6 +745,7 @@ impl TestSummary {
             failed: 0,
             hung: 0,
             ignored: 0,
+            measured: 0,
             panicked: 0,
             passed: 0,
             timed_out: 0,
@@ -742,6 +764,7 @@ impl From<SuiteSummary> for TestSummary {
             failed: summary.failed,
             hung: summary.hung,
             ignored: summary.ignored,
+            measured: 0,
             panicked: summary.panicked,
             passed: summary.passed,
             timed_out: summary.timed_out,
@@ -1199,7 +1222,7 @@ fn print_plain_summary(
     let elapsed_text = fmt_duration(elapsed)?;
     write_stdout(&format!(
         "test result: {}. {} passed; {} failed; {} panicked; {} timed out; \
-         {} cancelled; {} ignored; {} teardown failed; 0 measured; {} total; \
+         {} cancelled; {} ignored; {} teardown failed; {} measured; {} total; \
          {} filtered out; finished in {elapsed_text}\n",
         result_label,
         grand_total.passed,
@@ -1209,6 +1232,7 @@ fn print_plain_summary(
         grand_total.cancelled,
         grand_total.ignored,
         grand_total.teardown_failures,
+        grand_total.measured,
         grand_total.total,
         filtered_out,
     ));
@@ -1553,6 +1577,7 @@ fn run_with_config(mut config: Config) -> anyhow::Result<ExitCode> {
         .merge(TestSummary {
             teardown_failures: reporter.test_teardown_failures.load(Ordering::Relaxed),
             ensure_time_exceeded: reporter.ensure_time_exceeded.load(Ordering::Relaxed),
+            measured: reporter.measured.load(Ordering::Relaxed),
             ..TestSummary::zero()
         })
         .map_err(|error| anyhow::anyhow!("summary merge failed: {error:#}"))?;

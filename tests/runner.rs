@@ -1789,6 +1789,38 @@ mod config_parser {
         );
         Ok(())
     }
+
+    /// B10. `TestSummary` carries a `measured` counter for benchmark
+    /// cases. `zero()` must initialise it to 0 like every other counter,
+    /// and `merge` must sum it across suites — the runner folds the
+    /// per-run `measured` atomic into the grand total through `merge`.
+    #[rudzio::test]
+    fn test_summary_zero_initialises_measured_to_zero(_ctx: &Test) -> anyhow::Result<()> {
+        let zero = TestSummary::zero();
+        anyhow::ensure!(
+            zero.measured == 0,
+            "zero() must give measured=0, got {}",
+            zero.measured,
+        );
+        Ok(())
+    }
+
+    #[rudzio::test]
+    fn test_summary_merge_includes_measured(_ctx: &Test) -> anyhow::Result<()> {
+        let mut left = TestSummary::zero();
+        left.measured = 3;
+        left.total = 3;
+        let mut right = TestSummary::zero();
+        right.measured = 4;
+        right.total = 4;
+        let merged = left.merge(right)?;
+        anyhow::ensure!(
+            merged.measured == 7,
+            "TestSummary::merge must sum measured counters, got {}",
+            merged.measured,
+        );
+        Ok(())
+    }
 }
 
 /// Strategy-level smoke tests dogfooded across every runtime rudzio
