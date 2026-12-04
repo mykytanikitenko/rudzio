@@ -21,14 +21,14 @@
 //! The [`crate::bin!`] macro papers over all three layouts:
 //!
 //! 1. `option_env!(concat!("CARGO_BIN_EXE_", <name>))` at compile time
-//!    — hits for integration tests (cargo populates) and for any crate
-//!    whose `build.rs` ran [`crate::build::expose_bins`] /
-//!    [`crate::build::expose_self_bins`] (they emit the same env var).
+//!    — hits for `tests/*.rs` integration tests, where cargo populates
+//!    the env var automatically.
 //! 2. Runtime walk from `std::env::current_exe()` up past `deps/` to
-//!    `target/<profile>/<bin>` — hits for `cargo test --lib` with a
-//!    bin already built by `cargo build --bins`.
+//!    `target/<profile>/<bin>` — hits for shared-runner and
+//!    `cargo test --lib` layouts with the bin already built by
+//!    `cargo build --bins`.
 //! 3. If neither resolves, panic with a message that tells the user
-//!    exactly which fix applies (pre-build, or add `build.rs`).
+//!    exactly which fix applies (`cargo build --bins` before the tests).
 
 use std::env;
 use std::error::Error;
@@ -44,11 +44,9 @@ use std::path::PathBuf;
 /// `CARGO_BIN_EXE_*` for on its own:
 ///
 /// - **Shared runner** — an aggregator crate hosting tests that spawn
-///   another crate's bins. Requires [`crate::build::expose_bins`] in
-///   the aggregator's `build.rs`.
+///   another crate's bins; pre-build with `cargo build --bins`.
 /// - **`cargo test --lib`** — `#[cfg(test)] #[rudzio::main]` in
-///   `src/lib.rs`. Either add [`crate::build::expose_self_bins`] to the
-///   crate's `build.rs`, or pre-build with `cargo build --bins`.
+///   `src/lib.rs`. Pre-build with `cargo build --bins`.
 ///
 /// Resolution chain:
 ///
@@ -149,12 +147,10 @@ pub fn __resolve_at_runtime(bin_name: &str) -> Result<PathBuf, NotFound> {
         message: format!(
             "rudzio::bin!(\"{bin_name}\"): no binary at `{}`. \
              `CARGO_BIN_EXE_{bin_name}` wasn't set at compile time and the \
-             bin isn't built in the expected target subdirectory. Either \
-             run `cargo build --bins` before the tests, or add a \
-             `build.rs` to this crate with \
-             `rudzio::build::expose_self_bins()?` so the bin is produced \
-             (and wired up via `CARGO_BIN_EXE_*`) as part of the \
-             test-binary build.",
+             bin isn't built in the expected target subdirectory. Run \
+             `cargo build --bins` before the tests so the bin is produced \
+             in the `target/<profile>/` directory the runtime fallback \
+             searches.",
             candidate.display()
         ),
     })

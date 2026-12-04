@@ -19,6 +19,13 @@ autotests = false
 # standalone nested workspace with its own incompatible lint table.
 exclude = ["example-projects/record-processor"]
 
+# docs.rs builds with every feature enabled so the generated docs cover
+# all runtime adapters. Features are otherwise all off by default, so the
+# default docs.rs build would document none of them (and would trip
+# broken intra-doc links into feature-gated items).
+[package.metadata.docs.rs]
+all-features = true
+
 [dependencies]
 # Error chains for runtime-internal fallible paths (renderer UTF-8
 # decoding, future Result-cleanup phases — see PLAN.md M-2). Kept in

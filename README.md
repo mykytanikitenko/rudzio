@@ -69,8 +69,6 @@ All off by default — pick what you need:
 - `runtime-futures` — `rudzio::runtime::futures::ThreadPool` on top of
   `futures::executor::ThreadPool`. Dispatches each test onto an OS thread
   from the pool, which is the closest analogue to libtest's parallelism.
-- `build` — `rudzio::build::expose_bins` / `expose_self_bins` helpers for
-  build scripts (see "Spawning bins from tests" below).
 
 The three `runtime-tokio-*` features are independent.
 
@@ -435,6 +433,23 @@ exclude = ["tests/compile.rs"]
 
 Paths are resolved relative to the member's manifest directory.
 
+### Activating feature-gated tests
+
+Integration tests gated behind a member feature
+(`#[cfg(feature = "integration")]` in `src/lib.rs` or `tests/*.rs`) are
+invisible to the aggregator unless that feature is on when the bridge
+crate compiles. List those features in `[package.metadata.rudzio].features`
+so `cargo rudzio test` folds them into the bridge's `default` set:
+
+```toml
+[package.metadata.rudzio]
+features = ["integration", "e2e"]
+```
+
+`features` must be an array of strings (a non-array value is a hard error
+at aggregator-generation time, matching `exclude`). Omit the key when no
+test-only feature gating is in play.
+
 ### Feature unification
 
 Cargo unifies features across every workspace member's deps. The
@@ -669,61 +684,13 @@ Resolution chain:
 
 1. `option_env!(concat!("CARGO_BIN_EXE_", <name>))` at compile time.
    Cargo populates this automatically for `tests/*.rs` integration tests
-   of the crate that declares the `[[bin]]`; rudzio's `expose_bins` /
-   `expose_self_bins` build-script helpers populate it for shared-
-   aggregator and `cargo test --lib` layouts.
+   of the crate that declares the `[[bin]]`.
 2. Runtime walk from `std::env::current_exe()` to
    `target/<profile>/<name>` if step 1 missed. Covers the
-   `cargo test --lib` layout when the user pre-builds with
-   `cargo build --bins` instead of adding a build script.
-3. Panic naming the bin and pointing at the two fixes (pre-build, or add
-   `build.rs` with `expose_self_bins`) if both miss.
-
-### Aggregating tests that spawn `[[bin]]` targets
-
-Tests `#[path]`-included into an aggregator crate lose access to
-`CARGO_BIN_EXE_<name>`: cargo only populates those for integration tests
-of the crate that declares the `[[bin]]`.
-
-Rudzio ships `rudzio::build::expose_bins` (behind the `build` feature) for
-this. The auto-generated aggregator's `build.rs` calls the equivalent
-for you; if you hand-roll, call it once from your aggregator's `build.rs`:
-
-```toml
-# my-runner/Cargo.toml
-[dependencies]
-my-bin-crate = { path = "../my-bin-crate" }
-
-[build-dependencies]
-rudzio = { version = "0.1", default-features = false, features = ["build"] }
-```
-
-```rust
-// my-runner/build.rs
-fn main() -> Result<(), rudzio::build::Error> {
-    rudzio::build::expose_bins("my-bin-crate")
-}
-```
-
-The build script reads `cargo metadata` for `my-bin-crate`, runs
-`cargo build --bins -p my-bin-crate` with a dedicated target dir
-(`$OUT_DIR/rudzio-bin-cache`, so there's no lock contention with the outer
-cargo), and emits `cargo:rustc-env=CARGO_BIN_EXE_<name>=<abs path>` for
-each bin. `rudzio::bin!("<name>")` call sites in the `#[path]`-included
-tests resolve via step 1 of the chain.
-
-For the "this crate's bins for its own `cargo test --lib` runner" case,
-use `rudzio::build::expose_self_bins()` — it reads `CARGO_PKG_NAME` and
-delegates to `expose_bins`.
-
-A re-entry sentinel (`__RUDZIO_EXPOSE_BINS_ACTIVE`, set on every nested
-cargo) breaks the recursion that would otherwise happen when the nested
-`cargo build --bins -p <self>` re-runs the same build script.
-
-Dep requirement: the bin crate must have a lib target (even empty
-`src/lib.rs`) so cargo accepts it as a regular dep. Missing env var,
-missing package in metadata, missing bin, nested build failure → build
-script errors with an explicit message.
+   shared-aggregator and `cargo test --lib` layouts, provided the bin has
+   already been built with `cargo build --bins`.
+3. Panic naming the bin and pointing at the fix (`cargo build --bins`)
+   if both miss.
 
 ## Borrowing from the `Suite` (HRTB asymmetry)
 

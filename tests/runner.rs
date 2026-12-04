@@ -1972,10 +1972,6 @@ mod bin_resolver {
             msg.contains("cargo build --bins"),
             "error should point at `cargo build --bins` as a fix; got: {msg}",
         );
-        anyhow::ensure!(
-            msg.contains("expose_self_bins"),
-            "error should point at `expose_self_bins` as a fix; got: {msg}",
-        );
         Ok(())
     }
 }
