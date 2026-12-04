@@ -7,6 +7,8 @@
 //! intent obvious at a glance in the file listing.
 
 // TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::fs;
 // TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
@@ -17,6 +19,7 @@ use rudzio::common::context::{Suite, Test};
 #[cfg(any(test, rudzio_test))]
 use rudzio::runtime::futures::ThreadPool;
 #[cfg(all(any(test, rudzio_test), any(target_os = "linux", target_os = "macos"),))]
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::monoio;
 #[cfg(any(test, rudzio_test))]
 // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
@@ -52,6 +55,8 @@ impl Outcome {
 
 /// The path a backup of `original` would live at — i.e., `original`
 /// with [`SUFFIX`] appended.
+// TODO(lint/no-to-string): owned-string conversion via `original.as_os_str().to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+// TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
 #[inline]
 #[must_use]
 pub fn path_for(original: &Path) -> PathBuf {
@@ -70,6 +75,7 @@ pub fn path_for(original: &Path) -> PathBuf {
 /// dirty tree with leftover backups from a prior run are already
 /// blocked by preflight, so getting here implies the user deliberately
 /// kept the old backup).
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 ///
 /// # Errors
 ///

@@ -22,6 +22,7 @@ use crate::suite::{RuntimeGroupKey, RuntimeGroupOwner, TestRunFn};
 pub struct Token {
     /// Source file path, used to sort tests into stable source order.
     // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     pub file: &'static str,
     /// `true` when the test was declared with
     /// `#[rudzio::test(benchmark = ...)]`. Runner-level filter: in
@@ -29,6 +30,7 @@ pub struct Token {
     /// tests before dispatch; in [`crate::config::BenchMode::Full`] mode
     /// the dispatch fn runs them through their strategy.
     pub has_benchmark: bool,
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     /// Reason string supplied via `#[ignore = "…"]`; empty when none.
     // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     pub ignore_reason: &'static str,
@@ -46,10 +48,12 @@ pub struct Token {
     /// joins the result with [`Self::name`] via
     /// [`qualified_test_name`](crate::qualified_test_name) for display,
     /// and the positional-filter / `--skip` substring-match runs against
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     /// that same display form — so any fragment a user can copy out of
     /// the runner's output is a valid filter.
     // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     pub module_path: &'static str,
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     /// Source-level test function name (the `fn` identifier, not the
     /// fully-qualified path). Joined with [`Self::module_path`] to form
     /// the display label.
@@ -62,6 +66,7 @@ pub struct Token {
     pub runtime_group_key: RuntimeGroupKey,
     /// Pointer to a [`RuntimeGroupOwner`] for this `(R, S)` pair. Multiple
     /// tokens with the same `runtime_group_key` may carry distinct (but
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     /// functionally equivalent) owner pointers; the runner picks any one.
     /// The runtime's display name comes from
     /// [`Runtime::name`](crate::runtime::Runtime::name), available only
@@ -73,10 +78,12 @@ pub struct Token {
 /// Source-location metadata block — file, line, module path, and test
 /// fn name. Bundled so [`Token::new`] takes one struct instead of
 /// four positional args, sidestepping `clippy::too_many_arguments`.
+// TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
 #[derive(Clone, Copy, Debug)]
 #[doc(hidden)]
 #[non_exhaustive]
 pub struct Source {
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     /// See [`Token::file`].
     // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     pub file: &'static str,
@@ -87,10 +94,14 @@ pub struct Source {
     pub module_path: &'static str,
     /// See [`Token::name`].
     // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
+    // TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
     pub name: &'static str,
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
 }
 
+// TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
 impl Source {
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     /// Pack the four source-location fields. Macro-only.
     #[doc(hidden)]
     #[inline]
@@ -110,6 +121,7 @@ impl Source {
             line,
             module_path,
             name,
+            // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         }
     }
 }
@@ -120,6 +132,8 @@ impl Source {
 #[non_exhaustive]
 pub struct Attrs {
     /// See [`Token::has_benchmark`].
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
+    // TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
     pub has_benchmark: bool,
     /// See [`Token::ignore_reason`].
     // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
@@ -140,6 +154,7 @@ impl Attrs {
             has_benchmark,
             ignore_reason,
             ignored,
+            // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         }
     }
 }
@@ -148,9 +163,11 @@ impl Attrs {
 /// and the per-test dispatch fn pointer.
 #[derive(Clone, Copy)]
 #[doc(hidden)]
+// TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
 #[non_exhaustive]
 pub struct Dispatch {
     /// See [`Token::run_test`].
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     pub run_test: TestRunFn,
     /// See [`Token::runtime_group_key`].
     pub runtime_group_key: RuntimeGroupKey,
@@ -161,6 +178,7 @@ pub struct Dispatch {
 
 impl Dispatch {
     /// Pack the three dispatch fields. Macro-only.
+    // TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
     #[doc(hidden)]
     #[inline]
     #[must_use]
@@ -177,6 +195,7 @@ impl Dispatch {
             runtime_group_owner,
         }
     }
+    // TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
 }
 
 // TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
@@ -209,6 +228,7 @@ impl Token {
             ignore_reason,
             ignored,
         } = attrs;
+        // TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
         let Dispatch {
             run_test,
             runtime_group_key,

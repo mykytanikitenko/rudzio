@@ -21,8 +21,10 @@ use rudzio::Config;
 use rudzio::context;
 use rudzio::runtime::Runtime;
 // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::Multithread;
 use rudzio::tokio_util::sync::CancellationToken;
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::tokio_util::task::TaskTracker;
 // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use tokio::time::sleep;
@@ -54,6 +56,7 @@ where
     rt: &'test_context R,
     /// Suite-shared task tracker (cloned from the suite).
     tracker: TaskTracker,
+    // TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
 }
 
 // TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
@@ -63,6 +66,7 @@ where
 {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("BgPanicSuite").finish_non_exhaustive()
+        // TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
     }
 }
 
@@ -88,6 +92,7 @@ where
     where
         Self: 'test_context;
 
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     fn cancel_token(&self) -> &CancellationToken {
         &self.cancel
     }
@@ -115,11 +120,13 @@ where
         rt: &'suite_context R,
         cancel: CancellationToken,
         _config: &'suite_context Config,
+        // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     ) -> Result<Self, Self::SetupError> {
         // Spawn a thread that panics. The setup future returns Ok
         // before the panic — the panic happens on a thread we don't
         // own, so our `catch_unwind` around setup never sees it.
         // Without the safety net, the test summary would say `0 failed`.
+        // TODO(lint/panic-macros): `panic!` panics or aborts the program. Return a `Result` and propagate the error with `?` instead.
         // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
         #[expect(
             clippy::panic,
@@ -132,6 +139,7 @@ where
         // Brief sleep so the spawned thread reliably panics before the
         // runner reaches its end-of-run bg-panic check.
         sleep(Duration::from_millis(100)).await;
+        // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
         Ok(Self {
             cancel: cancel.child_token(),
             rt,
@@ -162,6 +170,7 @@ where
         &self.cancel
     }
 
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     fn config(&self) -> &Config {
         self.config
     }
@@ -185,6 +194,7 @@ where
 
 #[rudzio::suite([
     (
+        // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
         runtime = Multithread::new,
         suite = BgPanicSuite,
         test = TrivialTest,
@@ -199,6 +209,7 @@ mod tests {
         clippy::unnecessary_wraps,
         reason = "this fixture asserts the test body completes successfully despite a background-thread panic in Suite::setup; the framework requires the test fn signature to return anyhow::Result<()>"
     )]
+    // TODO(lint/shared-error-types): error type `()` is returned by 122 functions; give each function its own error type and wrap shared causes as variants
     fn body_passes_despite_bg_panic(_ctx: &TrivialTest) -> anyhow::Result<()> {
         Ok(())
     }

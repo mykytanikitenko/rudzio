@@ -4,7 +4,10 @@
 //! AND a `#[cfg(test)] mod tests` with real tests. The tool must
 //! preserve the verbatim impl untouched and still migrate the tests.
 // TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
+// TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
 pub struct MockGenerator;
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
 #[allow(dead_code)]
 // TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
@@ -20,6 +23,7 @@ pub fn add(a: i32, b: i32) -> i32 {
     [(
         runtime = ::rudzio::runtime::tokio::Multithread::new,
         suite = ::rudzio::common::context::Suite,
+        // TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
         test = ::rudzio::common::context::Test,
     ),
     ]
@@ -30,6 +34,7 @@ mod tests {
     /* pre-migration (rudzio-migrate):
     #[test]
     fn sums_correctly() {
+        // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert_eq!(add(1, 2), 3);
     }
     */
@@ -40,11 +45,13 @@ mod tests {
     }
     /* pre-migration (rudzio-migrate):
     #[test]
+    // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
     fn sums_zero() {
         assert_eq!(add(0, 0), 0);
     }
     */
     #[::rudzio::test]
+    // TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
     async fn sums_zero() {
         // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert_eq!(add(0, 0), 0);

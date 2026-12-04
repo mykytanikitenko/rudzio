@@ -5,6 +5,7 @@ use rudzio::runtime::futures::ThreadPool;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 use rudzio::runtime::monoio;
 // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::{CurrentThread, Local, Multithread};
 use rudzio::runtime::{async_std, compio, embassy, smol};
 
@@ -23,6 +24,7 @@ use rudzio::runtime::{async_std, compio, embassy, smol};
 mod tests {
     use rudzio::common::context::Test;
 
+    // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     #[rudzio::test]
     // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     #[expect(
@@ -39,6 +41,7 @@ mod tests {
     /// an inner attribute (`#![expect(...)]`) inside the mod body
     /// must compile cleanly. Pre-fix the macro splatted the inner
     /// attr to the call site, producing
+    // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     /// `error: an inner attribute is not permitted in this context`.
     #[rudzio::test]
     // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
@@ -51,6 +54,7 @@ mod tests {
         cases.pass("tests/fixtures/inner_attr_in_suite_mod.rs");
         Ok(())
     }
+    // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
 
     /// Bug #15 defensive: `#![allow(...)]` inner attribute kind.
     #[rudzio::test]
@@ -63,6 +67,7 @@ mod tests {
         let cases = trybuild::TestCases::new();
         cases.pass("tests/fixtures/inner_attr_allow.rs");
         Ok(())
+        // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     }
 
     /// Bug #15 defensive: `#![warn(...)]` inner attribute kind.
@@ -77,6 +82,7 @@ mod tests {
         cases.pass("tests/fixtures/inner_attr_warn.rs");
         Ok(())
     }
+    // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
 
     /// Bug #15 defensive: `#![deny(...)]` inner attribute kind. The
     /// fixture body does NOT trigger the chosen lint, so the test
@@ -90,6 +96,7 @@ mod tests {
     fn inner_attr_deny_compiles(_ctx: &Test) -> anyhow::Result<()> {
         let cases = trybuild::TestCases::new();
         cases.pass("tests/fixtures/inner_attr_deny.rs");
+        // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
         Ok(())
     }
 
@@ -103,6 +110,7 @@ mod tests {
     )]
     fn inner_attr_cfg_attr_compiles(_ctx: &Test) -> anyhow::Result<()> {
         let cases = trybuild::TestCases::new();
+        // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
         cases.pass("tests/fixtures/inner_attr_cfg_attr.rs");
         Ok(())
     }
@@ -116,6 +124,7 @@ mod tests {
         reason = "this fixture drives trybuild compile-pass assertions; the framework requires the test fn signature to return anyhow::Result<()>"
     )]
     fn inner_attr_tool_compiles(_ctx: &Test) -> anyhow::Result<()> {
+        // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
         let cases = trybuild::TestCases::new();
         cases.pass("tests/fixtures/inner_attr_tool.rs");
         Ok(())
@@ -129,6 +138,7 @@ mod tests {
         clippy::unnecessary_wraps,
         reason = "this fixture drives trybuild compile-pass assertions; the framework requires the test fn signature to return anyhow::Result<()>"
     )]
+    // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     fn inner_doc_comment_compiles(_ctx: &Test) -> anyhow::Result<()> {
         let cases = trybuild::TestCases::new();
         cases.pass("tests/fixtures/inner_doc_comment.rs");
@@ -143,6 +153,7 @@ mod tests {
         clippy::unnecessary_wraps,
         reason = "this fixture drives trybuild compile-pass assertions; the framework requires the test fn signature to return anyhow::Result<()>"
     )]
+    // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     fn inner_attr_multiple_consecutive_compiles(_ctx: &Test) -> anyhow::Result<()> {
         let cases = trybuild::TestCases::new();
         cases.pass("tests/fixtures/inner_attr_multiple_consecutive.rs");
@@ -157,6 +168,7 @@ mod tests {
     #[expect(
         clippy::unnecessary_wraps,
         reason = "this fixture drives trybuild compile-pass assertions; the framework requires the test fn signature to return anyhow::Result<()>"
+    // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     )]
     fn inner_attr_mixed_outer_and_inner_compiles(_ctx: &Test) -> anyhow::Result<()> {
         let cases = trybuild::TestCases::new();
@@ -171,6 +183,7 @@ mod tests {
     // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     #[expect(
         clippy::unnecessary_wraps,
+        // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
         reason = "this fixture drives trybuild compile-pass assertions; the framework requires the test fn signature to return anyhow::Result<()>"
     )]
     fn inner_attr_with_cfg_gated_runtime_configs_compiles(_ctx: &Test) -> anyhow::Result<()> {
@@ -188,6 +201,7 @@ mod tests {
         clippy::unnecessary_wraps,
         reason = "this fixture drives trybuild compile-pass assertions; the framework requires the test fn signature to return anyhow::Result<()>"
     )]
+    // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     fn inner_attr_with_outer_attrs_on_items_compiles(_ctx: &Test) -> anyhow::Result<()> {
         let cases = trybuild::TestCases::new();
         cases.pass("tests/fixtures/inner_attr_with_outer_attrs_on_items.rs");
@@ -205,6 +219,7 @@ mod tests {
     #[expect(
         clippy::unnecessary_wraps,
         reason = "this fixture drives trybuild compile-pass assertions; the framework requires the test fn signature to return anyhow::Result<()>"
+    // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     )]
     fn inner_attr_behavioral_allow_suppresses_outer_deny_compiles(
         _ctx: &Test,

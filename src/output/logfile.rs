@@ -17,6 +17,8 @@
 //! independent of whether the side-channel log was writable.
 
 // TODO(lint/no-std-fs): forbidden `use std::fs::{File, OpenOptions};`; use `compio::fs` instead
+// TODO(lint/no-std-fs): forbidden `use std::fs::{File, OpenOptions};`; use `compio::fs` instead
+// TODO(lint/no-std-io): forbidden `use std::io::{BufWriter, Write as _};`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::fs::{File, OpenOptions};
 // TODO(lint/no-std-io): forbidden `use std::io::{BufWriter, Write as _};`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io::{BufWriter, Write as _};
@@ -36,6 +38,7 @@ pub struct Writer {
 impl Writer {
     /// Flush buffered output to the underlying file. Called at run end
     /// from the runner so a buffered tail is not lost when the process
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     /// exits.
     #[inline]
     // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
@@ -64,8 +67,10 @@ impl Writer {
     /// [`TypedError::LogfileOpen`].
     ///
     /// # Errors
+    // TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
     ///
     /// [`TypedError::LogfileOpen`] when the file cannot be opened.
+    // TODO(lint/hand-written-fallback): hand-rolled `None` fallback silently substitutes a value where the missing case must propagate as a typed error (return `Err`, `bail!`, or use `?`)
     #[inline]
     // TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
     pub fn open(requested: Option<&Path>) -> Result<Self, TypedError> {

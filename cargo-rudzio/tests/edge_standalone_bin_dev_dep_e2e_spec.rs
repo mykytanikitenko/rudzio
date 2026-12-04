@@ -25,6 +25,8 @@
 use std::collections::BTreeMap;
 use std::env;
 // TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::fs;
 // TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
@@ -32,6 +34,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 use anyhow::Context as _;
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use cargo_rudzio_test_helpers::ANYHOW_VERSION;
 use cargo_rudzio_test_helpers::{IsolatedCargoSuite, IsolatedCargoTest};
 // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
@@ -117,6 +120,7 @@ mod tests {
 #[rudzio::main]
 fn main() {}
 ";
+// TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
 
 /// Repo root = parent of `cargo-rudzio/`. Fixtures point their `rudzio`
 /// workspace dependency here so they exercise the in-tree code.
@@ -135,8 +139,10 @@ fn workspace_manifest(rudzio: &Path, members: &str) -> String {
          rudzio = {{ path = \"{rudzio}\", features = [\"common\", \"runtime-tokio-multi-thread\"] }}\n\
          anyhow = \"={ANYHOW_VERSION}\"\n",
         rudzio = rudzio.display(),
+    // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
     )
 }
+// TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 
 /// Materialise the workspace root manifest.
 // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
@@ -150,12 +156,16 @@ fn write_workspace(root: &Path, members: &str) -> io::Result<()> {
 /// Member `a` manifest. `foo_helpers_in_dev` places `foo-helpers` in
 /// `[dev-dependencies]` (DEV-only) vs `[dependencies]` (REGULAR).
 /// `anyhow` is ALWAYS a regular dep because the standalone bin source's
+// TODO(lint/no-to-string): owned-string conversion via `"anyhow = { workspace = true }\n".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+// TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
 /// `#[rudzio::test]` bodies return `anyhow::Result` and plain
 /// `cargo build --bin` links only regular deps.
 fn member_a_manifest(foo_helpers_in_dev: bool) -> String {
     let foo_helpers_line = "foo-helpers = { path = \"../foo-helpers\" }\n";
     let (dependencies, dev_dependencies) = if foo_helpers_in_dev {
         (
+            // TODO(lint/no-to-string): owned-string conversion via `"rudzio = { workspace = true }\n".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             // TODO(lint/no-to-string): owned-string conversion via `"anyhow = { workspace = true }\n".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
             // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             "anyhow = { workspace = true }\n".to_owned(),
@@ -181,6 +191,7 @@ fn member_a_manifest(foo_helpers_in_dev: bool) -> String {
          name = \"runner\"\n\
          path = \"src/bin/runner.rs\"\n\
          test = false\n\
+         // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
          \n\
          [dependencies]\n\
          {dependencies}\
@@ -190,6 +201,7 @@ fn member_a_manifest(foo_helpers_in_dev: bool) -> String {
     )
 }
 
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 /// Write the `foo-helpers` sibling crate at `root/foo-helpers`.
 // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn write_foo_helpers(root: &Path) -> io::Result<()> {
@@ -203,15 +215,18 @@ fn write_foo_helpers(root: &Path) -> io::Result<()> {
 /// Write member `a` at `root/a` with a `src/bin/runner.rs` standalone bin.
 // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn write_member_a(root: &Path, foo_helpers_in_dev: bool, bin_source: &str) -> io::Result<()> {
+    // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
     let dir = root.join("a");
     fs::create_dir_all(dir.join("src").join("bin"))?;
     fs::write(
+        // TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
         dir.join("Cargo.toml"),
         member_a_manifest(foo_helpers_in_dev),
     )?;
     fs::write(dir.join("src").join("bin").join("runner.rs"), bin_source)?;
     Ok(())
 }
+// TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
 
 /// Spawn `cargo rudzio test` (via the fresh binary) from `root` against
 /// the isolated cargo env.
@@ -267,6 +282,9 @@ fn find_aggregator_dir(cargo_target_dir: &Path) -> anyhow::Result<PathBuf> {
 }
 
 /// Parse a manifest's top-level `[dependencies]` (and target-cfg
+// TODO(lint/no-to-string): owned-string conversion via `rest.trim().to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+// TODO(lint/no-to-string): owned-string conversion via `name.trim().to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+// TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
 /// `.dependencies`) into a map keyed by dep name → inline-table body.
 fn read_dependencies_section(path: &Path) -> anyhow::Result<BTreeMap<String, String>> {
     let text = fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;

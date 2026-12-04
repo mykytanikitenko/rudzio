@@ -19,6 +19,7 @@ mod tests {
     #[::rudzio::test]
     async fn sums() {
         // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
+        // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert_eq!(add(1, 2), 3);
     }
 }

@@ -3,7 +3,10 @@
 //! `#[rudzio::suite]` module driven by a tokio multi-thread runtime.
 
 // TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-io): forbidden `use std::io::Read as _;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::fs;
+// TODO(lint/no-std-io): forbidden `use std::io::Result as IoResult;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 // TODO(lint/no-std-io): forbidden `use std::io::Read as _;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io::Read as _;
 // TODO(lint/no-std-io): forbidden `use std::io::Result as IoResult;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
@@ -17,6 +20,7 @@ use anyhow::Context as _;
 use cargo_rudzio_test_helpers::{RunSummary, assert_exact_test_names, assert_summary};
 use rudzio::common::context::Suite;
 use rudzio::common::context::Test;
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::futures::ThreadPool;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 use rudzio::runtime::monoio;
@@ -39,6 +43,7 @@ struct LogPathGuard {
 impl Drop for LogPathGuard {
     fn drop(&mut self) {
         let _unused = fs::remove_file(&self.path);
+        // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     }
 }
 
@@ -217,6 +222,8 @@ fn run_serial_with_args(exe: &str, args: &[&str]) -> anyhow::Result<Output> {
         .with_context(|| format!("failed to spawn {exe}"))
 }
 
+// TODO(lint/no-to-string): owned-string conversion via `threads.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+// TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
 /// Run the fixture binary at `exe` with `RUST_TEST_THREADS=threads` so
 /// the runner dispatches up to `threads` tests concurrently.
 fn run_parallel(exe: &str, threads: u32) -> anyhow::Result<Output> {
@@ -2461,6 +2468,7 @@ mod tests {
     (runtime = compio::Runtime::new, suite = Suite, test = Test),
     (runtime = embassy::Runtime::new, suite = Suite, test = Test),
     (runtime = ThreadPool::new, suite = Suite, test = Test),
+    // TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
     (runtime = async_std::Runtime::new, suite = Suite, test = Test),
     (runtime = smol::Runtime::new, suite = Suite, test = Test),
     #[cfg(any(target_os = "linux", target_os = "macos"))]
@@ -2798,6 +2806,7 @@ mod unix_tests {
     /// `sleep` child can't drag this test process into a secondary
     /// FD-inheritance hang.
     #[rudzio::test]
+    // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
     fn capture_guard_drop_returns_even_when_child_holds_pipe_fds(
         _ctx: &Test,
     ) -> anyhow::Result<()> {
@@ -2806,6 +2815,7 @@ mod unix_tests {
         // Manual temp path — fixtures crate doesn't pull in tempfile.
         // Uses pid + nanos so concurrent test instances per runtime
         // don't collide.
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         let nanos = SystemTime::now()
             .duration_since(SystemTime::UNIX_EPOCH)
@@ -2835,6 +2845,7 @@ mod unix_tests {
         // and surface a clear failure.
         let deadline = Instant::now()
             .checked_add(Duration::from_secs(5_u64))
+            // TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
             .ok_or_else(|| anyhow::anyhow!("deadline overflow"))?;
         let status = loop {
             if let Some(status) = child.try_wait()? {

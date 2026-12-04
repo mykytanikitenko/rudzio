@@ -28,12 +28,15 @@
 
 use std::env;
 // TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::fs;
 // TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
 use std::path::Path;
 use std::process::Command;
 
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use cargo_rudzio_test_helpers::ANYHOW_VERSION;
 use cargo_rudzio_test_helpers::{IsolatedCargoSuite, IsolatedCargoTest};
 // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
@@ -41,6 +44,7 @@ use rudzio::runtime::tokio::Multithread as TokioMultithread;
 use tempfile::TempDir;
 
 /// Repo root = parent of `cargo-rudzio/` (where this spec lives). Used
+// TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
 /// as the `path` for the fixture's `rudzio` workspace dependency so the
 /// synthetic workspace builds against the rudzio code under test rather
 /// than a published version.
@@ -50,8 +54,10 @@ fn rudzio_source_root() -> Option<&'static Path> {
 }
 
 /// Materialise the Bug #10 fixture under `root`: a workspace whose
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 /// single `lexer` lib member declares `src/lib.rs` plus a flat
 /// `tests/integration.rs` that (a) `mod harness;`-imports a shared
+// TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 /// helper submodule at `tests/harness/mod.rs` and (b) reads a non-Rust
 /// fixture via `include_str!("fixtures/std-numeric.me")`.
 // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
@@ -181,6 +187,7 @@ mod tests {
         let output = Command::new(cargo_rudzio_test_helpers::assert_fresh_binary(env!(
             "CARGO_BIN_EXE_cargo-rudzio"
         ))?)
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         .arg("test")
         .arg("-p")
         .arg("lexer")

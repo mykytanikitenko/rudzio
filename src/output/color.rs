@@ -91,7 +91,10 @@ impl Policy {
     fn wrap(self, text: &str, code: &str) -> String {
         if self.use_color {
             // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("\x1b[{code}m{text}\x1b[0m")`; use a memory-mapped, reused-buffer, or borrowed alternative
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("\x1b[{code}m{text}\x1b[0m")`; use a memory-mapped, reused-buffer, or borrowed alternative
             format!("\x1b[{code}m{text}\x1b[0m")
+        // TODO(lint/no-to-string): owned-string conversion via `text.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         } else {
             // TODO(lint/no-to-string): owned-string conversion via `text.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
             // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.

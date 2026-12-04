@@ -12,7 +12,9 @@
 #[inline]
 const fn next_splitmix64(state: u64) -> u64 {
     // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
+    // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
     let mut next = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
+    // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
     // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
     next = (next ^ (next >> 30_u32)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
     // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
@@ -32,6 +34,7 @@ const fn next_splitmix64(state: u64) -> u64 {
 /// narrowing that maps the PRNG output onto `[0, idx]` overflows.
 /// Those steps are infallible for a well-formed slice (the length fits
 /// in `usize`, and `bucket` is strictly bounded by it), but they are
+// TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
 /// kept fallible so a corrupted length surfaces loudly instead of
 /// silently truncating the permutation.
 #[inline]

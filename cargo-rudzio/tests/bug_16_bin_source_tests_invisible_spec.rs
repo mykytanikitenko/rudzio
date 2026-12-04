@@ -55,6 +55,8 @@
 //! `consumer/src/bin/<role>/`.
 
 // TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::fs;
 // TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
@@ -63,6 +65,7 @@ use std::process::{Command, Output, Stdio};
 
 use cargo_rudzio_test_helpers::{
     IsolatedCargoSuite, IsolatedCargoTest, RunSummary, assert_exact_test_names, assert_summary,
+    // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
     combined_output,
 };
 // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
@@ -99,6 +102,7 @@ fn rudzio_test_block(marker_name: &str) -> String {
 ///     └── src/
 ///         ├── lib.rs                   (1 #[rudzio::test] — lib_baseline_test)
 ///         └── bin/server/
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 ///             ├── main.rs              (mod ops; trivial fn main)
 ///             └── ops.rs               (1 #[rudzio::test] — bin_source_test)
 /// ```
@@ -157,6 +161,7 @@ fn customize_test_1(workspace: &Path) -> io::Result<()> {
 ///     ├── Cargo.toml                   ([lib] + [[bin]] myproject-server)
 ///     └── src/
 ///         ├── lib.rs                   (1 #[rudzio::test] — lib_baseline_test)
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 ///         └── bin/server/
 ///             ├── main.rs              (mod ops; trivial fn main)
 ///             └── ops.rs               (1 #[rudzio::test] — bin_source_test)
@@ -214,6 +219,7 @@ fn customize_test_2_mismatched_name(workspace: &Path) -> io::Result<()> {
 /// <workspace>/
 /// └── consumer/
 ///     ├── Cargo.toml                   ([lib] + [[bin]] consumer-cli)
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 ///     └── src/
 ///         ├── lib.rs                   (mod common;)
 ///         ├── main.rs                  (mod common; fn main)
@@ -277,6 +283,7 @@ fn customize_test_3_default_bin_shared_mod(workspace: &Path) -> io::Result<()> {
 ///     ├── Cargo.toml                   ([lib] + [[bin]] myproject-server)
 ///     └── src/
 ///         ├── lib.rs                   (1 #[rudzio::test] — lib_baseline_test)
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 ///         └── bin/server/
 ///             ├── main.rs              (mod api; fn main)
 ///             ├── api.rs               (mod handler;)
@@ -348,9 +355,11 @@ mod tests {
 
     /// Spawn `cargo-rudzio test` against the fixture under per-test
     /// isolated cargo state (hardlinked registry + fresh target
+    // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
     /// dir). `CARGO_NET_OFFLINE=true` keeps the spawned cargo away
     /// from the network; the pre-warmed registry covers every
     /// crate the fixture pulls in.
+    // TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
     fn run_cargo_rudzio_test(
         root: &Path,
         cargo_home: &Path,

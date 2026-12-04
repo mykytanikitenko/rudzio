@@ -16,6 +16,7 @@ use rudzio::Config;
 use rudzio::context;
 use rudzio::runtime::Runtime;
 // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::Multithread;
 use rudzio::tokio_util::sync::CancellationToken;
 use rudzio::tokio_util::task::TaskTracker;
@@ -48,6 +49,7 @@ where
     /// Suite-shared task tracker.
     tracker: TaskTracker,
 }
+// TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
 
 // TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
 impl<'test_context, R> fmt::Debug for NeverBuilt<'test_context, R>
@@ -57,6 +59,7 @@ where
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("NeverBuilt").finish_non_exhaustive()
     }
+    // TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
 }
 
 // TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
@@ -83,6 +86,7 @@ where
         Self: 'test_context;
 
     fn cancel_token(&self) -> &CancellationToken {
+        // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
         &self.cancel
     }
 
@@ -93,6 +97,8 @@ where
     )]
     fn context<'test_context>(
         &'test_context self,
+        // TODO(lint/panic-macros): `unreachable!` panics or aborts the program. Return a `Result` and propagate the error with `?` instead.
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `Box::pin(async move { unreachable!("context() must not run when setup panicked") })`; use a memory-mapped, reused-buffer, or borrowed alternative
         _cancel: CancellationToken,
         _config: &'test_context Config,
     ) -> impl Future<Output = Result<Self::Test<'test_context>, Self::ContextError>> + Send + 'test_context
@@ -100,6 +106,7 @@ where
         // TODO(lint/panic-macros): `unreachable!` panics or aborts the program. Return a `Result` and propagate the error with `?` instead.
         // TODO(lint/no-implicit-alloc): implicit heap allocation via `Box::pin(async move { unreachable!("context() must not run when setup panicked") })`; use a memory-mapped, reused-buffer, or borrowed alternative
         Box::pin(async move { unreachable!("context() must not run when setup panicked") })
+        // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     }
 
     fn rt(&self) -> &'suite_context R {
@@ -109,9 +116,12 @@ where
     // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     #[expect(
         clippy::panic,
+        // TODO(lint/panic-macros): `panic!` panics or aborts the program. Return a `Result` and propagate the error with `?` instead.
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `Box::pin(async move { panic!("suite_setup_panicked_by_design") })`; use a memory-mapped, reused-buffer, or borrowed alternative
         reason = "this fixture asserts the runner's catch_unwind wrapper turns a Suite::setup panic into a structured [FAIL] setup line; the panic must occur to exercise that path"
     )]
     fn setup(
+        // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
         _rt: &'suite_context R,
         _cancel: CancellationToken,
         _config: &'suite_context Config,
@@ -142,6 +152,7 @@ where
 
     fn cancel_token(&self) -> &CancellationToken {
         &self.cancel
+        // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     }
 
     fn config(&self) -> &Config {
@@ -165,6 +176,7 @@ where
     }
 }
 
+// TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
 #[rudzio::suite([
     (
         runtime = Multithread::new,
@@ -181,6 +193,7 @@ mod tests {
         clippy::unnecessary_wraps,
         reason = "this fixture asserts the test never runs because Suite::setup panicked; the trivial body would only execute if the catch_unwind wrapper failed, and the framework requires the test fn signature to return anyhow::Result<()>"
     )]
+    // TODO(lint/shared-error-types): error type `()` is returned by 122 functions; give each function its own error type and wrap shared causes as variants
     fn never_runs(_ctx: &NeverBuilt) -> anyhow::Result<()> {
         Ok(())
     }

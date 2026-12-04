@@ -20,6 +20,7 @@ use rudzio::context;
 use rudzio::runtime::Runtime;
 use rudzio::runtime::compio::Runtime as CompioRuntime;
 // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::Multithread;
 use rudzio::tokio_util::sync::CancellationToken;
 use rudzio::tokio_util::task::TaskTracker;
@@ -58,6 +59,7 @@ where
 /// Sentinel error type that never occurs in practice.
 #[derive(Debug)]
 struct NeverFails;
+// TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
 
 // TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
 impl fmt::Display for NeverFails {
@@ -66,6 +68,7 @@ impl fmt::Display for NeverFails {
     }
 }
 
+// TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
 impl Error for NeverFails {}
 
 // TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
@@ -75,6 +78,7 @@ where
 {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("CrossSuite").finish_non_exhaustive()
+        // TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
     }
 }
 
@@ -100,6 +104,7 @@ where
     where
         Self: 'test_context;
 
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     fn cancel_token(&self) -> &CancellationToken {
         &self.cancel
     }
@@ -118,6 +123,7 @@ where
             tracker: self.tracker.clone(),
         }))
     }
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 
     fn rt(&self) -> &'suite_context R {
         self.rt
@@ -131,6 +137,7 @@ where
     ) -> impl Future<Output = Result<Self, Self::SetupError>> + Send + 'suite_context {
         start_watchdog();
         ready(Ok(Self {
+            // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
             cancel: cancel.child_token(),
             rt,
             tracker: TaskTracker::new(),
@@ -161,6 +168,7 @@ where
     }
 
     fn config(&self) -> &Config {
+        // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
         self.config
     }
 
@@ -176,11 +184,14 @@ where
         ready(Ok(()))
     }
 
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Arc::new(Barrier::new(2))`; use a memory-mapped, reused-buffer, or borrowed alternative
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     fn tracker(&self) -> &TaskTracker {
         &self.tracker
     }
 }
 
+// TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
 /// Lazily construct the `Barrier` shared across the two runtime groups.
 fn shared_barrier() -> Arc<Barrier> {
     static BARRIER: OnceLock<Arc<Barrier>> = OnceLock::new();

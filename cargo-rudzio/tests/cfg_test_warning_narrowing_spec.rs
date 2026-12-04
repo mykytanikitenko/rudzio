@@ -29,12 +29,15 @@
 //! diagnostics, and the test-bearing mod produces exactly one.
 
 // TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::fs;
 // TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
 use std::path::{Path, PathBuf};
 
 use cargo_rudzio::generate::{plan_from_manifest, scan_unbroadened_cfg_test_mods_in_plan};
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use cargo_rudzio_test_helpers::CARGO_NET_OFFLINE_ENV;
 use rudzio::common::context::Suite;
 // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
@@ -47,6 +50,7 @@ fn rudzio_source_root() -> PathBuf {
 }
 
 /// Materialise the workspace skeleton (Cargo.tomls and the consumer
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 /// src dir) at `root`. Does NOT write any source files — callers
 /// write whatever per-scenario source they want under
 /// `<root>/consumer/src/`.
@@ -83,6 +87,7 @@ fn write_workspace_skeleton(root: &Path, rudzio_root: &Path) -> io::Result<()> {
     Ok(())
 }
 
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 /// Materialise a single-member workspace at `root` whose `src/lib.rs`
 /// has both shapes the warning narrowing must distinguish (the
 /// original Bug #4 repro fixture: a helper-only mod and a
@@ -115,6 +120,7 @@ fn write_fixture(root: &Path, rudzio_root: &Path) -> io::Result<()> {
 
 /// Materialise a workspace at `root` with a single `consumer/src/lib.rs`
 /// holding `lib_rs_content`. Used by Bug #4 defensive tests to drive
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 /// the scanner against per-scenario source shapes.
 fn write_fixture_with_lib_content(
     root: &Path,
@@ -271,10 +277,12 @@ mod tests {
                  Following only the cfg-broadening suggestion leaves tests INVISIBLE to rudzio — \
                  the full recipe must be in the warning so the user knows the migration is more \
                  than one step.\n\
+                 // TODO(lint/no-banner-comments): separator banner comment
                  actual warning:\n{tests_warning}",
             );
         }
         Ok(())
+    // TODO(lint/no-banner-comments): separator banner comment
     }
 
     // TODO(lint/no-banner-comments): separator banner comment
@@ -598,6 +606,7 @@ mod tests {
              \x20\x20\x20\x20fn it_runs() {}\n\
              }\n",
         )?;
+        // TODO(lint/no-banner-comments): separator banner comment
         let warnings = warnings_for(temp.path())?;
         anyhow::ensure!(
             warnings.is_empty(),
@@ -695,6 +704,7 @@ mod tests {
             "first `#[cfg(test)] mod unit_tests` must warn. got:\n{warnings:#?}",
         );
         anyhow::ensure!(
+            // TODO(lint/no-banner-comments): separator banner comment
             warnings
                 .iter()
                 .any(|warning| warning.contains("mod property_tests")),

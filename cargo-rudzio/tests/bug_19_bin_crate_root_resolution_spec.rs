@@ -79,6 +79,8 @@
 //! `{ workspace = true }`.
 
 // TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::fs;
 // TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
@@ -87,6 +89,7 @@ use std::process::{Command, Output, Stdio};
 
 use cargo_rudzio_test_helpers::{
     IsolatedCargoSuite, IsolatedCargoTest, RunSummary, assert_exact_test_names, assert_summary,
+    // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
     combined_output,
 };
 // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
@@ -107,6 +110,7 @@ use rudzio::runtime::tokio::Multithread;
 ///                     └── mod.rs       (pub fn helper(); + test using crate::api::helper)
 /// ```
 ///
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 /// The test inside `api/mod.rs` references `crate::api::helper()`
 /// — pre-fix this fails to compile because `crate::` resolves to
 /// the BRIDGE, not the bin.
@@ -180,6 +184,7 @@ fn customize_test_1_crate_api_helper(workspace: &Path) -> io::Result<()> {
 }
 
 /// **Test 2 fixture** — multi-bin: two `[[bin]]` entries each
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 /// with its own `crate::*` paths. Each must get its own per-bin
 /// bridge so `crate::api_one::value()` in bin one and
 /// `crate::api_two::value()` in bin two resolve INDEPENDENTLY,
@@ -284,6 +289,7 @@ fn customize_test_2_multi_bin_crate_isolation(workspace: &Path) -> io::Result<()
 /// ├── main.rs                  (mod api;)
 /// ├── api/
 /// │   ├── mod.rs               (pub mod handler;)
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 /// │   ├── handler/
 /// │   │   ├── mod.rs           (pub mod common; pub mod create;)
 /// │   │   ├── common.rs        (pub type Resp = i32;)
@@ -357,6 +363,7 @@ fn customize_test_3_deep_crate_paths(workspace: &Path) -> io::Result<()> {
 
 /// **Test 4 fixture** — bin uses member lib via `use consumer::*`:
 ///
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 /// ```text
 /// consumer/
 /// ├── src/lib.rs              (pub fn lib_helper() -> i32 { 17 })
@@ -430,6 +437,7 @@ fn customize_test_4_bin_uses_member_lib(workspace: &Path) -> io::Result<()> {
 /// ```
 ///
 /// Mirrors the in-tree `fixtures/src/bin/*.rs` pattern. The bin
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 /// self-aggregates via its own `#[rudzio::main]`, so the
 /// per-bin-bridge machinery must NOT wrap it — that would
 /// double-register every test in the bin.
@@ -497,6 +505,7 @@ fn customize_test_5_standalone_bin(workspace: &Path) -> io::Result<()> {
 /// ├── src/
 /// │   ├── lib.rs               (mod common;)
 /// │   ├── main.rs              (mod common; fn main)
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 /// │   └── common.rs            (1 #[rudzio::test] — common_shared_test)
 /// ```
 ///
@@ -802,9 +811,11 @@ mod tests {
             &text,
             &["bin_one_sees_its_own_api", "bin_two_sees_its_own_api"],
         )?;
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 
         Ok(())
     }
+// TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 
     /// Spawn `cargo-rudzio test` against the fixture.
     fn run_cargo_rudzio_test(

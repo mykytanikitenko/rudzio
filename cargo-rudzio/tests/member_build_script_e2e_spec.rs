@@ -13,12 +13,15 @@
 use std::collections::BTreeSet;
 use std::env;
 // TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::fs;
 // TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
 use std::path::Path;
 use std::process::{Command, Output};
 
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use cargo_rudzio_test_helpers::ANYHOW_VERSION;
 use cargo_rudzio_test_helpers::{IsolatedCargoSuite, IsolatedCargoTest};
 // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
@@ -218,14 +221,17 @@ struct CargoEnv<'paths> {
     tempdir: &'paths Path,
 }
 
+// TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
 /// Repo root = parent of `cargo-rudzio/`. The fixture's `rudzio`
 /// workspace dependency points here so it builds against the code under
 /// test.
 // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
 fn rudzio_source_root() -> Option<&'static Path> {
     Path::new(env!("CARGO_MANIFEST_DIR")).parent()
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 }
 
+// TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 /// Materialise a workspace-root `Cargo.toml` with the given `members`
 /// array and the shared `[workspace.dependencies]`.
 // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
@@ -253,6 +259,7 @@ fn manifest(name: &str, sections: &str) -> String {
 /// Render a member manifest with an explicit `build` script in
 /// `[package]` (a non-default path that cargo cannot auto-detect).
 fn manifest_with_build(name: &str, build: &str, sections: &str) -> String {
+    // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
     format!(
         "[package]\nname = \"{name}\"\nversion = \"0.1.0\"\nedition = \"2024\"\npublish = false\nbuild = \"{build}\"\n\n[lib]\nname = \"{name}\"\npath = \"src/lib.rs\"\n\n{sections}[dev-dependencies]\nrudzio = {{ workspace = true }}\nanyhow = {{ workspace = true }}\n"
     )
@@ -262,6 +269,7 @@ fn manifest_with_build(name: &str, build: &str, sections: &str) -> String {
 // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn write_member(root: &Path, rel: &str, manifest: &str, lib_rs: &str) -> io::Result<()> {
     let dir = root.join(rel);
+    // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
     fs::create_dir_all(dir.join("src"))?;
     fs::write(dir.join("Cargo.toml"), manifest)?;
     fs::write(dir.join("src").join("lib.rs"), lib_rs)?;
@@ -281,6 +289,7 @@ fn write_file(root: &Path, rel: &str, filename: &str, content: &str) -> io::Resu
 /// `root` against the isolated cargo env.
 fn run(cargo: &CargoEnv<'_>, root: &Path, extra: &[&str]) -> anyhow::Result<Output> {
     Ok(
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         Command::new(cargo_rudzio_test_helpers::assert_fresh_binary(env!(
             "CARGO_BIN_EXE_cargo-rudzio"
         ))?)
@@ -302,11 +311,15 @@ fn run(cargo: &CargoEnv<'_>, root: &Path, extra: &[&str]) -> anyhow::Result<Outp
         .output()?,
     )
 }
+// TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
 
+// TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
 /// Parse the leaf names (after the last `::`) of every `[OK] <name> ...`
 /// line, excluding suite `setup` / `teardown` hooks.
 fn passed_leaf_names(stdout: &str) -> BTreeSet<String> {
     let mut leaves = BTreeSet::new();
+    // TODO(lint/no-to-string): owned-string conversion via `leaf.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     for line in stdout.lines() {
         let Some(rest) = line.strip_prefix("[OK] ") else {
             continue;
@@ -324,6 +337,7 @@ fn passed_leaf_names(stdout: &str) -> BTreeSet<String> {
     }
     leaves
 }
+// TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
 
 /// Parse `N` from the `test result: ok. N passed; ...` summary line.
 fn passed_count(stdout: &str) -> Option<usize> {
@@ -342,6 +356,8 @@ fn passed_count(stdout: &str) -> Option<usize> {
         }
     }
     None
+// TODO(lint/no-to-string): owned-string conversion via `(*name).to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+// TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
 }
 
 /// Assert the run exited 0, the passed leaf set equals `expected`

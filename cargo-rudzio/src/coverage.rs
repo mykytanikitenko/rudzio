@@ -33,6 +33,7 @@ use rudzio::runtime::futures::ThreadPool;
 use rudzio::runtime::monoio;
 #[cfg(any(test, rudzio_test))]
 // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::{CurrentThread, Local, Multithread};
 #[cfg(any(test, rudzio_test))]
 use rudzio::runtime::{async_std, compio, embassy, smol};
@@ -78,6 +79,7 @@ pub struct AggregatorDirs {
 /// the augmentation is idempotent across re-runs.
 #[must_use]
 #[inline]
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
 pub fn augment_crate_names(existing: &str, generated: &[String]) -> String {
     // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut names: Vec<&str> = Vec::new();
@@ -123,6 +125,7 @@ pub fn is_active() -> bool {
 /// # Errors
 ///
 /// Fails when either [`RUSTC_WRAPPER_ENV`] or [`LLVM_PROFILE_FILE_ENV`] is
+// TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
 /// unset, naming the missing variable and the correct `--sh` invocation.
 #[inline]
 // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
@@ -134,6 +137,7 @@ pub fn validate_wrapper_env() -> Result<()> {
 }
 
 /// Pure predicate for [`validate_wrapper_env`]: both wrapper variables must
+// TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
 /// be present, else the environment is incomplete and the build would be
 /// uninstrumented.
 #[inline]
@@ -170,6 +174,7 @@ fn validate_wrapper(
 ///
 /// # Errors
 ///
+// TODO(lint/shared-error-types): error type `String` is returned by 26 functions; give each function its own error type and wrap shared causes as variants
 /// Fails when either path is not valid UTF-8: the flag carries plain string
 /// arguments and a lossy conversion would silently point coverage at the
 /// wrong file.
@@ -177,6 +182,7 @@ fn validate_wrapper(
 // TODO(lint/shared-error-types): error type `String` is returned by 26 functions; give each function its own error type and wrap shared causes as variants
 pub fn remap_prefix_flag(from: &Path, to: &Path) -> Result<String> {
     let from_str = from.to_str().ok_or_else(|| {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("--remap-path-prefix={from_str}={to_str}")`; use a memory-mapped, reused-buffer, or borrowed alternative
         anyhow::anyhow!("remap source path is not valid UTF-8: {}", from.display())
     })?;
     let to_str = to
@@ -250,11 +256,13 @@ mod tests {
     };
     use std::ffi::{OsStr, OsString};
     use std::path::{Path, PathBuf};
+    // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
 
     const BASE: &str = "/outer/target/rudzio-auto-runner-0123456789abcdef-0123456789abcdef";
 
     #[rudzio::test]
     async fn non_coverage_anchors_under_base_output_dir(_ctx: &Test) -> anyhow::Result<()> {
+        // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         let dirs = resolve_aggregator_dirs(false, None, None, Path::new(BASE))?;
         // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert_eq!(
@@ -279,11 +287,13 @@ mod tests {
     ) -> anyhow::Result<()> {
         // The coverage target dir is the directory `cargo llvm-cov report`
         // searches; it has no relationship to `base_output_dir`. This is the
+        // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         // "conflicting CARGO_TARGET_DIR" case: the outer target dir (BASE's
         // ancestor) differs from the coverage target dir.
         let dirs = resolve_aggregator_dirs(
             true,
             Some(OsStr::new("/var/mnt/data-cache/cargo-target")),
+            // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
             Some(OsStr::new("/var/mnt/data-cache/cargo/build-dir")),
             Path::new(BASE),
         )?;
@@ -297,12 +307,13 @@ mod tests {
         assert_eq!(
             dirs.build_dir.as_deref(),
             Some(Path::new("/var/mnt/data-cache/cargo/build-dir")),
-            "coverage overrides the build dir with the llvm-cov one"
+            "coverage overrides the build dir with the llvm-cov one" // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         );
         Ok(())
     }
 
     #[rudzio::test]
+    // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
     async fn coverage_without_build_dir_does_not_override_build_dir_env(
         _ctx: &Test,
     ) -> anyhow::Result<()> {
@@ -312,14 +323,19 @@ mod tests {
         assert_eq!(
             dirs.target_dir,
             Path::new("/cov-target"),
+            // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
             "coverage target dir wins"
         );
         // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{err:#}")`; use a memory-mapped, reused-buffer, or borrowed alternative
         assert_eq!(
-            dirs.build_dir, None,
+            // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
+            dirs.build_dir,
+            None,
             "build dir stays unset when not provided"
         );
         Ok(())
+        // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
     }
 
     #[rudzio::test]
@@ -332,8 +348,9 @@ mod tests {
         let msg = format!("{err:#}");
         // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert!(
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `vec!["rudzio_auto_runner".to_owned()]`; use a memory-mapped, reused-buffer, or borrowed alternative
             msg.contains(COVERAGE_TARGET_DIR_ENV),
-            "error should name the missing env var: {msg}"
+            "error should name the missing env var: {msg}" // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         );
         // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert!(
@@ -346,7 +363,9 @@ mod tests {
     #[rudzio::test]
     async fn augment_appends_generated_names_not_already_present(
         _ctx: &Test,
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `vec!["rudzio_auto_runner".to_owned()]`; use a memory-mapped, reused-buffer, or borrowed alternative
     ) -> anyhow::Result<()> {
+        // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         let existing = "consumer,consumer_tests,consumer,main";
         // TODO(lint/no-implicit-alloc): implicit heap allocation via `vec!["rudzio_auto_runner".to_owned()]`; use a memory-mapped, reused-buffer, or borrowed alternative
         let generated = vec!["rudzio_auto_runner".to_owned()];
@@ -357,15 +376,18 @@ mod tests {
             "existing duplicates collapsed, generated runner name appended"
         );
         Ok(())
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `vec![ "rudzio_auto_runner".to_owned(),
     }
 
     #[rudzio::test]
     async fn augment_is_idempotent_when_generated_already_present(
+        // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         _ctx: &Test,
     ) -> anyhow::Result<()> {
         let existing = "consumer,rudzio_auto_runner";
         // TODO(lint/no-implicit-alloc): implicit heap allocation via `vec!["rudzio_auto_runner".to_owned()]`; use a memory-mapped, reused-buffer, or borrowed alternative
         let generated = vec!["rudzio_auto_runner".to_owned()];
+        // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert_eq!(
             augment_crate_names(existing, &generated),
@@ -380,10 +402,12 @@ mod tests {
         // TODO(lint/no-implicit-alloc): implicit heap allocation via `vec![ "rudzio_auto_runner".to_owned(),
         let generated = vec![
             "rudzio_auto_runner".to_owned(),
+            // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
             "a_bin_rudzio_bridge_lib".to_owned(),
         ];
         // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert_eq!(
+            // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
             augment_crate_names("", &generated),
             "rudzio_auto_runner,a_bin_rudzio_bridge_lib",
             "empty existing yields just the generated names"
@@ -394,10 +418,13 @@ mod tests {
             "consumer,rudzio_auto_runner,a_bin_rudzio_bridge_lib",
             "whitespace and duplicates are trimmed and collapsed"
         );
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `vec![0xff, 0xfe]`; use a memory-mapped, reused-buffer, or borrowed alternative
         Ok(())
+        // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
     }
 
     #[rudzio::test]
+    // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
     async fn remap_flag_is_one_whitespace_free_token(_ctx: &Test) -> anyhow::Result<()> {
         let flag = remap_prefix_flag(
             Path::new("/out/members/consumer"),
@@ -415,14 +442,18 @@ mod tests {
         );
         Ok(())
     }
+    // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
 
     #[rudzio::test]
     async fn remap_flag_errors_on_non_utf8_source(_ctx: &Test) -> anyhow::Result<()> {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{err:#}")`; use a memory-mapped, reused-buffer, or borrowed alternative
         use std::os::unix::ffi::OsStringExt as _;
+        // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         // TODO(lint/no-implicit-alloc): implicit heap allocation via `vec![0xff, 0xfe]`; use a memory-mapped, reused-buffer, or borrowed alternative
         let bad = PathBuf::from(OsString::from_vec(vec![0xff, 0xfe]));
         // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
         let Err(err) = remap_prefix_flag(&bad, Path::new("/ws/consumer")) else {
+            // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
             anyhow::bail!("expected remap flag construction to fail on non-UTF-8 source");
         };
         // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
@@ -434,10 +465,13 @@ mod tests {
     }
 
     #[rudzio::test]
+    // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
     async fn validate_wrapper_accepts_both_variables(_ctx: &Test) -> anyhow::Result<()> {
         validate_wrapper(
             Some(OsStr::new("/bin/cargo-llvm-cov")),
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{err:#}")`; use a memory-mapped, reused-buffer, or borrowed alternative
             Some(OsStr::new("/target/ws-%p.profraw")),
+            // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         )
     }
 

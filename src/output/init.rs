@@ -2,6 +2,8 @@
 
 #[cfg(unix)]
 // TODO(lint/no-std-fs): forbidden `use std::fs::File;`; use `compio::fs` instead
+// TODO(lint/no-std-fs): forbidden `use std::fs::File;`; use `compio::fs` instead
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::fs::File;
 // TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
@@ -38,6 +40,8 @@ use crate::output::render;
 ///
 /// Returns an error when the FD-swapping `pipe()` setup fails, when
 /// spawning a reader/drawer thread fails, or when any underlying
+// TODO(lint/shared-error-types): error type `CaptureGuard` is returned by 2 functions; give each function its own error type and wrap shared causes as variants
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 /// `dup2`/`pipe2` syscall returns an OS error.
 #[inline]
 // TODO(lint/shared-error-types): error type `CaptureGuard` is returned by 2 functions; give each function its own error type and wrap shared causes as variants
@@ -62,7 +66,10 @@ pub fn init(config: &Config) -> io::Result<CaptureGuard> {
         Ok(CaptureGuard::plain())
     }
 }
+// TODO(lint/shared-error-types): error type `CaptureGuard` is returned by 2 functions; give each function its own error type and wrap shared causes as variants
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 
+// TODO(lint/no-std-io): forbidden `use std::io::IsTerminal as _;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 /// Unix-only init path: swap FDs 1/2 onto pipes and spawn the
 /// drawer/readers wired to the captured streams.
 #[cfg(unix)]
@@ -80,6 +87,7 @@ fn init_unix(config: &Config) -> io::Result<CaptureGuard> {
 
     let capture = pipe::init()?;
     let (lifecycle_tx, lifecycle_rx) = unbounded::<LifecycleEvent>();
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     let (pipe_tx, pipe_rx) = unbounded::<PipeChunk>();
     let (shutdown_tx, shutdown_rx) = bounded::<()>(1);
 
@@ -99,7 +107,9 @@ fn init_unix(config: &Config) -> io::Result<CaptureGuard> {
     let drawer = render::Drawer::new(
         lifecycle_rx,
         pipe_rx,
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `Arc::new(capture.saved)`; use a memory-mapped, reused-buffer, or borrowed alternative
         shutdown_rx,
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         terminal,
         config.output_mode,
         config.format,

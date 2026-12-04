@@ -25,8 +25,10 @@ use rudzio::Config;
 use rudzio::context;
 use rudzio::runtime::Runtime;
 // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::Multithread;
 use rudzio::tokio_util::sync::CancellationToken;
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::tokio_util::task::TaskTracker;
 // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use tokio::time::sleep;
@@ -82,6 +84,7 @@ where
     /// Per-test tracker; populated by `spawn_tracked_sleep`, closed +
     /// drained in `teardown`.
     test_tracker: TaskTracker,
+    // TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
 }
 
 // TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
@@ -91,6 +94,7 @@ where
 {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("InvariantsSuite").finish_non_exhaustive()
+        // TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
     }
 }
 
@@ -116,6 +120,7 @@ where
     where
         Self: 'test_context;
 
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     fn cancel_token(&self) -> &CancellationToken {
         &self.cancel
     }
@@ -136,6 +141,7 @@ where
             test_tracker: TaskTracker::new(),
         }))
     }
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 
     fn rt(&self) -> &'suite_context R {
         self.rt
@@ -159,6 +165,7 @@ where
             let _prev_completed: usize = SUITE_TRACKER_COMPLETED.fetch_add(1, Ordering::SeqCst);
         });
         ready(Ok(Self {
+            // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
             cancel: cancel.child_token(),
             rt,
             suite_tracker: tracker,
@@ -194,6 +201,7 @@ where
 }
 
 impl<'test_context, R> InvariantsTest<'test_context, R>
+// TODO(lint/tokio-tracker-spawn): forbidden `spawn*` on a `TaskTracker`; spawn through `compio::runtime::spawn(tracker.track_future(fut))` instead of a Tokio task spawn
 where
     R: Runtime<'test_context> + Sync,
 {
@@ -231,6 +239,7 @@ where
         let _closed: bool = self.test_tracker.close();
         self.test_tracker.wait().await;
         let _prev: usize = TEST_TEARDOWN_CALLS.fetch_add(1, Ordering::SeqCst);
+        // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
         Ok(())
     }
 
@@ -258,12 +267,14 @@ mod tests {
     fn passing(ctx: &InvariantsTest) -> anyhow::Result<()> {
         ctx.spawn_tracked_sleep();
         Ok(())
+        // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     }
 
     #[rudzio::test]
     fn failing(ctx: &InvariantsTest) -> anyhow::Result<()> {
         ctx.spawn_tracked_sleep();
         anyhow::bail!("failing_by_design")
+        // TODO(lint/panic-macros): `panic!` panics or aborts the program. Return a `Result` and propagate the error with `?` instead.
     }
 
     #[rudzio::test]
@@ -272,6 +283,7 @@ mod tests {
         clippy::panic,
         reason = "this fixture asserts Test::teardown runs even when the body panics; the body must panic to exercise that branch"
     )]
+    // TODO(lint/shared-error-types): error type `()` is returned by 122 functions; give each function its own error type and wrap shared causes as variants
     fn panicking(ctx: &InvariantsTest) -> anyhow::Result<()> {
         ctx.spawn_tracked_sleep();
         // TODO(lint/panic-macros): `panic!` panics or aborts the program. Return a `Result` and propagate the error with `?` instead.

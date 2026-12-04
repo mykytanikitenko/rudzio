@@ -8,6 +8,7 @@
     ]
 )]
 // TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 mod tests {
     /* pre-migration (rudzio-migrate):
     #[test]
@@ -17,6 +18,7 @@ mod tests {
     }
     */
     #[::rudzio::test]
+    // TODO(lint/panic-macros): `panic!` panics or aborts the program. Return a `Result` and propagate the error with `?` instead.
     async fn panics_as_expected() {
         // TODO(lint/panic-macros): `panic!` panics or aborts the program. Return a `Result` and propagate the error with `?` instead.
         panic!("expected");
@@ -27,11 +29,13 @@ mod tests {
         assert!(true);
     }
     */
+    // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
     #[::rudzio::test]
     async fn ordinary_ok() {
         // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert!(true);
     }
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 }
 #[cfg(test)]
 #[::rudzio::main]

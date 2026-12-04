@@ -25,6 +25,8 @@
 //! the user at the rename-or-alias workaround.
 
 // TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::fs;
 // TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
@@ -32,6 +34,7 @@ use std::path::{Path, PathBuf};
 
 use cargo_rudzio::generate::{plan_from_manifest, write_runner};
 use cargo_rudzio_test_helpers::ANYHOW_VERSION;
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use cargo_rudzio_test_helpers::CARGO_NET_OFFLINE_ENV;
 use rudzio::common::context::Suite;
 // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
@@ -45,6 +48,7 @@ fn rudzio_source_root() -> PathBuf {
 
 /// Materialise a single-member workspace at `root` with two
 /// `[[test]]` binaries, each declaring a `mod common;` pointing at
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 /// its own sibling `common.rs`. The two `common.rs` files expose
 /// DIFFERENT public constants so the per-binary tests can assert
 /// they received the right helper.
@@ -108,6 +112,7 @@ fn write_fixture(root: &Path, rudzio_root: &Path) -> io::Result<()> {
 /// Lays down the test-root `mod.rs`, a `common.rs` helper exposing a
 /// uniquely-named constant `token_name`, and a `foo.rs` test file
 /// that references the helper via `use crate::common::<token_name>`.
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 /// Per-binary scoping must route each binary's `crate::common` to
 /// its own `common.rs`; pre-fix the `BTreeMap` dedup silently picked
 /// one source for all binaries, and the loser's `<token_name>`
@@ -165,6 +170,7 @@ mod tests {
     -> anyhow::Result<()> {
         let temp = tempfile::tempdir()?;
         let rudzio_root = rudzio_source_root();
+        // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
         write_fixture(temp.path(), &rudzio_root)?;
         let manifest = temp.path().join("Cargo.toml");
         let plan = plan_from_manifest(&manifest, CARGO_NET_OFFLINE_ENV)?;

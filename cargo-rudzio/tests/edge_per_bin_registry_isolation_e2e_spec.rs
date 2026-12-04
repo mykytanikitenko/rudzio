@@ -26,6 +26,8 @@
 
 use std::env;
 // TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::fs;
 // TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
@@ -35,18 +37,22 @@ use std::process::{Command, Output};
 use cargo_rudzio_test_helpers::ANYHOW_VERSION;
 use cargo_rudzio_test_helpers::{
     IsolatedCargoSuite, IsolatedCargoTest, RunSummary, assert_exact_test_names, assert_summary,
+    // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
     combined_output,
 };
 // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::Multithread as TokioMultithread;
+// TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
 use tempfile::TempDir;
 
 /// Repo root = parent of `cargo-rudzio/`.
 // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
 fn rudzio_source_root() -> Option<&'static Path> {
     Path::new(env!("CARGO_MANIFEST_DIR")).parent()
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 }
 
+// TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 /// Workspace root manifest listing `members`, with `rudzio` + `anyhow`
 /// workspace deps pointed at the code under test.
 // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
@@ -70,6 +76,7 @@ fn write_workspace_manifest(root: &Path, members: &[&str]) -> io::Result<()> {
              rudzio = {{ path = \"{rudzio}\", features = [\"runtime-tokio-multi-thread\", \"common\"] }}\n\
              anyhow = \"={ANYHOW_VERSION}\"\n",
             rudzio = rudzio_root.display(),
+        // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
         ),
     )
 }
@@ -89,6 +96,7 @@ fn write_deps_manifest(deps_dir: &Path) -> io::Result<()> {
          [dependencies]\n\
          \n\
          [dev-dependencies]\n\
+         // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
          rudzio = { workspace = true }\n\
          anyhow = { workspace = true }\n",
     )
@@ -119,6 +127,7 @@ fn write_deps_lib(deps_dir: &Path) -> io::Result<()> {
          \x20\x20\x20\x20\x20\x20\x20\x20#[rudzio::test]\n\
          \x20\x20\x20\x20\x20\x20\x20\x20fn deps_test_a() -> anyhow::Result<()> { Ok(()) }\n\
          \x20\x20\x20\x20\x20\x20\x20\x20#[rudzio::test]\n\
+         // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
          \x20\x20\x20\x20\x20\x20\x20\x20fn deps_test_b() -> anyhow::Result<()> { Ok(()) }\n\
          \x20\x20\x20\x20}\n\
          }\n",
@@ -150,6 +159,7 @@ fn write_bins_manifest(bins_dir: &Path) -> io::Result<()> {
          \n\
          [dependencies]\n\
          deps = { path = \"../deps\" }\n\
+         // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
          anyhow = { workspace = true }\n\
          \n\
          [dev-dependencies]\n\
@@ -173,6 +183,7 @@ fn write_alpha_bin(bins_dir: &Path) -> io::Result<()> {
          \x20\x20\x20\x20#[rudzio::test]\n\
          \x20\x20\x20\x20fn alpha_one(_ctx: &Test) -> anyhow::Result<()> {\n\
          \x20\x20\x20\x20\x20\x20\x20\x20anyhow::ensure!(deps::answer() == 42);\n\
+         // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
          \x20\x20\x20\x20\x20\x20\x20\x20Ok(())\n\
          \x20\x20\x20\x20}\n\
          }\n\
@@ -204,15 +215,18 @@ fn write_bins_tests(bins_dir: &Path) -> io::Result<()> {
          \x20\x20\x20\x20fn alpha_is_isolated(_ctx: &Test) -> anyhow::Result<()> {\n\
          \x20\x20\x20\x20\x20\x20\x20\x20let out = Command::new(env!(\"CARGO_BIN_EXE_alpha\")).output()?;\n\
          \x20\x20\x20\x20\x20\x20\x20\x20let log = String::from_utf8_lossy(&out.stdout);\n\
+         // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
          \x20\x20\x20\x20\x20\x20\x20\x20anyhow::ensure!(log.contains(\"1 passed\"), \"alpha must report 1 passed:\\n{log}\");\n\
          \x20\x20\x20\x20\x20\x20\x20\x20anyhow::ensure!(log.contains(\"alpha_one\"), \"alpha must run alpha_one:\\n{log}\");\n\
          \x20\x20\x20\x20\x20\x20\x20\x20anyhow::ensure!(!log.contains(\"deps_test_a\"), \"alpha must not run deps_test_a:\\n{log}\");\n\
+         // TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
          \x20\x20\x20\x20\x20\x20\x20\x20anyhow::ensure!(!log.contains(\"deps_test_b\"), \"alpha must not run deps_test_b:\\n{log}\");\n\
          \x20\x20\x20\x20\x20\x20\x20\x20Ok(())\n\
          \x20\x20\x20\x20}\n\
          }\n",
     )
 }
+// TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
 
 /// Spawn `cargo rudzio test` against `root` with the isolated cargo env.
 // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted

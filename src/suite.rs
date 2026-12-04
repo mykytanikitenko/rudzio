@@ -102,6 +102,7 @@ impl RuntimeGroupKey {
     pub const fn of<R, S>() -> Self
     where
         // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         R: 'static,
         // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         S: 'static,
@@ -132,6 +133,7 @@ pub struct Id(pub TypeId);
 
 impl Id {
     /// Construct an `Id` wrapping a [`TypeId`].
+    // TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
     #[inline]
     #[must_use]
     // TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
@@ -146,6 +148,7 @@ impl Id {
 pub struct RunRequest<'req> {
     /// Resolved CLI / environment configuration for this run. Shared by
     /// every group; runtime constructors may inspect it (e.g. to size
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     /// worker pools).
     pub config: &'req Config,
     pub root_token: CancellationToken,
@@ -153,9 +156,11 @@ pub struct RunRequest<'req> {
     pub tokens: &'req [&'static TestToken],
 }
 
+// TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
 impl<'req> RunRequest<'req> {
     /// Construct a `RunRequest` from its components.
     #[inline]
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     #[must_use]
     // TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
     pub const fn new(
@@ -215,6 +220,7 @@ pub struct SummaryOutcomes {
     pub passed: usize,
     /// See [`Summary::timed_out`].
     pub timed_out: usize,
+    // TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
 }
 
 impl SummaryOutcomes {
@@ -352,6 +358,7 @@ impl TestOutcome {
 /// The returned future drives the test body end to end:
 ///   1. creates the per-test context via `Suite::context`;
 ///   2. dispatches the user's test fn (sync or async) under a per-test
+// TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
 ///      cancellation token and the optional per-test timeout;
 ///   3. always runs `Test::teardown` (catching panics and surfacing them
 ///      via `reporter`).
@@ -367,6 +374,7 @@ pub type TestRunFn = for<'suite> unsafe fn(
 ) -> Pin<
     Box<dyn Future<Output = anyhow::Result<TestOutcome>> + 'suite>,
 >;
+// TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
 
 /// Per-`(runtime_type, suite_type)` lifecycle owner.
 ///
@@ -387,30 +395,40 @@ pub trait RuntimeGroupOwner: Send + Sync + 'static {
     /// Drive the whole group: create runtime, set up suite, dispatch every
     /// `req.tokens` entry via its [`TestToken::run_test`] fn pointer, tear
     /// down. Called from a dedicated OS thread.
+    // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
     fn run_group(&self, req: RunRequest<'_>, reporter: &dyn Reporter) -> anyhow::Result<Summary>;
 }
+// TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
 
+// TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
 /// Sink the [`RuntimeGroupOwner`] uses to publish per-test progress and
 /// non-fatal warnings as soon as they happen, so the runner can render
 /// `--format=pretty` lines and `--format=terse` dots in real time.
 pub trait Reporter: Send + Sync {
+    // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
     /// A test was queued but never started because the run was cancelled
     /// mid-stream.
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     fn report_cancelled(
         &self,
         // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
+        // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
         token: &'static TestToken,
         // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         runtime_name: &'static str,
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     ) -> anyhow::Result<()>;
     /// A test was skipped because of `#[ignore]` and the current
     /// [`crate::config::RunIgnoredMode`].
     // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
     fn report_ignored(
         &self,
+        // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
         // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         token: &'static TestToken,
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         runtime_name: &'static str,
     ) -> anyhow::Result<()>;
@@ -420,24 +438,33 @@ pub trait Reporter: Send + Sync {
         &self,
         // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         token: &'static TestToken,
+        // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
         // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         runtime_name: &'static str,
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         outcome: TestOutcome,
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     ) -> anyhow::Result<()>;
     /// `Suite::setup` returned. `error` is `None` on success and
     /// `Some(message)` on failure. `elapsed` is the wall-clock time
+    // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
     /// the setup call took.
     // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     fn report_suite_setup_finished(
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         &self,
         // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         runtime_name: &'static str,
         // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         suite: &'static str,
         elapsed: Duration,
+        // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
         error: Option<&str>,
     ) -> anyhow::Result<()>;
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     /// A suite is about to start `Suite::setup`. Paired with
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     /// [`Self::report_suite_setup_finished`] so the drawer can show
     /// "setup in progress" and the user can see which suite is being
     /// initialised.
@@ -445,18 +472,22 @@ pub trait Reporter: Send + Sync {
     fn report_suite_setup_started(
         &self,
         // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
+        // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
         runtime_name: &'static str,
         // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         suite: &'static str,
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     ) -> anyhow::Result<()>;
     /// `Suite::teardown` returned (possibly via panic).
     // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
     fn report_suite_teardown_finished(
+        // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
         &self,
         // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         runtime_name: &'static str,
         // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         suite: &'static str,
+        // TODO(lint/shared-error-types): error type `Self` is returned by 17 functions; give each function its own error type and wrap shared causes as variants
         elapsed: Duration,
         result: TeardownResult,
     ) -> anyhow::Result<()>;
@@ -479,6 +510,7 @@ pub trait Reporter: Send + Sync {
     fn report_test_teardown_failure(
         &self,
         // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
+        // TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
         token: &'static TestToken,
         // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         runtime_name: &'static str,
@@ -693,21 +725,26 @@ where
         // wrapper. All three end as TimedOut: the budget WAS blown,
         // but the body cooperated.
         Either::Left((Ok(_) | Err(_), _)) => PhaseOutcome::TimedOut,
+        // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
         // Stage 3: grace expired. Body did not respond to phase_token
         // cancellation. Fire abort_handle (Layer-3 forced kill —
         // takes effect on tokio for tasks that yield, leaks for
         // sync-blocked tasks until process::exit) and return Hung.
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         Either::Right(_) => {
             abort_handle.abort();
             PhaseOutcome::Hung
+            // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         }
     }
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Box::pin(fut)`; use a memory-mapped, reused-buffer, or borrowed alternative
 }
 
 /// Helper for the macro's Layer-2/Layer-3 spawn pipeline: extends a
 /// `Future + Send + 'a` into the `'static`-bound shape that
 /// `Runtime::spawn` requires, by Box::pin'ing and transmuting the
 /// trait object's lifetime.
+// TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
 ///
 /// # Safety
 ///
@@ -751,12 +788,19 @@ where
             // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
             Pin<Box<dyn Future<Output = T> + Send + 'static>>,
         >(pinned)
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
     }
 }
+// TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
 
 /// Apply an `Instant`-based elapsed value to the outcomes that carry one.
+// TODO(lint/no-to-string): owned-string conversion via `"panic with non-string payload".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+// TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
 #[doc(hidden)]
 #[inline]
+// TODO(lint/no-to-string): owned-string conversion via `(*text).to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+// TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
 #[must_use]
 pub fn fill_elapsed(outcome: TestOutcome, elapsed: Duration) -> TestOutcome {
     match outcome {
@@ -800,6 +844,7 @@ pub fn panic_payload_message(payload: &(dyn Any + Send)) -> String {
             payload
                 .downcast_ref::<String>()
                 // TODO(lint/no-to-string): owned-string conversion via `"panic with non-string payload".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 .map_or_else(|| "panic with non-string payload".to_owned(), Clone::clone)
         },
@@ -853,6 +898,7 @@ where
             message: err.to_string(),
         },
         PhaseOutcome::Panicked(_) => TestOutcome::Panicked {
+            // TODO(lint/hand-written-fallback): hand-rolled `None` fallback silently substitutes a value where the missing case must propagate as a typed error (return `Err`, `bail!`, or use `?`)
             elapsed: Duration::ZERO,
         },
         PhaseOutcome::Cancelled => TestOutcome::Cancelled,
@@ -930,6 +976,8 @@ where
 
     let grace_timer = std::pin::pin!(sleep(grace));
     match select(still_pending, grace_timer).await {
+        // TODO(lint/no-to-string): owned-string conversion via `err.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         // Phase completed cooperatively within the grace window —
         // either it returned, panicked, or honoured the cancel signal.
         // All three end as `TimedOut` (the budget WAS still blown);
@@ -969,10 +1017,13 @@ where
 {
     match run_phase_with_timeout_and_cancel(
         test_fut,
+        // TODO(lint/shared-error-types): error type `String` is returned by 26 functions; give each function its own error type and wrap shared causes as variants
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         test_timeout,
         phase_hang_grace,
         per_test_token,
         sleep,
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "rudzio: dispatch-table invariant violated for test `{name}` at {file}:{line}: \
     )
     .await
     {

@@ -64,6 +64,7 @@ where
     where
         F: Future + 'suite_context,
         // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         F::Output: 'static,
     {
         self.rt().block_on(fut)
@@ -97,6 +98,7 @@ where
 
     /// Stable identifier of the runtime driving this suite, surfaced from
     /// [`Runtime::name`].
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     #[inline]
     // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     fn name(&self) -> &'static str {
@@ -133,11 +135,13 @@ where
         self.rt().sleep(duration)
     }
 
+    // TODO(lint/shared-error-types): error type `JoinError>> + Send + 'suite_context` is returned by 2 functions; give each function its own error type and wrap shared causes as variants
     /// Spawn a `Send` future onto the runtime ([`Runtime::spawn`]).
     #[inline]
     // TODO(lint/shared-error-types): error type `JoinError>> + Send + 'suite_context` is returned by 2 functions; give each function its own error type and wrap shared causes as variants
     fn spawn<F>(
         &self,
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         fut: F,
     ) -> impl Future<Output = Result<F::Output, JoinError>> + Send + 'suite_context
     where
@@ -147,12 +151,15 @@ where
     {
         self.rt().spawn(fut)
     }
+    // TODO(lint/shared-error-types): error type `JoinError>> + Send + 'suite_context` is returned by 2 functions; give each function its own error type and wrap shared causes as variants
 
     /// Spawn a blocking closure onto a thread suitable for blocking I/O
     /// ([`Runtime::spawn_blocking`]).
     #[inline]
     // TODO(lint/shared-error-types): error type `JoinError>> + Send + 'suite_context` is returned by 2 functions; give each function its own error type and wrap shared causes as variants
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     fn spawn_blocking<F, T>(
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         &self,
         func: F,
     ) -> impl Future<Output = Result<T, JoinError>> + Send + 'suite_context
@@ -166,6 +173,7 @@ where
     }
 
     /// Spawn a `!Send` future onto a thread-local executor
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     /// ([`Runtime::spawn_local`]).
     #[inline]
     fn spawn_local<F>(

@@ -19,6 +19,7 @@ use rudzio::Config;
 use rudzio::context;
 use rudzio::runtime::Runtime;
 // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::Multithread;
 use rudzio::tokio_util::sync::CancellationToken;
 use rudzio::tokio_util::task::TaskTracker;
@@ -54,6 +55,7 @@ where
     /// Suite-shared task tracker.
     tracker: TaskTracker,
 }
+// TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
 
 // TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
 impl fmt::Display for NeverFails {
@@ -63,6 +65,7 @@ impl fmt::Display for NeverFails {
     }
 }
 
+// TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
 impl Error for NeverFails {}
 
 // TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
@@ -73,6 +76,7 @@ where
     #[inline]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("MySuite").finish_non_exhaustive()
+        // TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
     }
 }
 
@@ -101,6 +105,7 @@ where
 
     #[inline]
     fn cancel_token(&self) -> &CancellationToken {
+        // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
         &self.cancel
     }
 
@@ -121,6 +126,7 @@ where
     }
 
     #[inline]
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     fn rt(&self) -> &'suite_context R {
         self.rt
     }
@@ -134,6 +140,7 @@ where
     ) -> impl Future<Output = Result<Self, Self::SetupError>> + Send + 'suite_context {
         ready(Ok(Self {
             cancel: cancel.child_token(),
+            // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
             rt,
             tracker: TaskTracker::new(),
         }))
@@ -169,6 +176,7 @@ where
     fn config(&self) -> &Config {
         self.config
     }
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 
     #[inline]
     fn rt(&self) -> &'test_context R {
@@ -193,6 +201,7 @@ where
 #[rudzio::suite([
     (
         runtime = Multithread::new,
+        // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
         suite = MySuite,
         test = MyTest,
     ),
@@ -206,6 +215,7 @@ mod tests {
         clippy::unnecessary_wraps,
         reason = "this fixture exercises hand-rolled Suite/Test impls and a non-anyhow error type; the trivial body verifies the macro wires custom contexts correctly, and the framework requires the test fn signature to return anyhow::Result<()>"
     )]
+    // TODO(lint/shared-error-types): error type `()` is returned by 122 functions; give each function its own error type and wrap shared causes as variants
     fn runs_on_custom_context(_ctx: &MyTest) -> anyhow::Result<()> {
         Ok(())
     }

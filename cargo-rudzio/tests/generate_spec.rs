@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 // TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -20,12 +21,15 @@ use rudzio::runtime::async_std::Runtime as AsyncStdRuntime;
 use rudzio::runtime::compio::Runtime as CompioRuntime;
 use rudzio::runtime::embassy::Runtime as EmbassyRuntime;
 use rudzio::runtime::futures::ThreadPool as FuturesThreadPool;
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::smol::Runtime as SmolRuntime;
 // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::{
     CurrentThread as TokioCurrentThread, Local as TokioLocal, Multithread as TokioMultithread,
 };
 
+// TODO(lint/no-to-string): owned-string conversion via `name.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+// TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
 /// Build a synthetic `MemberPlan` with stable filler paths.
 fn member(name: &str, dev_deps: Vec<DevDepSpec>) -> MemberPlan {
     // TODO(lint/no-to-string): owned-string conversion via `name.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
@@ -39,6 +43,8 @@ fn member(name: &str, dev_deps: Vec<DevDepSpec>) -> MemberPlan {
     plan
 }
 
+// TODO(lint/no-to-string): owned-string conversion via `"0.1".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+// TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
 /// Wrap `members` in a `Plan` with a default version-only rudzio spec.
 fn plan_with_members(members: Vec<MemberPlan>, workspace_root: &str) -> Plan {
     let rudzio_spec = RudzioSpec::new(
@@ -56,6 +62,8 @@ fn plan_with_members(members: Vec<MemberPlan>, workspace_root: &str) -> Plan {
         Utf8PathBuf::from("/tmp/target"),
         rudzio_spec,
     );
+    // TODO(lint/no-to-string): owned-string conversion via `"rudzio".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     plan.members = members;
     plan
 }
@@ -92,6 +100,8 @@ fn materialise_member(
     fs::create_dir_all(member_dir.join("src"))?;
     fs::write(member_dir.join("src").join("lib.rs"), "")?;
     if !bins.is_empty() {
+        // TODO(lint/no-to-string): owned-string conversion via `name.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         fs::create_dir_all(member_dir.join("src").join("bin"))?;
         for bin in bins {
             fs::write(
@@ -130,6 +140,7 @@ fn materialise_member(
     (runtime = EmbassyRuntime::new, suite = Suite, test = Test),
     (runtime = FuturesThreadPool::new, suite = Suite, test = Test),
     (runtime = AsyncStdRuntime::new, suite = Suite, test = Test),
+    // TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
     (runtime = SmolRuntime::new, suite = Suite, test = Test),
 ])]
 mod tests {
@@ -137,7 +148,11 @@ mod tests {
         BTreeMap, DevDepSpec, GitRef, MemberBin, Path, RudzioLocation, RudzioSpec, Section,
         WorkspaceDepSpec, bridge_applies_to, bridge_dir_name, bridge_package_name,
         build_bridge_build_rs, build_bridge_cargo_toml, build_main_rs, build_rudzio_inline_table,
+        // TODO(lint/no-to-string): owned-string conversion via `"https://github.com/mykytanikitenko/rudzio".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         build_standalone_bin_cargo_toml, collect_rudzio_spec, detect_src_rudzio_suite,
+        // TODO(lint/no-to-string): owned-string conversion via `"deadbeef".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         discover_test_root_helpers, load_rudzio_activated_features, materialise_member, member,
         member_under_any_root, plan_with_members, rudzio_dep, scan_unbroadened_cfg_test_mods,
         scan_unbroadened_cfg_test_mods_in_plan, write_bridge_crate, write_runner, ws_root,
@@ -169,9 +184,15 @@ mod tests {
             RudzioLocation::Path(_) | _ => {
                 anyhow::bail!("expected Git location, got {:?}", spec.location);
             }
+        // TODO(lint/no-to-string): owned-string conversion via `"rudzio".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         }
         anyhow::ensure!(spec.features.iter().any(|feat| feat == "common"));
+        // TODO(lint/no-to-string): owned-string conversion via `"https://github.com/mykytanikitenko/rudzio".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         anyhow::ensure!(
+            // TODO(lint/no-to-string): owned-string conversion via `"v0.1.0".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             spec.features
                 .iter()
                 .any(|feat| feat == "runtime-tokio-multi-thread")
@@ -246,6 +267,8 @@ mod tests {
         let mut a_dep = rudzio_dep();
         "0.1".clone_into(&mut a_dep.version_req);
         a_dep.features = vec!["common".to_owned(), "runtime-tokio-multi-thread".to_owned()];
+// TODO(lint/no-to-string): owned-string conversion via `"https://example.com/rudzio.git".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+// TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
 
         let mut b_dep = rudzio_dep();
         "0.1".clone_into(&mut b_dep.version_req);
@@ -253,10 +276,13 @@ mod tests {
 
         let members = vec![member("a", vec![a_dep]), member("b", vec![b_dep])];
         let spec = collect_rudzio_spec(&members, &BTreeMap::new(), &ws_root())?;
+// TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
 
         anyhow::ensure!(spec.features.contains(&"common".to_owned()));
         anyhow::ensure!(
             spec.features
+                // TODO(lint/no-to-string): owned-string conversion via `err.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 .contains(&"runtime-tokio-multi-thread".to_owned())
         );
         anyhow::ensure!(spec.features.contains(&"runtime-compio".to_owned()));
@@ -282,6 +308,7 @@ mod tests {
         let Err(err) = collect_rudzio_spec(&members, &BTreeMap::new(), &ws_root()) else {
             anyhow::bail!("path+git across members must bail");
         };
+// TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
 
         // TODO(lint/no-to-string): owned-string conversion via `err.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
         // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
@@ -294,12 +321,18 @@ mod tests {
 
     #[rudzio::test]
     fn empty_members_falls_back_to_workspace_root_path() -> anyhow::Result<()> {
+        // TODO(lint/no-to-string): owned-string conversion via `"https://github.com/mykytanikitenko/rudzio".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         let spec = collect_rudzio_spec(&[], &BTreeMap::new(), Path::new("/tmp/fallback"))?;
+// TODO(lint/no-to-string): owned-string conversion via `"abc123".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+// TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
 
         let RudzioLocation::Path(path) = &spec.location else {
             anyhow::bail!("expected fallback Path, got {:?}", spec.location);
         };
         anyhow::ensure!(path == Path::new("/tmp/fallback"));
+        // TODO(lint/no-to-string): owned-string conversion via `build_rudzio_inline_table(&spec).to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         Ok(())
     }
 
@@ -320,12 +353,16 @@ mod tests {
     }
 
     #[rudzio::test]
+    // TODO(lint/no-to-string): owned-string conversion via `"0.1".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     fn emit_git_produces_git_and_rev_keys() -> anyhow::Result<()> {
         let spec = RudzioSpec::new(
             RudzioLocation::Git {
                 // TODO(lint/no-to-string): owned-string conversion via `"https://github.com/mykytanikitenko/rudzio".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
                 // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 url: "https://github.com/mykytanikitenko/rudzio".to_owned(),
+                // TODO(lint/no-to-string): owned-string conversion via `build_rudzio_inline_table(&spec).to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 // TODO(lint/no-to-string): owned-string conversion via `"abc123".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
                 // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 reference: Some(GitRef::Rev("abc123".to_owned())),
@@ -345,12 +382,18 @@ mod tests {
         anyhow::ensure!(
             rendered.contains("rev = \"abc123\""),
             "rendered: {rendered}"
+        // TODO(lint/no-to-string): owned-string conversion via `"=0.1.0".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         );
+        // TODO(lint/no-to-string): owned-string conversion via `"fthm".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         anyhow::ensure!(!rendered.contains("path ="), "rendered: {rendered}");
         anyhow::ensure!(!rendered.contains("version ="), "rendered: {rendered}");
         Ok(())
     }
 
+    // TODO(lint/no-to-string): owned-string conversion via `build_rudzio_inline_table(&spec).to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     #[rudzio::test]
     fn emit_version_produces_version_key() -> anyhow::Result<()> {
         let spec = RudzioSpec::new(
@@ -368,12 +411,16 @@ mod tests {
         let rendered = build_rudzio_inline_table(&spec).to_string();
 
         anyhow::ensure!(
+            // TODO(lint/no-to-string): owned-string conversion via `"0.1".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             rendered.contains("version = \"0.1\""),
             "rendered: {rendered}"
         );
         anyhow::ensure!(!rendered.contains("git ="), "rendered: {rendered}");
         anyhow::ensure!(!rendered.contains("path ="), "rendered: {rendered}");
         anyhow::ensure!(
+            // TODO(lint/no-to-string): owned-string conversion via `build_rudzio_inline_table(&enabled).to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             !rendered.contains("registry ="),
             "registry should NOT appear when None: {rendered}"
         );
@@ -382,12 +429,15 @@ mod tests {
 
     #[rudzio::test]
     fn emit_version_with_registry_emits_registry_key() -> anyhow::Result<()> {
+        // TODO(lint/no-to-string): owned-string conversion via `"0.1".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         let spec = RudzioSpec::new(
             RudzioLocation::Version {
                 // TODO(lint/no-to-string): owned-string conversion via `"=0.1.0".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
                 // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 req: "=0.1.0".to_owned(),
                 // TODO(lint/no-to-string): owned-string conversion via `"fthm".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 registry: Some("fthm".to_owned()),
             },
@@ -539,12 +589,16 @@ mod tests {
         )?;
 
         // The fixture's root member is the injected `rudzio` dogfood root,
+        // TODO(lint/no-to-string): owned-string conversion via `"https://example.com/r".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         // so the skip must be asserted against `extern crate rudzio;` — not a
         // hypothetical `root_crate` identifier. Asserting on a name that no
         // member carries would be a false-green (always-true) check: the skip
         // predicate could regress to `paths_equal` (Bug #8's pre-fix state)
         // and the test would still pass. This assertion fails exactly when the
         // injected rudzio root is wrongly extern-crated.
+        // TODO(lint/no-to-string): owned-string conversion via `build_rudzio_inline_table(&spec).to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         anyhow::ensure!(
             !rendered.contains("extern crate rudzio;"),
             "injected rudzio workspace-root must be skipped (already covered by the \
@@ -752,6 +806,8 @@ mod tests {
             let mut entry = member("alpha", Vec::new());
             entry.manifest_dir = PathBuf::from("/abs/alpha");
             entry.src_lib_path = Some(PathBuf::from("/abs/alpha/src/lib.rs"));
+            // TODO(lint/no-to-string): owned-string conversion via `"b".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             entry.has_src_rudzio_suite = true;
             entry.bin_targets.clone_from(&bins);
 
@@ -793,12 +849,16 @@ mod tests {
         let content = build_bridge_build_rs(&entry)?;
 
         anyhow::ensure!(
+            // TODO(lint/no-to-string): owned-string conversion via `"runner".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             content.contains("cargo:rustc-cfg=rudzio_test"),
             "bridge build.rs must emit the rudzio_test cfg:\n{content}"
         );
         anyhow::ensure!(
             content.contains("cargo:rustc-env=CARGO_BIN_EXE_alpha-server"),
             "bin-member bridge build.rs must emit CARGO_BIN_EXE_<bin> env var:\n{content}"
+        // TODO(lint/no-to-string): owned-string conversion via `"foo-helpers".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         );
         Ok(())
     }
@@ -815,6 +875,8 @@ mod tests {
         dep_on_b.path = Some(PathBuf::from("/abs/a/../b"));
         dep_on_b.section = Section::Build;
 
+        // TODO(lint/no-to-string): owned-string conversion via `"foo-helpers".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         let mut consumer = member("a", Vec::new());
         consumer.manifest_dir = PathBuf::from("/abs/a");
         consumer.build_deps = vec![dep_on_b];
@@ -1107,6 +1169,8 @@ opt-level = 0
             "[profile.ci]",
             "[profile.dev.package.serde]",
             "[profile.release.build-override]",
+            // TODO(lint/no-to-string): owned-string conversion via `"serde_json".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             "panic = \"abort\"",
             "lto = true",
             "inherits = \"release\"",
@@ -1235,6 +1299,7 @@ opt-level = 0
         let bridged = materialise_member(tmp.path(), "with_src", vec![rudzio_dep()], &[], true)?;
         let mut tests_only =
             materialise_member(tmp.path(), "tests_only", vec![rudzio_dep()], &[], false)?;
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         // `has_src_rudzio_suite = false` is what `materialise_member`'s
         // last arg sets; explicit re-assignment as a sanity check.
         tests_only.has_src_rudzio_suite = false;
@@ -1738,8 +1803,14 @@ opt-level = 0
             )],
         )?;
         let warnings = scan_unbroadened_cfg_test_mods(&entry);
+        // TODO(lint/no-to-string): owned-string conversion via `"unit".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         anyhow::ensure!(
+            // TODO(lint/no-to-string): owned-string conversion via `"test".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             warnings.len() == 1,
+            // TODO(lint/no-to-string): owned-string conversion via `"integration".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             "`#[rudzio::test]` body inside bare `cfg(test)` must warn: {warnings:?}"
         );
         Ok(())
@@ -1774,7 +1845,11 @@ opt-level = 0
     }
 
     // ── C. Bridge feature mirroring (Issue 7) ──────────────────────────
+// TODO(lint/no-to-string): owned-string conversion via `"default".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+// TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
 
+    // TODO(lint/no-to-string): owned-string conversion via `"foo".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     #[rudzio::test]
     fn bridge_cargo_toml_omits_features_when_member_has_none() -> anyhow::Result<()> {
         // Empty features map → bridge Cargo.toml stays as before, no
@@ -1799,7 +1874,11 @@ opt-level = 0
         // Member's [features] table is mirrored verbatim into the
         // bridge's [features] table so cfg(feature = "...") gates in
         // member src/lib.rs can evaluate against the same universe of
+        // TODO(lint/no-to-string): owned-string conversion via `"unit".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         // feature names they would under `cargo test` in the member
+        // TODO(lint/no-to-string): owned-string conversion via `"test".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         // itself.
         let mut entry = member("alpha", vec![rudzio_dep()]);
         entry.manifest_dir = PathBuf::from("/abs/alpha");
@@ -1825,8 +1904,14 @@ opt-level = 0
             "[features] section expected when member has features:\n{rendered}"
         );
         anyhow::ensure!(
+            // TODO(lint/no-to-string): owned-string conversion via `"default".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             rendered.contains("unit = []"),
+            // TODO(lint/no-to-string): owned-string conversion via `"foo".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             "empty-value feature must mirror as `unit = []`:\n{rendered}"
+        // TODO(lint/no-to-string): owned-string conversion via `"unit".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         );
         anyhow::ensure!(
             rendered.contains("\"dep:mockall\""),
@@ -2048,6 +2133,8 @@ opt-level = 0
         fs::create_dir_all(&out_dir)?;
         write_bridge_crate(&plan, &entry, &out_dir)?;
 
+        // TODO(lint/index-panics): Indexing `[][..]` panics on out-of-bounds access. Use `.get()` and handle the `Option`, or check bounds before indexing.
+        // TODO(lint/index-panics): Indexing `["alpha-server"][..]` panics on out-of-bounds access. Use `.get()` and handle the `Option`, or check bounds before indexing.
         let rendered =
             fs::read_to_string(out_dir.join(bridge_dir_name(&entry)).join("Cargo.toml"))?;
         anyhow::ensure!(
@@ -2117,6 +2204,7 @@ opt-level = 0
         ] {
             let mut entry = member("alpha", Vec::new());
             entry.manifest_dir = PathBuf::from("/abs/alpha");
+            // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
             entry.bin_targets.clone_from(&bins);
             let content = build_bridge_build_rs(&entry)?;
             anyhow::ensure!(
@@ -2232,6 +2320,7 @@ opt-level = 0
     fn member_under_any_root_descendant_match() -> anyhow::Result<()> {
         anyhow::ensure!(member_under_any_root(
             &PathBuf::from("/ws/crate-a/sub/leaf"),
+            // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
             &[PathBuf::from("/ws/crate-a")],
         ));
         Ok(())
@@ -2252,6 +2341,9 @@ opt-level = 0
         anyhow::ensure!(!member_under_any_root(
             &PathBuf::from("/ws/crate-b"),
             &[PathBuf::from("/ws/crate-a")],
+        // TODO(lint/no-to-string): owned-string conversion via `"kept-b".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-to-string): owned-string conversion via `"kept-a".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         ));
         Ok(())
     }
@@ -2268,9 +2360,14 @@ opt-level = 0
         anyhow::ensure!(!member_under_any_root(
             &PathBuf::from("/ws/crate-c"),
             &roots
+        // TODO(lint/no-to-string): owned-string conversion via `"nonexistent".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
+        // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
         ));
         Ok(())
     }
+// TODO(lint/no-to-string): owned-string conversion via `err.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+// TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
 
     #[rudzio::test]
     fn restrict_to_paths_keeps_members_under_root() -> anyhow::Result<()> {
@@ -2293,6 +2390,8 @@ opt-level = 0
         let root_str = root
             .to_str()
             .ok_or_else(|| anyhow::anyhow!("non-UTF8 tempdir path: {}", root.display()))?;
+        // TODO(lint/no-to-string): owned-string conversion via `"dropped".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         let mut plan = plan_with_members(vec![kept_a, nested, dropped], root_str);
         plan.restrict_to_paths(&[kept_dir])?;
 
@@ -2329,9 +2428,15 @@ opt-level = 0
         };
         anyhow::ensure!(
             err.to_string().contains("no rudzio crates found"),
+            // TODO(lint/no-to-string): owned-string conversion via `"b".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-to-string): owned-string conversion via `"a".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
+            // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
             "error should explain the empty result, got: {err}",
         );
         Ok(())
+    // TODO(lint/no-to-string): owned-string conversion via `err.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     }
 
     #[rudzio::test]
@@ -2351,6 +2456,8 @@ opt-level = 0
         let names: Vec<&str> = plan
             .members
             .iter()
+            // TODO(lint/no-to-string): owned-string conversion via `"bee".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             .map(|entry| entry.package_name.as_str())
             .collect();
         anyhow::ensure!(
@@ -2359,8 +2466,12 @@ opt-level = 0
         );
         Ok(())
     }
+// TODO(lint/no-to-string): owned-string conversion via `"b".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+// TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
 
     #[rudzio::test]
+    // TODO(lint/no-to-string): owned-string conversion via `"bee".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     fn restrict_to_packages_errors_when_no_matches() -> anyhow::Result<()> {
         let mut plan = plan_with_members(vec![member("only", vec![rudzio_dep()])], "/ws");
         // TODO(lint/no-to-string): owned-string conversion via `"nonexistent".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`

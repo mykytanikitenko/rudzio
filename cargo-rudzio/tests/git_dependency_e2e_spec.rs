@@ -44,6 +44,8 @@
 //! `rev` (and no empty `version = ""`).
 
 // TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::fs;
 // TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
@@ -51,6 +53,7 @@ use std::path::{Path, PathBuf};
 
 use cargo_rudzio::generate::{plan_from_manifest, write_runner};
 use cargo_rudzio_test_helpers::ANYHOW_VERSION;
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use cargo_rudzio_test_helpers::{CARGO_NET_OFFLINE_ENV, current_git_head, repo_root};
 use rudzio::common::context::Suite;
 // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
@@ -81,6 +84,7 @@ fn rudzio_git_rev() -> anyhow::Result<String> {
 ///
 /// The feature is required to reproduce the exact operator shape: with
 /// features present the pre-fix renderer takes the
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 /// `fill_version_dep_body` branch and emits
 /// `rudzio = { version = "", features = […] }` (without features it
 /// would collapse to a bare empty version string instead).
@@ -195,6 +199,7 @@ mod tests {
     /// online mode); this test pins the other half of the contract —
     /// the process env is left untouched.
     #[rudzio::test]
+    // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
     fn plan_from_manifest_does_not_mutate_process_env() -> anyhow::Result<()> {
         let before = env::var_os("CARGO_NET_OFFLINE");
         let (_temp, _out_dir) = drive_pipeline()?;

@@ -56,6 +56,7 @@ impl CaptureGuard {
     /// names the private fields directly.
     #[inline]
     // TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
+    // TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
     pub(crate) const fn new(
         saved: Arc<pipe::SavedFds>,
         reader_stdout: JoinHandle<()>,
@@ -77,6 +78,7 @@ impl CaptureGuard {
     /// restore path (idempotent) no-ops.
     #[inline]
     pub(crate) fn plain() -> Self {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `Arc::new(pipe::SavedFds::new(-1, -1))`; use a memory-mapped, reused-buffer, or borrowed alternative
         Self {
             // TODO(lint/no-implicit-alloc): implicit heap allocation via `Arc::new(pipe::SavedFds::new(-1, -1))`; use a memory-mapped, reused-buffer, or borrowed alternative
             saved: Arc::new(pipe::SavedFds::new(-1, -1)),

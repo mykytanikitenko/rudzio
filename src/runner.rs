@@ -3,6 +3,7 @@ use std::env;
 use std::fmt;
 use std::fmt::Write as _;
 // TODO(lint/no-std-io): forbidden `use std::io::{self, IsTerminal as _, Write as _};`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
+// TODO(lint/no-std-io): forbidden `use std::io::{self, IsTerminal as _, Write as _};`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io::{self, IsTerminal as _, Write as _};
 #[cfg(unix)]
 use std::process::ExitCode;
@@ -30,6 +31,7 @@ use crate::suite::{
     Summary as SuiteSummary, TeardownResult, TestOutcome, validate_dispatch_table,
 };
 use crate::token::{TEST_TOKENS, Token as TestToken};
+// TODO(lint/no-banner-comments): separator banner comment
 
 // TODO(lint/no-banner-comments): separator banner comment
 // ---------------------------------------------------------------------------
@@ -57,8 +59,10 @@ const MIN_TRAILING_PAD: usize = 2;
 const PLAIN_LINE_WIDTH: usize = 0;
 
 /// Max visible width (brackets inclusive) of any status label we emit,
+// TODO(lint/no-banner-comments): separator banner comment
 /// used to pad so everything after lines up.
 const STATUS_TAG_WIDTH: usize = 9; // `[TIMEOUT]` / `[CANCEL] ` / `[IGNORE] `
+// TODO(lint/no-banner-comments): separator banner comment
 
 // TODO(lint/no-banner-comments): separator banner comment
 // ---------------------------------------------------------------------------
@@ -68,6 +72,7 @@ const STATUS_TAG_WIDTH: usize = 9; // `[TIMEOUT]` / `[CANCEL] ` / `[IGNORE] `
 
 /// One captured failure used by the plain-mode reporter to print the
 /// post-run summary block.
+// TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
 #[derive(Debug)]
 struct FailureInfo {
     /// Human-readable failure message.
@@ -121,6 +126,7 @@ struct ModeReporter {
     test_teardown_failures: AtomicUsize,
 }
 
+// TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 /// Mutable state used while rendering plain-mode output to stdout.
 struct PlainState {
     /// Whether ANSI colour escapes should be emitted.
@@ -189,12 +195,15 @@ pub struct TestSummary {
     pub hung: usize,
     /// Tests skipped via `#[ignore]`.
     pub ignored: usize,
+    // TODO(lint/no-banner-comments): separator banner comment
     /// Benchmark cases actually measured (dispatched through a strategy).
     /// Distinct from [`Self::passed`]: a successful benchmark is counted
+    // TODO(lint/no-banner-comments): separator banner comment
     /// in both, but `measured` reflects only benchmark cases.
     pub measured: usize,
     /// Tests that panicked.
     pub panicked: usize,
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     /// Tests that passed.
     pub passed: usize,
     /// Combined count of suite-level + per-test teardown failures
@@ -210,6 +219,8 @@ pub struct TestSummary {
 // TODO(lint/no-banner-comments): separator banner comment
 // ---------------------------------------------------------------------------
 // Impls
+// TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
+// TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
 // TODO(lint/no-banner-comments): separator banner comment
 // ---------------------------------------------------------------------------
 
@@ -218,6 +229,7 @@ impl ModeReporter {
     // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     const fn logfile_status_for(outcome: &TestOutcome) -> &'static str {
         match StatusLabel::from_outcome(outcome) {
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             StatusLabel::Ok | StatusLabel::Bench => "ok",
             StatusLabel::Cancel | StatusLabel::Ignore => "ignored",
             StatusLabel::Fail
@@ -267,9 +279,12 @@ impl StatusLabel {
         match outcome {
             TestOutcome::Passed { elapsed: _elapsed } => Self::Ok,
             TestOutcome::Failed {
+                // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
                 elapsed: _elapsed,
                 message: _message,
+                // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
             } => Self::Fail,
+            // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
             TestOutcome::Panicked { elapsed: _elapsed } => Self::Panic,
             TestOutcome::SetupFailed {
                 elapsed: _elapsed,
@@ -286,11 +301,14 @@ impl StatusLabel {
                     Self::Bench
                 } else {
                     Self::BenchErr
+                    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{:width$} {display}", "", width = tag_visible)`; use a memory-mapped, reused-buffer, or borrowed alternative
                 }
+                // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{tag_rendered} {display}")`; use a memory-mapped, reused-buffer, or borrowed alternative
             }
         }
     }
 }
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{line}\n")`; use a memory-mapped, reused-buffer, or borrowed alternative
 
 impl SuiteReporter for ModeReporter {
     // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
@@ -305,9 +323,12 @@ impl SuiteReporter for ModeReporter {
             let qualified = qualified_test_name(token.module_path, token.name);
             self.logfile.write_line("ignored", &qualified);
         }
+        // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
         if let Some(plain) = &self.plain {
             match plain.fmt {
+                // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
                 Format::Terse => {
+                    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
                     write_stdout(&yellow("c", plain.colored));
                     let _flush = io::stdout().flush();
                 }
@@ -327,12 +348,16 @@ impl SuiteReporter for ModeReporter {
                 }
             }
             return Ok(());
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("<{runtime_name}, {}>", token.ignore_reason)`; use a memory-mapped, reused-buffer, or borrowed alternative
         }
         output::send_lifecycle(LifecycleEvent::TestIgnored {
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{:width$} {display}", "", width = tag_visible)`; use a memory-mapped, reused-buffer, or borrowed alternative
             module_path: token.module_path,
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{tag_rendered} {display}")`; use a memory-mapped, reused-buffer, or borrowed alternative
             test_name: token.name,
             runtime_name,
             reason: "cancelled before dispatch",
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{line}\n")`; use a memory-mapped, reused-buffer, or borrowed alternative
         });
         Ok(())
     }
@@ -347,9 +372,12 @@ impl SuiteReporter for ModeReporter {
     ) -> anyhow::Result<()> {
         if self.logfile.is_enabled() {
             let qualified = qualified_test_name(token.module_path, token.name);
+            // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
             self.logfile.write_line("ignored", &qualified);
         }
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         if let Some(plain) = &self.plain {
+            // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
             match plain.fmt {
                 Format::Terse => {
                     write_stdout(&yellow("i", plain.colored));
@@ -376,8 +404,10 @@ impl SuiteReporter for ModeReporter {
                 }
             }
             return Ok(());
+            // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
         }
         output::send_lifecycle(LifecycleEvent::TestIgnored {
+            // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
             module_path: token.module_path,
             test_name: token.name,
             runtime_name,
@@ -396,14 +426,21 @@ impl SuiteReporter for ModeReporter {
         outcome: TestOutcome,
     ) -> anyhow::Result<()> {
         if self.logfile.is_enabled() {
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("setup {}", normalize_module_path(suite))`; use a memory-mapped, reused-buffer, or borrowed alternative
             let qualified = qualified_test_name(token.module_path, token.name);
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("<{runtime_name}, {}>", format_elapsed(elapsed))`; use a memory-mapped, reused-buffer, or borrowed alternative
             self.logfile
+                // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{:width$} {display}", "", width = tag_visible)`; use a memory-mapped, reused-buffer, or borrowed alternative
                 .write_line(Self::logfile_status_for(&outcome), &qualified);
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{tag_rendered} {display}")`; use a memory-mapped, reused-buffer, or borrowed alternative
         }
         // A benchmark case that actually ran counts toward the plain-mode
         // `measured` total regardless of whether its report was clean —
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{line}\n")`; use a memory-mapped, reused-buffer, or borrowed alternative
         // mirroring the live-mode drawer's `benched` counter (which is
         // incremented for every `TestOutcome::Benched`).
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "  {}\n",
+        // TODO(lint/clippy::rest_pattern_accessible_field): struct destructuring with rest (`..`)
         if matches!(&outcome, TestOutcome::Benched { .. }) {
             let _prev = self.measured.fetch_add(1, Ordering::Relaxed);
         }
@@ -431,14 +468,18 @@ impl SuiteReporter for ModeReporter {
         &self,
         // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         runtime_name: &'static str,
+        // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
         // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         suite: &'static str,
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         elapsed: Duration,
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         error: Option<&str>,
     ) -> anyhow::Result<()> {
         if let Some(plain) = &self.plain {
             if matches!(plain.fmt, Format::Pretty) {
                 // Suite-level setup failure: render as [FAIL]. The
+                // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "setup    {suite_disp} ... started <{runtime_name}>\n"
                 // [SETUP] tag is reserved for per-test
                 // SetupFailed outcomes, where it visually
                 // distinguishes a context-creation miss from a
@@ -454,9 +495,12 @@ impl SuiteReporter for ModeReporter {
                 // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("<{runtime_name}, {}>", format_elapsed(elapsed))`; use a memory-mapped, reused-buffer, or borrowed alternative
                 let trailing = format!("<{runtime_name}, {}>", format_elapsed(elapsed));
                 // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{:width$} {display}", "", width = tag_visible)`; use a memory-mapped, reused-buffer, or borrowed alternative
+                // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
                 let lhs_naked = format!("{:width$} {display}", "", width = tag_visible);
                 // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{tag_rendered} {display}")`; use a memory-mapped, reused-buffer, or borrowed alternative
+                // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
                 let lhs_rendered = format!("{tag_rendered} {display}");
+                // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
                 let line =
                     render_status_line(&lhs_naked, &lhs_rendered, &trailing, PLAIN_LINE_WIDTH)?;
                 // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{line}\n")`; use a memory-mapped, reused-buffer, or borrowed alternative
@@ -472,34 +516,42 @@ impl SuiteReporter for ModeReporter {
             if let Some(msg) = error {
                 plain.record_failure(FailureInfo {
                     name: "<suite setup>",
+                    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("teardown {suite_disp}")`; use a memory-mapped, reused-buffer, or borrowed alternative
                     // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "setup {} [{runtime_name}]: {msg}",
                     message: format!(
+                        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{:width$} {display}", "", width = tag_visible)`; use a memory-mapped, reused-buffer, or borrowed alternative
                         "setup {} [{runtime_name}]: {msg}",
+                        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{tag_rendered} {display}")`; use a memory-mapped, reused-buffer, or borrowed alternative
                         normalize_module_path(suite)
                     ),
                 });
+                // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{line}\n")`; use a memory-mapped, reused-buffer, or borrowed alternative
             }
             return Ok(());
         }
         output::send_lifecycle(LifecycleEvent::SuiteSetupFinished {
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "  {}\n",
             runtime_name,
             suite,
             thread: thread::current().id(),
             elapsed,
             error: error.map(str::to_owned),
         });
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "  {}\n",
         Ok(())
     }
 
     // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
     fn report_suite_setup_started(
         &self,
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "  {}\n",
         // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         runtime_name: &'static str,
         // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         suite: &'static str,
     ) -> anyhow::Result<()> {
         if let Some(plain) = &self.plain {
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "  {}\n",
             if matches!(plain.fmt, Format::Pretty) {
                 let suite_disp = normalize_module_path(suite);
                 // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "setup    {suite_disp} ... started <{runtime_name}>\n"
@@ -512,12 +564,14 @@ impl SuiteReporter for ModeReporter {
         output::send_lifecycle(LifecycleEvent::SuiteSetupStarted {
             runtime_name,
             suite,
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("teardown {suite_disp} [{runtime_name}]: {msg}")`; use a memory-mapped, reused-buffer, or borrowed alternative
             thread: thread::current().id(),
             at: Instant::now(),
         });
         Ok(())
     }
 
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("teardown {suite_disp} [{runtime_name}]: panic: {msg}")`; use a memory-mapped, reused-buffer, or borrowed alternative
     // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
     fn report_suite_teardown_finished(
         &self,
@@ -532,6 +586,7 @@ impl SuiteReporter for ModeReporter {
             let suite_disp = normalize_module_path(suite);
             if matches!(plain.fmt, Format::Pretty) {
                 let label = match result {
+                    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "teardown {suite_disp} [{runtime_name}]: hang: teardown hung; abort signal sent"
                     TeardownResult::Ok => StatusLabel::Ok,
                     TeardownResult::Err(_) => StatusLabel::Fail,
                     TeardownResult::Panicked(_) => StatusLabel::Panic,
@@ -552,12 +607,14 @@ impl SuiteReporter for ModeReporter {
                 // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{line}\n")`; use a memory-mapped, reused-buffer, or borrowed alternative
                 write_stdout(&format!("{line}\n"));
                 match &result {
+                    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
                     TeardownResult::Ok => {}
+                    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
                     TeardownResult::Err(msg) => {
                         // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "  {}\n",
                         write_stdout(&format!(
                             "  {}\n",
-                            red(&format!("error: {msg}"), plain.colored)
+                            red(&format!("error: {msg}"), plain.colored) // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "teardown {suite_disp} ... started <{runtime_name}>\n"
                         ));
                     }
                     TeardownResult::Panicked(msg) => {
@@ -575,7 +632,9 @@ impl SuiteReporter for ModeReporter {
                         ));
                     }
                     TeardownResult::Hung => {
+                        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
                         // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "  {}\n",
+                        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
                         write_stdout(&format!(
                             "  {}\n",
                             red("hang: teardown hung; abort signal sent", plain.colored)
@@ -593,12 +652,16 @@ impl SuiteReporter for ModeReporter {
                     });
                 }
                 TeardownResult::Panicked(msg) => {
+                    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("teardown {display}")`; use a memory-mapped, reused-buffer, or borrowed alternative
                     plain.record_failure(FailureInfo {
+                        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("<{runtime_name}>")`; use a memory-mapped, reused-buffer, or borrowed alternative
                         name: "<suite teardown>",
+                        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{:width$} {lhs_display}", "", width = tag_visible)`; use a memory-mapped, reused-buffer, or borrowed alternative
                         // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("teardown {suite_disp} [{runtime_name}]: panic: {msg}")`; use a memory-mapped, reused-buffer, or borrowed alternative
                         message: format!("teardown {suite_disp} [{runtime_name}]: panic: {msg}"),
                     });
                 }
+                // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{line}\n")`; use a memory-mapped, reused-buffer, or borrowed alternative
                 TeardownResult::TimedOut => {
                     plain.record_failure(FailureInfo {
                         name: "<suite teardown>",
@@ -609,12 +672,14 @@ impl SuiteReporter for ModeReporter {
                     });
                 }
                 TeardownResult::Hung => {
+                    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "  {}\n",
                     plain.record_failure(FailureInfo {
                         name: "<suite teardown>",
                         // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "teardown {suite_disp} [{runtime_name}]: hang: teardown hung; abort signal sent"
                         message: format!(
                             "teardown {suite_disp} [{runtime_name}]: hang: teardown hung; abort signal sent"
                         ),
+                    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "  {}\n",
                     });
                 }
             }
@@ -630,21 +695,25 @@ impl SuiteReporter for ModeReporter {
         Ok(())
     }
 
+    // TODO(lint/shared-error-types): error type `()` is returned by 122 functions; give each function its own error type and wrap shared causes as variants
     fn report_suite_teardown_started(
         &self,
         // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("test teardown failed [{runtime_name}]: {msg}")`; use a memory-mapped, reused-buffer, or borrowed alternative
         runtime_name: &'static str,
         // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         suite: &'static str,
     ) -> anyhow::Result<()> {
         if let Some(plain) = &self.plain {
             if matches!(plain.fmt, Format::Pretty) {
+                // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("test teardown panicked [{runtime_name}]: {msg}")`; use a memory-mapped, reused-buffer, or borrowed alternative
                 let suite_disp = normalize_module_path(suite);
                 // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "teardown {suite_disp} ... started <{runtime_name}>\n"
                 write_stdout(&format!(
                     "teardown {suite_disp} ... started <{runtime_name}>\n"
                 ));
             }
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "test teardown timed out [{runtime_name}]: teardown timed out"
             return Ok(());
         }
         output::send_lifecycle(LifecycleEvent::SuiteTeardownStarted {
@@ -653,9 +722,11 @@ impl SuiteReporter for ModeReporter {
             thread: thread::current().id(),
             at: Instant::now(),
         });
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "test teardown hung [{runtime_name}]: hang: teardown hung; abort signal sent"
         Ok(())
     }
 
+    // TODO(lint/shared-error-types): error type `()` is returned by 122 functions; give each function its own error type and wrap shared causes as variants
     fn report_test_teardown_failure(
         &self,
         // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
@@ -670,7 +741,9 @@ impl SuiteReporter for ModeReporter {
         if let Some(plain) = &self.plain {
             let display = qualified_test_name(token.module_path, token.name);
             if matches!(plain.fmt, Format::Pretty) {
+                // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
                 let label = match result {
+                    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("warning: {message}\n")`; use a memory-mapped, reused-buffer, or borrowed alternative
                     TeardownResult::Ok => return Ok(()),
                     TeardownResult::Err(_) => StatusLabel::Fail,
                     TeardownResult::Panicked(_) => StatusLabel::Panic,
@@ -696,6 +769,7 @@ impl SuiteReporter for ModeReporter {
                         // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "  {}\n",
                         write_stdout(&format!(
                             "  {}\n",
+                            // TODO(lint/shared-error-types): error type `Self` is returned by 17 functions; give each function its own error type and wrap shared causes as variants
                             red(&format!("error: {msg}"), plain.colored)
                         ));
                     }
@@ -751,8 +825,9 @@ impl SuiteReporter for ModeReporter {
                     plain.record_failure(FailureInfo {
                         name: token.name,
                         // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "test teardown hung [{runtime_name}]: hang: teardown hung; abort signal sent"
+                        // TODO(lint/no-banner-comments): separator banner comment
                         message: format!(
-                            "test teardown hung [{runtime_name}]: hang: teardown hung; abort signal sent"
+                            "test teardown hung [{runtime_name}]: hang: teardown hung; abort signal sent" // TODO(lint/no-banner-comments): separator banner comment
                         ),
                     });
                 }
@@ -767,6 +842,7 @@ impl SuiteReporter for ModeReporter {
         });
         Ok(())
     }
+    // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
 
     // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
     fn report_warning(&self, message: &str) -> anyhow::Result<()> {
@@ -779,6 +855,7 @@ impl SuiteReporter for ModeReporter {
 impl TestSummary {
     #[inline]
     #[must_use]
+    // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     pub const fn exit_code(&self) -> i32 {
         if self.is_success() { 0 } else { 1 }
     }
@@ -800,6 +877,7 @@ impl TestSummary {
     pub fn merge(self, other: Self) -> anyhow::Result<Self> {
         let sum = |left: usize, right: usize| -> anyhow::Result<usize> {
             left.checked_add(right)
+                // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
                 .ok_or_else(|| anyhow::anyhow!("summary merge: counter overflow"))
         };
         Ok(Self {
@@ -814,9 +892,11 @@ impl TestSummary {
             timed_out: sum(self.timed_out, other.timed_out)?,
             total: sum(self.total, other.total)?,
             teardown_failures: sum(self.teardown_failures, other.teardown_failures)?,
+            // TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
         })
     }
 
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{elapsed:?}")`; use a memory-mapped, reused-buffer, or borrowed alternative
     #[inline]
     #[must_use]
     pub const fn zero() -> Self {
@@ -833,6 +913,7 @@ impl TestSummary {
             total: 0,
             teardown_failures: 0,
         }
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "note: ensure-time {label}: test {qualified} took {}, exceeds threshold {}",
     }
 }
 
@@ -856,6 +937,7 @@ impl From<SuiteSummary> for TestSummary {
 }
 
 // TODO(lint/no-banner-comments): separator banner comment
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "rudzio: warning: {count} unrecognised CLI {plural}: {joined}\n  \
 // ---------------------------------------------------------------------------
 // Free functions (alphabetical)
 // TODO(lint/no-banner-comments): separator banner comment
@@ -873,12 +955,15 @@ fn bold(text: &str, colored: bool) -> String {
 /// normal env-var lookup applies.
 fn enable_full_backtrace_default() {
     if env::var_os("RUST_BACKTRACE").is_none() {
+        // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
         // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
         #[expect(
             unsafe_code,
             reason = "single-threaded entry point; see SAFETY comment below"
         )]
         // SAFETY: rudzio's entry point runs before any test threads spawn,
+        // TODO(lint/no-to-string): owned-string conversion via `"rudzio-signal-handler".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         // so no other thread is mutating the environment concurrently.
         // `env::set_var` is sound under that single-threaded invariant.
         unsafe {
@@ -887,6 +972,7 @@ fn enable_full_backtrace_default() {
     }
     if env::var_os("RUST_LIB_BACKTRACE").is_none() {
         // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("\nreceived {name}, cancelling run...\n")`; use a memory-mapped, reused-buffer, or borrowed alternative
         #[expect(
             unsafe_code,
             reason = "single-threaded entry point; see SAFETY comment below"
@@ -896,6 +982,7 @@ fn enable_full_backtrace_default() {
         // `env::set_var` is sound under that single-threaded invariant.
         unsafe {
             env::set_var("RUST_LIB_BACKTRACE", "full");
+            // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
         }
     }
 }
@@ -952,10 +1039,12 @@ fn format_ensure_time_notice(
     )
 }
 
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{head}__")`; use a memory-mapped, reused-buffer, or borrowed alternative
 /// Print a one-shot stderr notice listing every CLI argument the rudzio
 /// parser did not consume. The args are still available to downstream
 /// code via [`crate::Config::unparsed`]; this notice exists so a typo of
 /// a known flag (e.g. `--treads-parallel-hardlimit=none`) doesn't
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
 /// silently no-op while looking like the real flag was honored.
 ///
 /// No-op when `unparsed` is empty, so legitimate runs don't see noise.
@@ -992,7 +1081,9 @@ fn install_signal_handler(token: CancellationToken) -> anyhow::Result<()> {
     use signal_hook::iterator::Signals;
 
     let mut signals = Signals::new([SIGINT, SIGTERM]).map_err(TypedError::Io)?;
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     let _handle = thread::Builder::new()
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         // TODO(lint/no-to-string): owned-string conversion via `"rudzio-signal-handler".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
         // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         .name("rudzio-signal-handler".to_owned())
@@ -1001,7 +1092,9 @@ fn install_signal_handler(token: CancellationToken) -> anyhow::Result<()> {
                 let name = match signal {
                     SIGINT => "SIGINT",
                     SIGTERM => "SIGTERM",
+                    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{:width$} {display}", "", width = tag_visible)`; use a memory-mapped, reused-buffer, or borrowed alternative
                     _ => "unknown signal",
+                    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{tag_rendered} {display}")`; use a memory-mapped, reused-buffer, or borrowed alternative
                 };
                 // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("\nreceived {name}, cancelling run...\n")`; use a memory-mapped, reused-buffer, or borrowed alternative
                 write_stderr(&format!("\nreceived {name}, cancelling run...\n"));
@@ -1029,6 +1122,7 @@ fn install_signal_handler(_token: CancellationToken) -> anyhow::Result<()> {
 /// member crate is the bridge whose name matches the user's package,
 /// and each integration-test binary lives at
 /// `<member>::__rudzio_test_<binary_id>::<user-mod>::<test-name>`.
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `format!(" {line}")`; use a memory-mapped, reused-buffer, or borrowed alternative
 /// The crate name carries member identity (which member contributed
 /// this test) and must survive. The `__rudzio_test_<id>` wrapper is
 /// unwrapped to surface the binary id (`alpha`, `integration`, ...).
@@ -1060,6 +1154,7 @@ pub fn normalize_module_path(mp: &str) -> String {
     // Without it we are in per-crate mode (single cargo `[[test]]`
     // binary, no bridge wrapper) and must preserve v1 strip semantics
     // so display names stay bare.
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     let is_aggregator = mp.split("::").any(|seg| seg.starts_with("__rudzio_test_"));
     // In aggregator mode the head segment is the bridge crate name
     // (= sanitised member ident). `compute_test_binary_id` produces
@@ -1067,15 +1162,22 @@ pub fn normalize_module_path(mp: &str) -> String {
     // ident plus `__`. Capture the prefix once so we can dedupe the
     // member name out of every unwrapped binary id in this pass.
     let member_prefix = if is_aggregator {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("test setup failed: {message}")`; use a memory-mapped, reused-buffer, or borrowed alternative
         mp.split("::")
             .next()
             .filter(|head| !head.is_empty())
+            // TODO(lint/no-to-string): owned-string conversion via `"test exceeded its timeout".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{head}__")`; use a memory-mapped, reused-buffer, or borrowed alternative
             .map(|head| format!("{head}__"))
     } else {
+        // TODO(lint/no-to-string): owned-string conversion via `"hung; abort signal sent".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         None
     };
     // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
+    // TODO(lint/no-to-string): owned-string conversion via `"test was cancelled before completion".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     let mut out: Vec<&str> = Vec::new();
     let mut just_dropped_crate = false;
     for (i, seg) in mp.split("::").enumerate() {
@@ -1085,8 +1187,11 @@ pub fn normalize_module_path(mp: &str) -> String {
         }
         if !is_aggregator && just_dropped_crate && seg == "tests" {
             just_dropped_crate = false;
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("\x1b[{code}m{text}\x1b[0m")`; use a memory-mapped, reused-buffer, or borrowed alternative
             continue;
         }
+        // TODO(lint/no-to-string): owned-string conversion via `text.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         just_dropped_crate = false;
         if !is_aggregator && seg == "main" {
             continue;
@@ -1101,8 +1206,11 @@ pub fn normalize_module_path(mp: &str) -> String {
             continue;
         }
         if seg.starts_with("__rudzio") {
+            // TODO(lint/no-to-string): owned-string conversion via `test_name.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             continue;
         }
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{normalized}::{test_name}")`; use a memory-mapped, reused-buffer, or borrowed alternative
         out.push(seg);
     }
     out.join("::")
@@ -1117,6 +1225,7 @@ fn pretty_outcome_block(
     token: &'static TestToken,
     // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     runtime_name: &'static str,
+    // TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
     outcome: &TestOutcome,
     colored: bool,
 ) -> anyhow::Result<String> {
@@ -1135,6 +1244,7 @@ fn pretty_outcome_block(
         elapsed: _elapsed,
     } = outcome
     {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::with_capacity(capacity)`; use a memory-mapped, reused-buffer, or borrowed alternative
         // Bench status line + detailed stats + histogram, emitted as
         // a single atomic write so concurrent runtime threads can't
         // interleave each other's blocks.
@@ -1162,6 +1272,7 @@ fn pretty_outcome_block(
                     | StatusLabel::Panic
                     | StatusLabel::Setup
                     | StatusLabel::Timeout
+                    // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
                     | StatusLabel::Cancel
             ) {
                 red(&body, colored)
@@ -1180,11 +1291,14 @@ fn pretty_outcome_block(
 /// indented right under its status line so the reason for failure
 /// (test body error, setup error, panic payload, timeout note)
 /// is visible without scrolling to the end-of-run failures section.
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("---- {} ----\n", failure.name)`; use a memory-mapped, reused-buffer, or borrowed alternative
 fn outcome_inline_message(outcome: &TestOutcome) -> Option<String> {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{}\n\n", failure.message)`; use a memory-mapped, reused-buffer, or borrowed alternative
     if let TestOutcome::Failed {
         message,
         elapsed: _elapsed,
     } = outcome
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!(" {}\n", failure.name)`; use a memory-mapped, reused-buffer, or borrowed alternative
     {
         // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         return Some(message.clone());
@@ -1221,6 +1335,7 @@ fn paint(text: &str, code: &str, colored: bool) -> String {
     if colored {
         // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("\x1b[{code}m{text}\x1b[0m")`; use a memory-mapped, reused-buffer, or borrowed alternative
         format!("\x1b[{code}m{text}\x1b[0m")
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     } else {
         // TODO(lint/no-to-string): owned-string conversion via `text.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
         // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
@@ -1239,6 +1354,8 @@ pub fn qualified_test_name(module_path: &str, test_name: &str) -> String {
     let normalized = normalize_module_path(module_path);
     if normalized.is_empty() {
         // TODO(lint/no-to-string): owned-string conversion via `test_name.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `HashMap::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         test_name.to_owned()
     } else {
@@ -1246,9 +1363,11 @@ pub fn qualified_test_name(module_path: &str, test_name: &str) -> String {
         format!("{normalized}::{test_name}")
     }
 }
+// TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 
 /// Wrap `text` with the red ANSI SGR code when `colored` is true.
 fn red(text: &str, colored: bool) -> String {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     paint(text, "31", colored)
 }
 
@@ -1263,6 +1382,7 @@ fn render_status_line(
     lhs_rendered: &str,
     trailing: &str,
     term_cols: usize,
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
 ) -> Result<String, TypedError> {
     let lhs_visible = lhs_naked.chars().count();
     let trailing_visible = trailing.chars().count();
@@ -1306,6 +1426,7 @@ fn render_status_line(
 /// drawer instead.
 // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
 fn print_plain_summary(
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "\nrun timeout ({dur_text}) exceeded, cancelling run...\n"
     plain: &PlainState,
     grand_total: TestSummary,
     total_count: usize,
@@ -1322,6 +1443,8 @@ fn print_plain_summary(
     };
     if !guard.is_empty() {
         write_stdout("\nfailures:\n\n");
+        // TODO(lint/no-to-string): owned-string conversion via `"rudzio-cancel-grace-watchdog".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         for failure in guard.iter() {
             // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("---- {} ----\n", failure.name)`; use a memory-mapped, reused-buffer, or borrowed alternative
             write_stdout(&format!("---- {} ----\n", failure.name));
@@ -1333,10 +1456,12 @@ fn print_plain_summary(
             // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!(" {}\n", failure.name)`; use a memory-mapped, reused-buffer, or borrowed alternative
             write_stdout(&format!("    {}\n", failure.name));
         }
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "\nrudzio: {grace_text} grace period exceeded after cancellation, \
         write_stdout("\n");
     }
     drop(guard);
 
+    // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     let result_label = if grand_total.is_success() {
         bold(&green("ok", colored_plain), colored_plain)
     } else {
@@ -1357,7 +1482,9 @@ fn print_plain_summary(
         grand_total.ignored,
         grand_total.teardown_failures,
         grand_total.measured,
+        // TODO(lint/shared-error-types): error type `u64` is returned by 2 functions; give each function its own error type and wrap shared causes as variants
         grand_total.total,
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         filtered_out,
     ));
     Ok(())
@@ -1368,6 +1495,7 @@ fn print_plain_summary(
 /// thread borrows `&config`/`&reporter` directly instead of cloning an
 /// `Arc` — the rule against `'static` substitution where stack
 /// borrows suffice.
+// TODO(lint/shared-error-types): error type `u64` is returned by 2 functions; give each function its own error type and wrap shared causes as variants
 fn dispatch_test_groups(
     // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     tokens: &[&'static TestToken],
@@ -1379,6 +1507,7 @@ fn dispatch_test_groups(
     // the (Runtime, Suite) identity before any cross-type pointer cast
     // can happen inside `RuntimeGroupOwner::run_group`. With the
     // TypeId-based `RuntimeGroupKey::of::<R, S<'static, R>>()` emission
+    // TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
     // this is a tautology under correct macro expansion — but a
     // historical macro bug (string-based hashing where two different
     // concrete `Suite` types under the same identifier produced
@@ -1386,9 +1515,12 @@ fn dispatch_test_groups(
     // Short-circuiting here with a precise stderr diagnostic and a
     // sentinel `panicked` summary (so the non-zero exit code surfaces
     // through the runner's normal "tests failed" path) is strictly
+    // TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
     // better than SEGVing in a runtime allocator's memcpy.
     validate_dispatch_table(tokens).map_err(|msg| anyhow::anyhow!("{msg}"))?;
     // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `TEST_TOKENS.iter().collect`; use a memory-mapped, reused-buffer, or borrowed alternative
     // TODO(lint/no-implicit-alloc): implicit heap allocation via `HashMap::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut groups: HashMap<RuntimeGroupKey, Vec<&'static TestToken>> = HashMap::new();
     for token in tokens {
@@ -1414,6 +1546,7 @@ fn dispatch_test_groups(
                 permute_with_seed(&mut group_tokens, resolved_shuffle_seed(config)?)?;
             }
             let Some(first) = group_tokens.first() else {
+                // TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
                 continue;
             };
             // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
@@ -1422,9 +1555,11 @@ fn dispatch_test_groups(
             handles.push(scope.spawn(move || {
                 let req = SuiteRunRequest {
                     tokens: &group_tokens,
+                    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                     config,
                     root_token: req_root,
                 };
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 owner.run_group(req, reporter)
             }));
         }
@@ -1472,10 +1607,12 @@ fn spawn_run_timeout_watchdog(token: CancellationToken, dur: Duration) {
 /// Layer-1 process-exit watchdog. Listens for `token` cancellation
 /// (SIGINT / SIGTERM / --run-timeout / explicit user cancel) and,
 /// after `grace`, force-exits the process with code 2. The universal
+// TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 /// safety net for sync-blocked tasks that ignore every cooperative
 /// cancellation signal — no amount of token-listening or `abort()`
 /// will free the worker, but `_exit` lets the OS reap every thread.
 fn spawn_grace_force_exit_watchdog(token: CancellationToken, grace: Duration) {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("rudzio: {error:#}\n")`; use a memory-mapped, reused-buffer, or borrowed alternative
     let _watchdog = thread::Builder::new()
         // TODO(lint/no-to-string): owned-string conversion via `"rudzio-cancel-grace-watchdog".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
         // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
@@ -1484,13 +1621,17 @@ fn spawn_grace_force_exit_watchdog(token: CancellationToken, grace: Duration) {
             // Sync poll-loop until the token is cancelled. Avoids an
             // executor dep — the watchdog runs no rudzio test code
             // itself, just times out and force-exits. 50ms tick is
+            // TODO(lint/shared-error-types): error type `ExitCode` is returned by 6 functions; give each function its own error type and wrap shared causes as variants
             // fine: this is fault-tolerance plumbing, not a hot path.
             while !token.is_cancelled() {
                 thread::sleep(Duration::from_millis(50));
+                // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
+                // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
             }
             thread::sleep(grace);
             let grace_text = format_elapsed(grace);
             // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "\nrudzio: {grace_text} grace period exceeded after cancellation, \
+            // TODO(lint/shared-error-types): error type `ExitCode` is returned by 6 functions; give each function its own error type and wrap shared causes as variants
             write_stderr(&format!(
                 "\nrudzio: {grace_text} grace period exceeded after cancellation, \
                  force-exiting (some phase ignored cooperative cancel)\n"
@@ -1505,6 +1646,7 @@ fn spawn_grace_force_exit_watchdog(token: CancellationToken, grace: Duration) {
             )]
             // SAFETY: libc::_exit immediately terminates the process
             // without running destructors. It has no preconditions and
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "{}: test\n",
             // never returns; force-exit semantics are intentional.
             unsafe {
                 libc::_exit(2);
@@ -1517,6 +1659,7 @@ fn spawn_grace_force_exit_watchdog(token: CancellationToken, grace: Duration) {
 /// [`derive_shuffle_seed`]. Both branches return the same `u64` so the
 /// caller can pass it to `permute_with_seed` and print it for repro.
 // TODO(lint/shared-error-types): error type `u64` is returned by 2 functions; give each function its own error type and wrap shared causes as variants
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "running {} {}\n",
 fn resolved_shuffle_seed(config: &Config) -> anyhow::Result<u64> {
     // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
     config.shuffle_seed.map_or_else(derive_shuffle_seed, Ok)
@@ -1531,11 +1674,13 @@ fn resolved_shuffle_seed(config: &Config) -> anyhow::Result<u64> {
 /// error instead of silently wrapping the seed.
 // TODO(lint/shared-error-types): error type `u64` is returned by 2 functions; give each function its own error type and wrap shared causes as variants
 fn derive_shuffle_seed() -> anyhow::Result<u64> {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("shuffle seed: {seed}\n")`; use a memory-mapped, reused-buffer, or borrowed alternative
     match SystemTime::now().duration_since(UNIX_EPOCH) {
         Ok(dur) => {
             let seed = dur
                 .as_secs()
                 .checked_mul(1_000_000_000)
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 .ok_or_else(|| anyhow::anyhow!("shuffle seed: seconds overflow"))?
                 .checked_add(u64::from(dur.subsec_nanos()))
                 .ok_or_else(|| anyhow::anyhow!("shuffle seed: nanos overflow"))?;
@@ -1592,6 +1737,7 @@ pub fn filtered_out_count(total: usize, kept: usize) -> Result<usize, TypedError
 /// configured durations, both keyed off `root_token`.
 fn spawn_watchdogs(config: &Config, root_token: &CancellationToken) {
     if let Some(dur) = config.run_timeout {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "rudzio: {bg_panics} background-thread panic(s) detected outside any test boundary; \
         // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         spawn_run_timeout_watchdog(root_token.clone(), dur);
     }
@@ -1609,6 +1755,7 @@ fn parse_config(cargo: CargoMeta) -> anyhow::Result<Option<Config>> {
     // when the user hasn't set them**. Backtraces are essential for
     // diagnosing panics in async test bodies — the libtest harness
     // defaults to "short" but our drawer + capture pipeline often
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("<{runtime_name}>")`; use a memory-mapped, reused-buffer, or borrowed alternative
     // rewrites the panic line such that the short-backtrace heuristic
     // (look-for-test-fn-name) misses, leaving the user with two lines
     // of "note: run with `RUST_BACKTRACE=...`". Set both vars so the
@@ -1627,6 +1774,7 @@ fn parse_config(cargo: CargoMeta) -> anyhow::Result<Option<Config>> {
     // `--treads-parallel-hardlimit=none` from silently no-opping. Goes
     // to stderr before the help check so `--help --foo` still flags the
     // typo, and before the output-capture pipe is installed so it
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("[{word}]")`; use a memory-mapped, reused-buffer, or borrowed alternative
     // reaches the user's terminal directly.
     warn_on_unparsed_args(&config.unparsed);
 
@@ -1691,6 +1839,7 @@ fn run_with_config(mut config: Config) -> anyhow::Result<ExitCode> {
         }
         return Ok(ExitCode::SUCCESS);
     }
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "{runtime_name}, {}, {}",
 
     let total_count = filtered_tokens.len();
     // Only print the "running N tests" header in Plain mode — the
@@ -1700,10 +1849,14 @@ fn run_with_config(mut config: Config) -> anyhow::Result<ExitCode> {
         write_stdout(&format!(
             "running {} {}\n",
             total_count,
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("<{inner}>")`; use a memory-mapped, reused-buffer, or borrowed alternative
             if total_count == 1 { "test" } else { "tests" }
         ));
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
     }
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("<{runtime_name}>")`; use a memory-mapped, reused-buffer, or borrowed alternative
 
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("<{runtime_name}, {}>", format_elapsed(elapsed))`; use a memory-mapped, reused-buffer, or borrowed alternative
     // Resolve the shuffle seed once up front (so the printed seed and
     // the per-group permutations all agree) and announce it on stdout
     // in libtest-compatible form: a re-run with `--shuffle-seed=<N>`
@@ -1736,16 +1889,23 @@ fn run_with_config(mut config: Config) -> anyhow::Result<ExitCode> {
             teardown_failures: reporter.test_teardown_failures.load(Ordering::Relaxed),
             ensure_time_exceeded: reporter.ensure_time_exceeded.load(Ordering::Relaxed),
             measured: reporter.measured.load(Ordering::Relaxed),
+            // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
             ..TestSummary::zero()
         })
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         .map_err(|error| anyhow::anyhow!("summary merge failed: {error:#}"))?;
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
 
     let elapsed = start.elapsed();
 
     // Plain-mode summary rendering. Live mode lets the drawer handle
     // it during its shutdown path.
     if let Some(plain) = &reporter.plain {
+        // TODO(lint/no-to-string): owned-string conversion via `".".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         print_plain_summary(
+            // TODO(lint/no-to-string): owned-string conversion via `"b".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             plain,
             grand_total,
             total_count,
@@ -1761,6 +1921,7 @@ fn run_with_config(mut config: Config) -> anyhow::Result<ExitCode> {
     // lost on early exit.
     reporter.logfile.flush();
 
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{block}\n")`; use a memory-mapped, reused-buffer, or borrowed alternative
     // Drop the guard — in Live mode this signals and joins the drawer
     // (which prints its own summary + restores FDs). In Plain mode
     // the guard is a no-op.
@@ -1772,6 +1933,7 @@ fn run_with_config(mut config: Config) -> anyhow::Result<ExitCode> {
     // it. Otherwise a hung crypto-provider init or similar would
     // produce a "test result: ok" that silently lies. Done after the
     // capture guard drop so the warning lands on the real terminal,
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     // never inside the live region.
     let bg_panics = output::panic_hook::unattributed_panic_count();
     if bg_panics > 0 && grand_total.is_success() {
@@ -1782,6 +1944,7 @@ fn run_with_config(mut config: Config) -> anyhow::Result<ExitCode> {
         ));
         return Ok(ExitCode::from(1));
     }
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("test setup failed: {message}")`; use a memory-mapped, reused-buffer, or borrowed alternative
 
     Ok(if grand_total.is_success() {
         ExitCode::SUCCESS
@@ -1791,6 +1954,7 @@ fn run_with_config(mut config: Config) -> anyhow::Result<ExitCode> {
 }
 
 /// Format the `<runtime>` info block for events that don't carry an
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "benchmark {} reported {} failed iterations and {} panics:\n{}",
 /// elapsed or outcome (ignored / cancelled-before-dispatch).
 fn runtime_only_info(runtime_name: &str) -> String {
     // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("<{runtime_name}>")`; use a memory-mapped, reused-buffer, or borrowed alternative

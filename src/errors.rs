@@ -15,6 +15,7 @@
 use std::error::Error as StdError;
 use std::fmt;
 // TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
 use std::path::PathBuf;
 
@@ -58,6 +59,7 @@ pub enum TypedError {
     InvalidShuffleSeed,
     /// A resolved worker-thread count was zero.
     InvalidThreadCount,
+    // TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
     /// An I/O operation in the output / terminal layer failed.
     // TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
     Io(io::Error),
@@ -66,6 +68,7 @@ pub enum TypedError {
     /// The `--logfile` path could not be opened for writing.
     LogfileOpen {
         /// The path that failed to open.
+        // TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
         path: PathBuf,
         /// The underlying I/O error.
         // TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
@@ -85,6 +88,7 @@ pub enum TypedError {
     Offset,
     /// A `usize` addition used to size a status-line `String` capacity
     /// hint overflowed.
+    // TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
     StatusLineCapacityOverflow,
 }
 
@@ -149,6 +153,7 @@ impl fmt::Display for TypedError {
             Self::StatusLineCapacityOverflow => write!(f, "status line capacity overflow"),
         }
     }
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
 }
 
 impl StdError for TypedError {

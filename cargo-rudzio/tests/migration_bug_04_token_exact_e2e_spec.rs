@@ -40,6 +40,8 @@
 
 use std::env;
 // TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::fs;
 // TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
@@ -48,6 +50,7 @@ use std::process::{Command, Output, Stdio};
 
 use cargo_rudzio_test_helpers::ANYHOW_VERSION;
 use cargo_rudzio_test_helpers::{
+    // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
     IsolatedCargoSuite, IsolatedCargoTest, assert_fresh_binary, current_git_head, repo_root,
 };
 // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
@@ -195,6 +198,7 @@ fn write_fixture(parent: &Path, rev: &str) -> anyhow::Result<PathBuf> {
 ///
 /// `--offline` blocks ALL git operations (including local `file://` clones),
 /// so the git dependency must be fetched before the offline run. This mirrors
+// TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
 /// what the shared prepopulate does for registry crates, extended to the git
 /// source the operator's shape introduces.
 fn prepopulate_git_dep(cargo_home: &Path, fixture_root: &Path) -> anyhow::Result<()> {
@@ -211,6 +215,7 @@ fn prepopulate_git_dep(cargo_home: &Path, fixture_root: &Path) -> anyhow::Result
         )
         .env("RUSTC_WRAPPER", "")
         .env("SCCACHE_DISABLE", "1")
+        // TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
         .env("NO_COLOR", "1")
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -240,6 +245,7 @@ fn run_cargo_rudzio(
     let binary = assert_fresh_binary(env!("CARGO_BIN_EXE_cargo-rudzio"))?;
     let output = Command::new(binary)
         .arg("test")
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         .arg("-p")
         .arg("token")
         .current_dir(fixture_root)
@@ -255,6 +261,7 @@ fn run_cargo_rudzio(
             "CARGO_NET_OFFLINE",
             cargo_rudzio_test_helpers::CARGO_NET_OFFLINE,
         )
+        // TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
         .env("RUSTC_WRAPPER", "")
         .env("SCCACHE_DISABLE", "1")
         .env("NO_COLOR", "1")

@@ -4,6 +4,7 @@ use std::any::Any;
 use std::cell::RefCell;
 use std::fmt;
 // TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
 use std::panic::{self, AssertUnwindSafe};
 use std::sync::mpsc;
@@ -44,6 +45,7 @@ pub struct Runtime {
     /// compio adapter's pattern). Access always happens on the group thread.
     rt: SendWrapper<RefCell<MonoioFusion>>,
 }
+// TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
 
 // TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
 impl fmt::Debug for Runtime {
@@ -63,11 +65,15 @@ impl Runtime {
     /// # Errors
     ///
     /// Returns an error if the monoio runtime cannot be created (e.g. when
+    // TODO(lint/shared-error-types): error type `Self` is returned by 17 functions; give each function its own error type and wrap shared causes as variants
+    // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
+    // TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
     /// the kernel does not support `io_uring` on linux).
     #[inline]
     // TODO(lint/shared-error-types): error type `Self` is returned by 17 functions; give each function its own error type and wrap shared causes as variants
     // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
     // TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     pub fn new(config: &Config) -> io::Result<Self> {
         let rt = RuntimeBuilder::<FusionDriver>::new()
             .enable_timer()
@@ -79,6 +85,7 @@ impl Runtime {
         })
     }
 }
+// TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
 
 impl<'rt> RuntimeTrait<'rt> for Runtime {
     #[inline]
@@ -90,6 +97,7 @@ impl<'rt> RuntimeTrait<'rt> for Runtime {
     {
         self.rt.borrow_mut().block_on(fut)
     }
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
 
     #[inline]
     fn config(&self) -> &Config {
@@ -103,8 +111,11 @@ impl<'rt> RuntimeTrait<'rt> for Runtime {
     }
 
     #[inline]
+    // TODO(lint/shared-error-types): error type `JoinError>> + Send + 'rt` is returned by 20 functions; give each function its own error type and wrap shared causes as variants
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     fn sleep(&self, duration: Duration) -> impl Future<Output = ()> + Send + 'rt {
         // monoio's timer is single-threaded; SendWrapper makes the future
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         // Send while the runtime ensures it is always polled on the one
         // thread that owns the monoio runtime.
         SendWrapper::new(monoio_sleep(duration))
@@ -122,12 +133,16 @@ impl<'rt> RuntimeTrait<'rt> for Runtime {
         // which is set while block_on is polling. Test code reaches this
         // method through ctx.spawn, which is itself awaited under
         // block_on, so CURRENT is live here. Spawning eagerly mirrors the
+        // TODO(lint/shared-error-types): error type `JoinError>> + Send + 'rt` is returned by 20 functions; give each function its own error type and wrap shared causes as variants
+        // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
         // compio adapter and side-steps clippy::manual_async_fn.
         let handle = monoio_spawn(AssertUnwindSafe(fut).catch_unwind());
         async move {
             match handle.await {
                 Ok(value) => Ok(value),
+                // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
                 Err(payload) => Err(JoinError::panicked(panic_payload_to_io_error(&*payload))),
+                // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
             }
         }
     }
@@ -148,8 +163,11 @@ impl<'rt> RuntimeTrait<'rt> for Runtime {
         // monoio (built without the `sync` feature) has no native blocking
         // pool. Delegate to a freshly-spawned OS thread + std mpsc, mirroring
         // the embassy adapter's pattern.
+        // TODO(lint/shared-error-types): error type `JoinError>> + 'rt` is returned by 10 functions; give each function its own error type and wrap shared causes as variants
+        // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
         let (tx, rx) = mpsc::channel::<thread::Result<T>>();
         let _join: thread::JoinHandle<()> = thread::spawn(move || {
+            // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
             let result = panic::catch_unwind(AssertUnwindSafe(func));
             let _send: Result<(), mpsc::SendError<thread::Result<T>>> = tx.send(result);
         });
@@ -168,16 +186,25 @@ impl<'rt> RuntimeTrait<'rt> for Runtime {
     fn spawn_local<F>(&self, fut: F) -> impl Future<Output = Result<F::Output, JoinError>> + 'rt
     where
         // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
+        // TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
         F: Future + 'static,
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
     {
         // monoio::spawn natively accepts !Send futures. Same eager-spawn
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         // rationale as `spawn` above.
+        // TODO(lint/no-to-string): owned-string conversion via `"task panicked".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         let handle = monoio_spawn(AssertUnwindSafe(fut).catch_unwind());
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("task panicked: {msg}")`; use a memory-mapped, reused-buffer, or borrowed alternative
         async move {
             match handle.await {
                 Ok(value) => Ok(value),
+                // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("task panicked: {msg}")`; use a memory-mapped, reused-buffer, or borrowed alternative
                 Err(payload) => Err(JoinError::panicked(panic_payload_to_io_error(&*payload))),
             }
+            // TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
         }
     }
 }
@@ -187,6 +214,8 @@ impl<'rt> RuntimeTrait<'rt> for Runtime {
 /// a string.
 #[inline]
 // TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
+// TODO(lint/shared-error-types): error type `Runtime` is returned by 2 functions; give each function its own error type and wrap shared causes as variants
+// TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
 fn panic_payload_to_io_error(payload: &(dyn Any + Send)) -> io::Error {
     // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)

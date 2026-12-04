@@ -26,14 +26,19 @@ pub enum HitKind {
 pub fn message(hit: &Hit) -> String {
     match &hit.kind {
         // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "manual `impl Default for {ty}` — remove and replace with explicit `empty()` / `new(...)` constructor."
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "manual `impl Default for {ty}` — remove and replace with explicit `empty()` / `new(...)` constructor."
         HitKind::ManualImpl(ty) => format!(
             "manual `impl Default for {ty}` — remove and replace with explicit `empty()` / `new(...)` constructor."
+        // TODO(lint/no-to-string): owned-string conversion via `"`#[derive(Default)]` — drop the derive and add an explicit `empty()` / `new(...)` constructor; if it's an enum, callers pick a variant explicitly.".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         ),
         // TODO(lint/no-to-string): owned-string conversion via `"`#[derive(Default)]` — drop the derive and add an explicit `empty()` / `new(...)` constructor; if it's an enum, callers pick a variant explicitly.".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
         // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         HitKind::Derive => "`#[derive(Default)]` — drop the derive and add an explicit `empty()` / `new(...)` constructor; if it's an enum, callers pick a variant explicitly.".to_owned(),
     }
+// TODO(lint/shared-error-types): error type `NdjsonError` is returned by 7 functions; give each function its own error type and wrap shared causes as variants
 }
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `hits.iter() .map(|hit| Finding::new(&hit.path.to_string_lossy(), hit.line, RULE_ID, &message(hit)))
 
 /// Convert hits to ndjson findings. Paths must be repo-relative, lines 1-based.
 // TODO(lint/shared-error-types): error type `NdjsonError` is returned by 7 functions; give each function its own error type and wrap shared causes as variants

@@ -25,9 +25,11 @@ impl RuntimeConfig {
     /// Drop the constructor segment (`::new`) and keep just the runtime type.
     #[inline]
     // TODO(lint/shared-error-types): error type `Path` is returned by 2 functions; give each function its own error type and wrap shared causes as variants
+    // TODO(lint/shared-error-types): error type `Path` is returned by 2 functions; give each function its own error type and wrap shared causes as variants
     pub fn runtime_type(&self) -> syn::Result<Path> {
         let take_n = self.runtime.segments.len().checked_sub(1).ok_or_else(|| {
             syn::Error::new_spanned(&self.runtime, "runtime path must have at least one segment")
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `self.runtime.segments.iter().take(take_n).cloned().collect`; use a memory-mapped, reused-buffer, or borrowed alternative
         })?;
         // TODO(lint/no-implicit-alloc): implicit heap allocation via `self.runtime.segments.iter().take(take_n).cloned().collect`; use a memory-mapped, reused-buffer, or borrowed alternative
         let segments = self.runtime.segments.iter().take(take_n).cloned().collect();
@@ -38,14 +40,17 @@ impl RuntimeConfig {
     }
 }
 
+// TODO(lint/shared-error-types): error type `Self` is returned by 17 functions; give each function its own error type and wrap shared causes as variants
 impl Parse for MainArgs {
     #[inline]
     // TODO(lint/shared-error-types): error type `Self` is returned by 17 functions; give each function its own error type and wrap shared causes as variants
     fn parse(input: ParseStream<'_>) -> syn::Result<Self> {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         let content;
         bracketed!(content in input);
 
         // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
+        // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
         let mut configs = Vec::new();
         while !content.is_empty() {
             configs.push(content.parse()?);
@@ -63,6 +68,7 @@ impl Parse for MainArgs {
         }
 
         Ok(Self { configs })
+        // TODO(lint/shared-error-types): error type `Self` is returned by 17 functions; give each function its own error type and wrap shared causes as variants
     }
 }
 
@@ -75,8 +81,10 @@ impl Parse for RuntimeConfig {
         parenthesized!(content in input);
 
         let runtime_kw: Ident = content.parse()?;
+        // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
         if runtime_kw != "runtime" {
             return Err(syn::Error::new_spanned(
+                // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
                 runtime_kw,
                 "expected `runtime` keyword",
             ));
@@ -86,9 +94,11 @@ impl Parse for RuntimeConfig {
         let runtime: Path = content.parse()?;
         // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
         let _: Token![,] = content.parse()?;
+        // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
 
         let suite_kw: Ident = content.parse()?;
         if suite_kw != "suite" {
+            // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
             return Err(syn::Error::new_spanned(
                 suite_kw,
                 "expected `suite` keyword",
@@ -115,11 +125,13 @@ impl Parse for RuntimeConfig {
 
         Ok(Self {
             attrs,
+            // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
             runtime,
             suite,
             test,
         })
     }
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "`{field}` must be a bare type path; the macro injects the lifetime and runtime generics automatically"
 }
 
 /// Reject `Path`s that carry generic / fn arguments on any segment.

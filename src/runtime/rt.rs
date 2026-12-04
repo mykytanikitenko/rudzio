@@ -24,6 +24,7 @@ pub trait Runtime<'rt>: 'rt {
     where
         F: Future + 'rt,
         // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         F::Output: 'static;
 
     /// The [`Config`] this runtime was constructed from. Exposed so suite
@@ -34,24 +35,30 @@ pub trait Runtime<'rt>: 'rt {
     /// Human-readable label for this runtime, used by the default reporter
     /// in `test <name> [<runtime>] ... <outcome>` lines. Should be unique
     /// enough across runtimes the test binary mixes (e.g. `tokio::Multithread`
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     /// vs `compio::Runtime`).
     // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     fn name(&self) -> &'static str;
 
     /// Sleep for the given `duration` using the runtime's native timer.
     fn sleep(&self, duration: Duration) -> impl Future<Output = ()> + Send + 'rt;
+    // TODO(lint/shared-error-types): error type `JoinError>> + Send + 'rt` is returned by 20 functions; give each function its own error type and wrap shared causes as variants
 
     /// Spawn a `Send` future onto the runtime.
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     // TODO(lint/shared-error-types): error type `JoinError>> + Send + 'rt` is returned by 20 functions; give each function its own error type and wrap shared causes as variants
     fn spawn<F>(&self, fut: F) -> impl Future<Output = Result<F::Output, JoinError>> + Send + 'rt
     where
         // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
+        // TODO(lint/shared-error-types): error type `JoinError>> + Send + 'rt` is returned by 20 functions; give each function its own error type and wrap shared causes as variants
         F: Future + Send + 'static,
         F::Output: Send;
 
     /// Spawn a blocking closure onto a thread suitable for blocking I/O.
     // TODO(lint/shared-error-types): error type `JoinError>> + Send + 'rt` is returned by 20 functions; give each function its own error type and wrap shared causes as variants
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     fn spawn_blocking<F, T>(
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         &self,
         func: F,
     ) -> impl Future<Output = Result<T, JoinError>> + Send + 'rt
@@ -59,8 +66,10 @@ pub trait Runtime<'rt>: 'rt {
         // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         F: FnOnce() -> T + Send + 'static,
         // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
+        // TODO(lint/shared-error-types): error type `JoinError>> + 'rt` is returned by 10 functions; give each function its own error type and wrap shared causes as variants
         T: Send + 'static;
 
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     /// Spawn a `!Send` future onto a thread-local executor.
     ///
     /// Runtimes that can only drive `Send` futures are expected to emulate

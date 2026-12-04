@@ -16,9 +16,12 @@ use rudzio::Config;
 use rudzio::context;
 use rudzio::runtime::Runtime;
 // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::Multithread;
 use rudzio::tokio_util::sync::CancellationToken;
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::tokio_util::task::TaskTracker;
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use tokio::sync::{Barrier, BarrierWaitResult};
 // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
@@ -30,6 +33,7 @@ const PARTIES: usize = 3;
 const BARRIER_TIMEOUT: Duration = Duration::from_secs(2);
 
 /// Sentinel error type that never occurs in practice.
+// TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
 #[derive(Debug)]
 struct NeverFails;
 
@@ -53,6 +57,7 @@ where
     cancel: CancellationToken,
     /// Borrow of the async runtime driving this suite.
     rt: &'suite_context R,
+    // TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
     /// Suite-shared task tracker.
     tracker: TaskTracker,
 }
@@ -78,6 +83,7 @@ where
         = ParallelTest<'test_context, R>
     where
         Self: 'test_context;
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 
     fn cancel_token(&self) -> &CancellationToken {
         &self.cancel
@@ -85,6 +91,7 @@ where
 
     // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     fn context<'test_context>(
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         &'test_context self,
         cancel: CancellationToken,
         config: &'test_context Config,
@@ -97,12 +104,14 @@ where
             config,
             rt: self.rt,
             tracker: self.tracker.clone(),
+            // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
         }))
     }
 
     fn rt(&self) -> &'suite_context R {
         self.rt
     }
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Arc::new(Barrier::new(PARTIES))`; use a memory-mapped, reused-buffer, or borrowed alternative
 
     // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     fn setup(
@@ -110,6 +119,7 @@ where
         cancel: CancellationToken,
         _config: &'suite_context Config,
     ) -> impl Future<Output = Result<Self, Self::SetupError>> + Send + 'suite_context {
+        // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
         ready(Ok(Self {
             // TODO(lint/no-implicit-alloc): implicit heap allocation via `Arc::new(Barrier::new(PARTIES))`; use a memory-mapped, reused-buffer, or borrowed alternative
             barrier: Arc::new(Barrier::new(PARTIES)),
@@ -139,6 +149,7 @@ where
 {
     /// Shared barrier from the suite context.
     barrier: Arc<Barrier>,
+    // TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
     /// Per-test cancellation token.
     cancel: CancellationToken,
     /// Resolved CLI/env configuration.
@@ -154,6 +165,7 @@ impl<'test_context, R> fmt::Debug for ParallelTest<'test_context, R>
 where
     R: Runtime<'test_context> + Sync,
 {
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("ParallelTest").finish_non_exhaustive()
     }
@@ -176,6 +188,7 @@ where
 {
     type TeardownError = NeverFails;
 
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     fn cancel_token(&self) -> &CancellationToken {
         &self.cancel
     }

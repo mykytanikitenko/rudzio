@@ -9,6 +9,7 @@
 use std::collections::BTreeMap;
 use std::env;
 // TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
 // TODO(lint/no-std-io): forbidden `use std::io::IsTerminal as _;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io::IsTerminal as _;
@@ -332,6 +333,7 @@ pub struct CargoMeta {
 impl CargoMeta {
     /// Construct a `CargoMeta` from its component env-var values.
     /// Macro-generated code calls this via [`cargo_meta!`](crate::cargo_meta).
+    // TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
     #[inline]
     #[must_use]
     // TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
@@ -804,6 +806,7 @@ impl ParsedArgs {
     /// the choice is visible at the call site.
     const fn empty() -> Self {
         Self {
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             bench_mode: BenchMode::Smoke,
             cancel_grace_period: None,
             color: ColorMode::Auto,
@@ -819,6 +822,7 @@ impl ParsedArgs {
             output_mode_explicit: None,
             phase_hang_grace: None,
             print_only: PrintOnly::None,
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             run_ignored: RunIgnoredMode::Normal,
             run_timeout: None,
             shuffle: false,
@@ -826,6 +830,7 @@ impl ParsedArgs {
             // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             skip_filters: Vec::new(),
             suite_setup_timeout: None,
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             suite_teardown_timeout: None,
             test_setup_timeout: None,
             test_teardown_timeout: None,
@@ -882,6 +887,7 @@ impl Config {
     #[doc(hidden)]
     #[inline]
     pub async fn acquire_hardlimit_permit(&self) -> HardLimitGuard<'_> {
+        // TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
         self.hardlimit.acquire().await
     }
 
@@ -924,6 +930,7 @@ impl Config {
         // `threads` is guaranteed >= 1 by the resolution chain above
         // (available_parallelism returns NonZeroUsize); surfacing the
         // zero case as a typed error keeps us off unwrap/expect without
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `Arc::new(HardLimit::new(parallel_hardlimit))`; use a memory-mapped, reused-buffer, or borrowed alternative
         // a silent `MIN` fallback.
         let threads_nz = threads_nonzero(resolved_threads)?;
         let parallel_hardlimit =
@@ -966,8 +973,11 @@ impl Config {
             threads: resolved_threads,
             unparsed: parsed.unparsed,
         })
+        // TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
     }
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `env::args().skip(1).collect`; use a memory-mapped, reused-buffer, or borrowed alternative
 
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `env::vars().collect`; use a memory-mapped, reused-buffer, or borrowed alternative
     /// Read from `env::args()` and the whole process environment. Unknown
     /// flags are preserved in [`Self::unparsed`] instead of being dropped.
     /// `cargo` comes from the call site via [`cargo_meta!`](crate::cargo_meta)
@@ -1001,10 +1011,14 @@ impl OutputMode {
             Self::Live
         } else {
             Self::Plain
+            // TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
         }
     }
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
+    // TODO(lint/hand-written-fallback): hand-rolled `None` fallback silently substitutes a value where the missing case must propagate as a typed error (return `Err`, `bail!`, or use `?`)
 }
 
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `raw.split_whitespace().map(str::to_owned).collect`; use a memory-mapped, reused-buffer, or borrowed alternative
 /// Parse [`RUNNER_ARGS_ENV`] into its portable flags (an empty layer when
 /// the variable is absent). Tokens are space-separated and space-free by
 /// construction. Re-serializing through [`portable_tokens`] keeps the
@@ -1022,25 +1036,37 @@ fn inherited_runner_args(env: &BTreeMap<String, String>) -> Result<Vec<String>, 
             // TODO(lint/no-implicit-alloc): implicit heap allocation via `raw.split_whitespace().map(str::to_owned).collect`; use a memory-mapped, reused-buffer, or borrowed alternative
             let tokens: Vec<String> = raw.split_whitespace().map(str::to_owned).collect();
             Ok(portable_tokens(&parse_argv(&tokens)?))
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         }
     }
 }
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("--test-threads={threads}")`; use a memory-mapped, reused-buffer, or borrowed alternative
 
 /// Serialize the explicitly-set portable flags of one parsed argv layer
 /// into canonical `--flag=value` tokens, in a fixed field order.
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("--concurrency-limit={limit}")`; use a memory-mapped, reused-buffer, or borrowed alternative
 ///
 /// Portable flags are the concurrency, bench, timeout, grace, shuffle and
 /// presentation knobs. Run-scoped selections — the positional filter,
 /// `--skip`, `--exact`, `--ignored` / `--include-ignored`, `--logfile`,
+// TODO(lint/no-to-string): owned-string conversion via `"--threads-parallel-hardlimit=none".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+// TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
 /// `--list` / `--help` — describe one run's test selection and output
+// TODO(lint/no-to-string): owned-string conversion via `"--threads-parallel-hardlimit=threads".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+// TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
 /// sink, so they stay with the runner that received them. A field at its
 /// no-flag value is omitted, so each descendant resolves it for itself.
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("--threads-parallel-hardlimit={}", limit.get())`; use a memory-mapped, reused-buffer, or borrowed alternative
 #[must_use]
 fn portable_tokens(parsed: &ParsedArgs) -> Vec<String> {
     // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut args = Vec::new();
 
+    // TODO(lint/no-to-string): owned-string conversion via `"--bench".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     if let Some(threads) = parsed.threads {
+        // TODO(lint/no-to-string): owned-string conversion via `"--no-bench".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("--test-threads={threads}")`; use a memory-mapped, reused-buffer, or borrowed alternative
         args.push(format!("--test-threads={threads}"));
     }
@@ -1065,33 +1091,53 @@ fn portable_tokens(parsed: &ParsedArgs) -> Vec<String> {
     match parsed.bench_mode {
         // TODO(lint/no-to-string): owned-string conversion via `"--bench".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
         // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
+        // TODO(lint/hand-written-fallback): hand-rolled `None` fallback silently substitutes a value where the missing case must propagate as a typed error (return `Err`, `bail!`, or use `?`)
         BenchMode::Full => args.push("--bench".to_owned()),
         // TODO(lint/no-to-string): owned-string conversion via `"--no-bench".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("--cancel-grace-period={}", grace.as_secs())`; use a memory-mapped, reused-buffer, or borrowed alternative
         // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         BenchMode::Skip => args.push("--no-bench".to_owned()),
         BenchMode::Smoke => {}
     }
+    // TODO(lint/no-to-string): owned-string conversion via `"--shuffle".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
 
     push_duration(&mut args, "--test-timeout", parsed.test_timeout);
     push_duration(&mut args, "--run-timeout", parsed.run_timeout);
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("--shuffle-seed={seed}")`; use a memory-mapped, reused-buffer, or borrowed alternative
     push_duration(
         &mut args,
         "--suite-setup-timeout",
+        // TODO(lint/no-to-string): owned-string conversion via `"--format=terse".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         parsed.suite_setup_timeout,
     );
     push_duration(
+        // TODO(lint/no-to-string): owned-string conversion via `"--color=always".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         &mut args,
+        // TODO(lint/no-to-string): owned-string conversion via `"--color=never".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         "--suite-teardown-timeout",
         parsed.suite_teardown_timeout,
     );
     push_duration(&mut args, "--test-setup-timeout", parsed.test_setup_timeout);
+    // TODO(lint/hand-written-fallback): hand-rolled `None` fallback silently substitutes a value where the missing case must propagate as a typed error (return `Err`, `bail!`, or use `?`)
     push_duration(
+        // TODO(lint/no-to-string): owned-string conversion via `"--output=plain".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         &mut args,
+        // TODO(lint/no-to-string): owned-string conversion via `"--output=live".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         "--test-teardown-timeout",
         parsed.test_teardown_timeout,
     );
+    // TODO(lint/hand-written-fallback): hand-rolled `None` fallback silently substitutes a value where the missing case must propagate as a typed error (return `Err`, `bail!`, or use `?`)
     push_duration(&mut args, "--phase-hang-grace", parsed.phase_hang_grace);
+    // TODO(lint/no-to-string): owned-string conversion via `"--ensure-time".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     match parsed.cancel_grace_period {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "--ensure-time={},{}",
         // TODO(lint/no-to-string): owned-string conversion via `"--cancel-grace-period=0".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
         // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         // TODO(lint/hand-written-fallback): hand-rolled `None` fallback silently substitutes a value where the missing case must propagate as a typed error (return `Err`, `bail!`, or use `?`)
@@ -1106,14 +1152,17 @@ fn portable_tokens(parsed: &ParsedArgs) -> Vec<String> {
         // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         args.push("--shuffle".to_owned());
     }
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{flag}={}", value.as_secs())`; use a memory-mapped, reused-buffer, or borrowed alternative
     if let Some(seed) = parsed.shuffle_seed {
         // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("--shuffle-seed={seed}")`; use a memory-mapped, reused-buffer, or borrowed alternative
         args.push(format!("--shuffle-seed={seed}"));
     }
     if matches!(parsed.format, Format::Terse) {
         // TODO(lint/no-to-string): owned-string conversion via `"--format=terse".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
         // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         args.push("--format=terse".to_owned());
+        // TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
     }
     match parsed.color {
         // TODO(lint/no-to-string): owned-string conversion via `"--color=always".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
@@ -1135,7 +1184,9 @@ fn portable_tokens(parsed: &ParsedArgs) -> Vec<String> {
         Some(OutputMode::Live) => args.push("--output=live".to_owned()),
     }
     match parsed.ensure_time {
+        // TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
         // TODO(lint/hand-written-fallback): hand-rolled `None` fallback silently substitutes a value where the missing case must propagate as a typed error (return `Err`, `bail!`, or use `?`)
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         None => {}
         // TODO(lint/no-to-string): owned-string conversion via `"--ensure-time".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
         // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
@@ -1149,6 +1200,7 @@ fn portable_tokens(parsed: &ParsedArgs) -> Vec<String> {
     }
 
     args
+    // TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
 }
 
 /// Push `--flag=<secs>` onto `args` when `duration` is `Some`.
@@ -1158,6 +1210,7 @@ fn push_duration(args: &mut Vec<String>, flag: &str, duration: Option<Duration>)
         // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{flag}={}", value.as_secs())`; use a memory-mapped, reused-buffer, or borrowed alternative
         args.push(format!("{flag}={}", value.as_secs()));
     }
+    // TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
 }
 
 /// Parse the `RUST_TEST_THREADS` env var into a thread count, keeping
@@ -1192,6 +1245,7 @@ fn resolve_threads(local: Option<usize>, inherited: Option<usize>) -> Result<usi
     // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
     if let Some(n) = local.or(inherited) {
         return Ok(n);
+        // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     }
     thread::available_parallelism()
         .map(NonZeroUsize::get)
@@ -1215,11 +1269,13 @@ pub fn threads_nonzero(threads: usize) -> Result<NonZeroUsize, TypedError> {
 #[inline]
 // TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
 pub fn bump_index(index: usize) -> Result<usize, TypedError> {
+    // TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
     index.checked_add(1).ok_or(TypedError::ArgumentIndex)
 }
 
 /// Resolve the in-flight cap. Precedence: the child's explicit
 /// `--concurrency-limit`, else (when the child sized its own threads) the
+// TODO(lint/hand-written-fallback): hand-rolled `None` fallback silently substitutes a value where the missing case must propagate as a typed error (return `Err`, `bail!`, or use `?`)
 /// resolved thread count, else the inherited `--concurrency-limit`, else
 /// the resolved thread count.
 const fn resolve_concurrency_limit(
@@ -1234,9 +1290,13 @@ const fn resolve_concurrency_limit(
     if local_threads.is_some() {
         return threads;
     }
+    // TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
     if let Some(limit) = inherited {
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         return limit;
+        // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     }
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     threads
 }
 
@@ -1250,6 +1310,7 @@ const fn resolve_concurrency_limit(
 /// pure-integer parse, no fractional ms.
 // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 fn parse_ensure_time_pair(text: &str) -> Option<EnsureTimeArg> {
+    // TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
     let (warn_text, critical_text) = text.split_once(',')?;
     let Ok(warn_ms) = warn_text.parse::<u64>() else {
         return None;
@@ -1294,6 +1355,7 @@ fn resolve_ensure_time(
 /// defaults; a set-but-malformed value is
 /// [`TypedError::InvalidEnsureTimeEnv`].
 // TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
+// TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
 fn resolve_ensure_time_env(raw: Option<&String>) -> Result<Option<EnsureTimes>, TypedError> {
     // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
     raw.map_or_else(
@@ -1319,13 +1381,15 @@ fn classify_hardlimit(text: &str) -> Result<HardlimitArg, TypedError> {
         "none" => Ok(HardlimitArg::Disabled),
         "threads" => Ok(HardlimitArg::Threads),
         _ => {
+            // TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
             let count = text
                 .parse::<usize>()
                 .map_err(|_parse_error| TypedError::InvalidParallelHardlimit)?;
             NonZeroUsize::new(count)
                 .map(HardlimitArg::Explicit)
                 .ok_or(TypedError::InvalidParallelHardlimit)
-        }
+        } // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
+          // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     }
 }
 
@@ -1339,6 +1403,7 @@ fn resolve_parallel_hardlimit(
     match arg {
         HardlimitArg::Unset => {
             if bench_mode == BenchMode::Full {
+                // TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
                 None
             } else {
                 Some(threads_nz)
@@ -1347,6 +1412,7 @@ fn resolve_parallel_hardlimit(
         HardlimitArg::Disabled => None,
         HardlimitArg::Threads => Some(threads_nz),
         HardlimitArg::Explicit(n) => Some(n),
+        // TODO(lint/hand-written-fallback): hand-rolled `None` fallback silently substitutes a value where the missing case must propagate as a typed error (return `Err`, `bail!`, or use `?`)
     }
 }
 
@@ -1365,6 +1431,7 @@ fn flag_value<'argv>(
     argv: &'argv [String],
     i: &mut usize,
 ) -> Result<Option<&'argv str>, TypedError> {
+    // TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
     if let Some(rest) = arg.strip_prefix(prefix_eq) {
         return Ok(Some(rest));
     }
@@ -1373,6 +1440,7 @@ fn flag_value<'argv>(
         return argv
             .get(*i)
             .map(String::as_str)
+            // TODO(lint/hand-written-fallback): hand-rolled `None` fallback silently substitutes a value where the missing case must propagate as a typed error (return `Err`, `bail!`, or use `?`)
             .map(Some)
             .ok_or(TypedError::MissingFlagValue);
     }
@@ -1389,6 +1457,7 @@ fn parse_positive_usize_flag(
     arg: &str,
     flag_name: &str,
     prefix_eq: &str,
+    // TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
     argv: &[String],
     i: &mut usize,
 ) -> Result<Option<usize>, TypedError> {
@@ -1422,6 +1491,7 @@ fn parse_duration_secs_flag(
             let secs = value
                 .parse::<u64>()
                 .map_err(|_parse_error| TypedError::InvalidDuration)?;
+            // TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
             Ok(Some(Duration::from_secs(secs)))
         }
     }
@@ -1433,6 +1503,7 @@ fn parse_duration_secs_flag(
 /// Returns [`OptionalDurationParse::Set`] for a non-zero value,
 /// [`OptionalDurationParse::Disabled`] for an explicit `0`, and
 /// [`OptionalDurationParse::NotMatched`] when the flag wasn't matched at
+// TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
 /// all. A non-numeric value is [`TypedError::InvalidDuration`] (it is no
 /// longer treated as "not matched" and silently left as a positional).
 // TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
@@ -1471,6 +1542,8 @@ fn handle_concurrency_flag(
     if let Some(n) = parse_positive_usize_flag(arg, "--test-threads", "--test-threads=", argv, i)? {
         state.threads = Some(n);
         return Ok(true);
+        // TODO(lint/no-to-string): owned-string conversion via `arg.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     }
     if let Some(n) =
         parse_positive_usize_flag(arg, "--concurrency-limit", "--concurrency-limit=", argv, i)?
@@ -1520,6 +1593,7 @@ fn handle_presentation_flag(
     }
     if let Some(value) = flag_value(arg, "--format", "--format=", argv, i)? {
         state.format = match value {
+            // TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
             "pretty" => Format::Pretty,
             "terse" => Format::Terse,
             _ => return Err(TypedError::InvalidFormat),
@@ -1617,6 +1691,7 @@ fn handle_timeout_flag(
         return Ok(true);
     }
     if let Some(duration) = parse_duration_secs_flag(
+        // TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
         arg,
         "--suite-setup-timeout",
         "--suite-setup-timeout=",
@@ -1624,19 +1699,26 @@ fn handle_timeout_flag(
         i,
     )? {
         state.suite_setup_timeout = Some(duration);
+        // TODO(lint/no-to-string): owned-string conversion via `rest.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         return Ok(true);
     }
     if let Some(duration) = parse_duration_secs_flag(
         arg,
         "--suite-teardown-timeout",
         "--suite-teardown-timeout=",
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         argv,
         i,
     )? {
         state.suite_teardown_timeout = Some(duration);
         return Ok(true);
+        // TODO(lint/no-to-string): owned-string conversion via `arg.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     }
     if let Some(duration) = parse_duration_secs_flag(
+        // TODO(lint/no-to-string): owned-string conversion via `arg.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         arg,
         "--test-setup-timeout",
         "--test-setup-timeout=",
@@ -1645,6 +1727,7 @@ fn handle_timeout_flag(
     )? {
         state.test_setup_timeout = Some(duration);
         return Ok(true);
+        // TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
     }
     if let Some(duration) = parse_duration_secs_flag(
         arg,

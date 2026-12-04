@@ -15,6 +15,7 @@ use rudzio::Config;
 use rudzio::context;
 use rudzio::runtime::Runtime;
 // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::Multithread;
 use rudzio::tokio_util::sync::CancellationToken;
 use rudzio::tokio_util::task::TaskTracker;
@@ -31,6 +32,7 @@ where
     /// Suite-shared task tracker.
     tracker: TaskTracker,
 }
+// TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
 
 // TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
 impl<'suite_context, R> fmt::Debug for PanickingContextSuite<'suite_context, R>
@@ -58,6 +60,7 @@ where
 
     fn cancel_token(&self) -> &CancellationToken {
         &self.cancel
+        // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     }
 
     // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
@@ -68,6 +71,8 @@ where
     fn context<'test_context>(
         &'test_context self,
         _cancel: CancellationToken,
+        // TODO(lint/panic-macros): `panic!` panics or aborts the program. Return a `Result` and propagate the error with `?` instead.
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `Box::pin(async move { panic!("test_setup_panicked_by_design") })`; use a memory-mapped, reused-buffer, or borrowed alternative
         _config: &'test_context Config,
     ) -> impl Future<Output = Result<Self::Test<'test_context>, Self::ContextError>> + Send + 'test_context
     {
@@ -75,6 +80,7 @@ where
         // TODO(lint/no-implicit-alloc): implicit heap allocation via `Box::pin(async move { panic!("test_setup_panicked_by_design") })`; use a memory-mapped, reused-buffer, or borrowed alternative
         Box::pin(async move { panic!("test_setup_panicked_by_design") })
     }
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 
     fn rt(&self) -> &'suite_context R {
         self.rt
@@ -87,6 +93,7 @@ where
         _config: &'suite_context Config,
     ) -> impl Future<Output = Result<Self, Self::SetupError>> + Send + 'suite_context {
         ready(Ok(Self {
+            // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
             cancel: cancel.child_token(),
             rt,
             tracker: TaskTracker::new(),
@@ -115,6 +122,7 @@ where
     /// Per-test cancellation token.
     cancel: CancellationToken,
     /// Resolved CLI/env configuration.
+    // TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
     config: &'test_context Config,
     /// Borrow of the async runtime driving this test.
     rt: &'test_context R,
@@ -142,6 +150,7 @@ where
         &self.cancel
     }
 
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     fn config(&self) -> &Config {
         self.config
     }
@@ -165,11 +174,13 @@ where
 
 #[rudzio::suite([
     (
+        // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
         runtime = Multithread::new,
         suite = PanickingContextSuite,
         test = NeverBuiltTest,
     ),
 ])]
+// TODO(lint/panic-macros): `unreachable!` panics or aborts the program. Return a `Result` and propagate the error with `?` instead.
 mod tests {
     use super::NeverBuiltTest;
 
@@ -179,6 +190,7 @@ mod tests {
         clippy::unreachable,
         reason = "this fixture exercises panic_in_test_setup; Suite::context panics before the body runs, so the body must be unreachable to confirm the runner never invoked it"
     )]
+    // TODO(lint/shared-error-types): error type `()` is returned by 122 functions; give each function its own error type and wrap shared causes as variants
     fn body_never_runs(_ctx: &NeverBuiltTest) -> anyhow::Result<()> {
         // TODO(lint/panic-macros): `unreachable!` panics or aborts the program. Return a `Result` and propagate the error with `?` instead.
         unreachable!("body must not run when context() panicked")

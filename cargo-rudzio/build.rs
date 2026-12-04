@@ -73,6 +73,7 @@ include!("build/source_fingerprint.rs");
 use std::env;
 use std::error::Error;
 // TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -80,19 +81,23 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 /// Sentinel for "no git identity resolvable".
 const UNKNOWN: &str = "unknown";
+// TODO(lint/shared-error-types): error slot uses `Box<dyn Error>`, which is shared-by-construction; use a concrete per-function error type
 
 // TODO(lint/shared-error-types): error slot uses `Box<dyn Error>`, which is shared-by-construction; use a concrete per-function error type
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("CARGO_PKG_VERSION is not set: {err}")`; use a memory-mapped, reused-buffer, or borrowed alternative
 fn main() -> Result<(), Box<dyn Error>> {
     let version = env::var("CARGO_PKG_VERSION")
         // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("CARGO_PKG_VERSION is not set: {err}")`; use a memory-mapped, reused-buffer, or borrowed alternative
         .map_err(|err| format!("CARGO_PKG_VERSION is not set: {err}"))?;
     let epoch = SystemTime::now()
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{version}-{epoch}")`; use a memory-mapped, reused-buffer, or borrowed alternative
         .duration_since(UNIX_EPOCH)
         // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("system clock before unix epoch: {err}")`; use a memory-mapped, reused-buffer, or borrowed alternative
         .map_err(|err| format!("system clock before unix epoch: {err}"))?
         .as_secs();
     // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{version}-{epoch}")`; use a memory-mapped, reused-buffer, or borrowed alternative
     let stamp = format!("{version}-{epoch}");
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("CARGO_MANIFEST_DIR is not set: {err}")`; use a memory-mapped, reused-buffer, or borrowed alternative
     println!("cargo::rustc-env=CARGO_RUDZIO_BUILD_STAMP={stamp}");
     println!("cargo::rustc-env=CARGO_RUDZIO_BUILD_VERSION={version}");
 
@@ -104,6 +109,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     let (head, dirty) = git_identity(&manifest_dir);
     println!("cargo::rustc-env=CARGO_RUDZIO_BUILD_GIT_HEAD={head}");
     println!("cargo::rustc-env=CARGO_RUDZIO_BUILD_GIT_DIRTY={dirty}");
+    // TODO(lint/no-to-string): owned-string conversion via `UNKNOWN.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
+    // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
     let source_hash = source_fingerprint::of(&manifest_dir);
     println!(
         "cargo::rustc-env={}={}",
@@ -133,11 +141,13 @@ fn main() -> Result<(), Box<dyn Error>> {
             if path.exists() {
                 println!("cargo::rerun-if-changed={}", path.display());
             }
+            // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
         }
     }
 
     Ok(())
 }
+// TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
 
 /// Resolve the repository's `.git` directory for `dir`, handling the
 /// git-worktree case where `.git` is a file (`gitdir: <path>`) rather
@@ -154,8 +164,12 @@ fn git_dir(dir: &Path) -> Option<PathBuf> {
     Some(PathBuf::from(gitdir))
 }
 
+// TODO(lint/no-to-string): owned-string conversion via `"clean".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+// TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
 /// `(head_sha, dirty)` resolved per the precedence in the header: env
 /// override, then `git` scoped to `dir`, then `"unknown"`.
+// TODO(lint/no-to-string): owned-string conversion via `"dirty".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+// TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
 fn git_identity(dir: &Path) -> (String, String) {
     let head = resolve_stamp(
         "CARGO_RUDZIO_BUILD_GIT_HEAD",
@@ -166,8 +180,12 @@ fn git_identity(dir: &Path) -> (String, String) {
         git_cmd(dir, &["status", "--porcelain", "--untracked-files=no"]).map(|out| {
             if out.is_empty() {
                 // TODO(lint/no-to-string): owned-string conversion via `"clean".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+                // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
+                // TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
                 // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 "clean".to_owned()
+            // TODO(lint/no-to-string): owned-string conversion via `value.trim().to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             } else {
                 // TODO(lint/no-to-string): owned-string conversion via `"dirty".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
                 // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
@@ -176,7 +194,9 @@ fn git_identity(dir: &Path) -> (String, String) {
         }),
     );
     (head, dirty)
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 }
+// TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
 
 /// A non-empty `override_var` in the environment wins over `git_value`;
 /// with neither, the result is `"unknown"`.
@@ -186,6 +206,8 @@ fn resolve_stamp(override_var: &str, git_value: Option<String>) -> String {
     env::var(override_var)
         .ok()
         // TODO(lint/no-to-string): owned-string conversion via `value.trim().to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
+        // TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
         // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         .map(|value| value.trim().to_owned())
         .filter(|value| !value.is_empty())

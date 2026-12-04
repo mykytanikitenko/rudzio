@@ -28,12 +28,15 @@
 //! since silent type-mismatch is the same bug class.
 
 // TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::fs;
 // TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
 use std::path::{Path, PathBuf};
 
 use cargo_rudzio_test_helpers::ANYHOW_VERSION;
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use cargo_rudzio_test_helpers::CARGO_NET_OFFLINE_ENV;
 use rudzio::common::context::Suite;
 // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
@@ -48,6 +51,7 @@ fn rudzio_source_root() -> PathBuf {
 /// Materialise a workspace where the consumer's `[dependencies]`
 /// table carries an unrecognised key. `cargo metadata` itself
 /// rejects truly unknown KEYS at the package level, but the
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 /// dep-table key set is forwarded unchecked, so a typo (or a new
 /// cargo feature key cargo-rudzio doesn't know about) lands here and
 /// would previously be silently dropped.
@@ -92,6 +96,7 @@ fn write_fixture_with_unknown_dep_key(root: &Path, rudzio_root: &Path) -> io::Re
         "// rudzio_test marker\n",
     )?;
     Ok(())
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 }
 
 /// Materialise a workspace where `[workspace.dependencies]` carries
@@ -134,6 +139,7 @@ fn write_fixture_with_unknown_ws_key(root: &Path, rudzio_root: &Path) -> io::Res
         root.join("consumer").join("src").join("lib.rs"),
         "// rudzio_test marker\n",
     )?;
+    // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
     Ok(())
 }
 
@@ -194,6 +200,7 @@ mod tests {
     use tempfile::tempdir;
 
     #[rudzio::test]
+    // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
     fn unknown_key_in_member_dependency_returns_error() -> anyhow::Result<()> {
         let temp = tempdir()?;
         let rudzio_root = rudzio_source_root();
@@ -216,6 +223,7 @@ mod tests {
         Ok(())
     }
 
+    // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
     #[rudzio::test]
     fn unknown_key_in_workspace_dependencies_returns_error() -> anyhow::Result<()> {
         let temp = tempdir()?;
@@ -238,6 +246,7 @@ mod tests {
         );
         Ok(())
     }
+// TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
 
     #[rudzio::test]
     fn type_mismatch_on_known_key_returns_error() -> anyhow::Result<()> {

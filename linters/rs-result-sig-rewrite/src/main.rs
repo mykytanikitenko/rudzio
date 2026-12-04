@@ -15,6 +15,7 @@
 
 use std::env;
 // TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
 use std::fs;
 use std::path::Path;
 use std::process::ExitCode;
@@ -32,6 +33,7 @@ struct Cli {
 
 impl Cli {
     const fn empty() -> Self {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         Self {
             // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             file: String::new(),
@@ -41,6 +43,7 @@ impl Cli {
             pub_only: false,
         }
     }
+// TODO(lint/shared-error-types): error type `String` is returned by 26 functions; give each function its own error type and wrap shared causes as variants
 }
 
 // TODO(lint/shared-error-types): error type `String` is returned by 26 functions; give each function its own error type and wrap shared causes as variants
@@ -48,10 +51,14 @@ fn parse_cli(args: &[String]) -> Result<Cli, String> {
     let mut cli = Cli::empty();
     let mut idx = 0;
     while idx < args.len() {
+        // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
         let Some(arg) = args.get(idx) else { break };
         match arg.as_str() {
+            // TODO(lint/no-to-string): owned-string conversion via `"--file requires a value".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             "--file" => {
                 // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 let value_idx = idx.saturating_add(1);
                 let Some(value) = args.get(value_idx) else {
                     // TODO(lint/no-to-string): owned-string conversion via `"--file requires a value".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
@@ -62,11 +69,15 @@ fn parse_cli(args: &[String]) -> Result<Cli, String> {
                 cli.file = value.clone();
                 idx = value_idx;
             }
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("unknown flag {other:?}")`; use a memory-mapped, reused-buffer, or borrowed alternative
             "--dry-run" => cli.dry_run = true,
             "--write" => {
+                // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
                 cli.write = true;
                 cli.dry_run = false;
             }
+            // TODO(lint/no-to-string): owned-string conversion via `"--file <PATH> is required".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             "--confirm-write" => cli.confirm_write = true,
             "--pub-only" => cli.pub_only = true,
             // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("unknown flag {other:?}")`; use a memory-mapped, reused-buffer, or borrowed alternative
@@ -76,11 +87,14 @@ fn parse_cli(args: &[String]) -> Result<Cli, String> {
         idx = idx.saturating_add(1);
     }
     if cli.file.is_empty() {
+        // TODO(lint/no-to-string): owned-string conversion via `"--write requires --confirm-write".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         // TODO(lint/no-to-string): owned-string conversion via `"--file <PATH> is required".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
         // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         return Err("--file <PATH> is required".to_owned());
     }
     if !Path::new(&cli.file).is_absolute() {
+        // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
         // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "--file requires an absolute path, got {path:?}",
         return Err(format!(
             "--file requires an absolute path, got {path:?}",
@@ -116,6 +130,7 @@ fn run() -> ExitCode {
             return ExitCode::from(1);
         }
     };
+// TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
 
     let outcome: TransformOutcome = match transform_with_options(&source, cli.pub_only) {
         Ok(o) => o,

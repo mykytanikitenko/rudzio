@@ -133,6 +133,7 @@ where
         if let Some(path) = self.path.take() {
             compio::runtime::spawn(self.tracker.track_future(async move {
                 // TODO(lint/drop-call): `drop(<call>)` discards a freshly-computed value (often a `Result` from `.write_all`/`.flush`/`.remove_file`/`.send`/`.spawn`) — propagate or handle it instead; `drop(ident)` for an explicit guard and `drop(x.take())`/`drop(x.insert(..))` (discarding a non-error Option value) are allowed
+                // TODO(lint/drop-call): `drop(<call>)` discards a freshly-computed value (often a `Result` from `.write_all`/`.flush`/`.remove_file`/`.send`/`.spawn`) — propagate or handle it instead; `drop(ident)` for an explicit guard and `drop(x.take())`/`drop(x.insert(..))` (discarding a non-error Option value) are allowed
                 drop(compio::fs::remove_file(path).await);
             }))
             .detach();

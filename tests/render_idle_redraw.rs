@@ -19,6 +19,7 @@
 
 use std::env::temp_dir;
 // TODO(lint/no-std-fs): forbidden `use std::fs::{self, File, OpenOptions};`; use `compio::fs` instead
+// TODO(lint/no-std-fs): forbidden `use std::fs::{self, File, OpenOptions};`; use `compio::fs` instead
 use std::fs::{self, File, OpenOptions};
 use std::mem::take;
 use std::path::PathBuf;
@@ -44,6 +45,7 @@ use rudzio::runtime::embassy;
 use rudzio::runtime::futures::ThreadPool;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 use rudzio::runtime::monoio;
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::smol;
 // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::{CurrentThread, Local, Multithread};
@@ -407,6 +409,7 @@ mod tests {
                 started_at,
                 long_test_name,
                 thread::current().id(),
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             ),
             TestStateBuffers::new(
                 // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
@@ -639,7 +642,9 @@ struct Vt100 {
 
 impl Vt100 {
     /// Advance the cursor down one row. If we were already on the
+    // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
     /// bottom row, evict the topmost row into `scrollback` and shift
+    // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
     /// the rest up, leaving an empty new bottom row.
     fn advance_row(&mut self) {
         // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
@@ -660,10 +665,13 @@ impl Vt100 {
 
     /// Handle a parsed CSI sequence (`ESC [ params final_byte`).
     /// Implements the few escapes the drawer actually emits: `A`
+    // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
     /// (cursor up) and `J` (erase-in-display from cursor onward).
+    // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
     /// Other final bytes (SGR `m`, etc.) are ignored.
     fn csi(&mut self, params: &str, final_byte: char) {
         match final_byte {
+            // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
             'A' => {
                 // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
                 let count = params.parse::<usize>().unwrap_or(1).max(1);
@@ -674,6 +682,7 @@ impl Vt100 {
                 // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
                 let mode = params.parse::<u32>().unwrap_or(0);
                 if mode == 0 {
+                    // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
                     let Some(row) = self.rows.get_mut(self.cur_row) else {
                         return;
                     };
@@ -692,15 +701,18 @@ impl Vt100 {
         }
     }
 
+    // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
     /// Feed a byte slice to the emulator. Parses CSI sequences,
     /// advances the cursor on `\n`/`\r`, and writes printable chars.
     /// Returns an error if `bytes` is not valid UTF-8.
     fn feed(&mut self, bytes: &[u8]) -> anyhow::Result<()> {
         let text = str::from_utf8(bytes)?;
         let mut chars = text.chars().peekable();
+        // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
         while let Some(ch) = chars.next() {
             if ch == '\x1b' {
                 if chars.peek() == Some(&'[') {
+                    // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
                     // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
                     let _: Option<char> = chars.next();
                     let mut params = String::new();
@@ -728,6 +740,7 @@ impl Vt100 {
                 self.cur_col = 0;
                 continue;
             }
+            // TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
             if ch == '\r' {
                 self.cur_col = 0;
                 continue;
@@ -774,6 +787,7 @@ impl Vt100 {
                 row.push(' ');
             }
             row.push(ch);
+        // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
         } else {
             // Overwrite at column. Simple replace at byte level by
             // rebuild — this is test-only, perf doesn't matter.
@@ -811,6 +825,7 @@ fn strip_ansi(input: &str) -> String {
             continue;
         }
         for csi_byte in chars.by_ref() {
+            // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
             if ('@'..='~').contains(&csi_byte) {
                 break;
             }

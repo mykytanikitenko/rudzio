@@ -19,6 +19,7 @@ pub enum ConvertError {
 }
 
 // TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
+// TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
 impl std::fmt::Display for ConvertError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
@@ -30,6 +31,7 @@ impl std::fmt::Display for ConvertError {
     }
 }
 
+// TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
 impl std::error::Error for ConvertError {
     // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
@@ -63,14 +65,18 @@ pub struct OrphanSite<'a> {
 }
 
 /// 1-based line of the `[[entry]]` block's `path = ...` line for the entry
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("path = \"{path}\"")`; use a memory-mapped, reused-buffer, or borrowed alternative
 /// whose `path` and `key` both match.
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("key = \"{key}\"")`; use a memory-mapped, reused-buffer, or borrowed alternative
 pub fn locate_orphan(allowlist_text: &str, path: &str, key: &str) -> Option<usize> {
     // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("path = \"{path}\"")`; use a memory-mapped, reused-buffer, or borrowed alternative
     let path_line = format!("path = \"{path}\"");
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("key = \"{key}\"")`; use a memory-mapped, reused-buffer, or borrowed alternative
     let key_line = format!("key = \"{key}\"");
     let mut start: Option<usize> = None;
     // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
+    // TODO(lint/default-construction): `Default`-based construction silently creates a zero-value; make the field/state explicit or propagate a typed error instead
     let mut block: Vec<(usize, &str)> = Vec::new();
     // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut blocks: Vec<Vec<(usize, &str)>> = Vec::new();
@@ -98,8 +104,10 @@ pub fn locate_orphan(allowlist_text: &str, path: &str, key: &str) -> Option<usiz
         }
     })
 }
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
 
 /// Convert scan results to findings.
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "{}({}) at key `{}` is not in linters/expect-allow-ban/allowlist.toml — remove the suppression or fix the code",
 pub fn to_findings(
     unmatched: &[UnmatchedSite<'_>],
     orphans: &[OrphanSite<'_>],
@@ -111,10 +119,15 @@ pub fn to_findings(
         // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "{}({}) at key `{}` is not in linters/expect-allow-ban/allowlist.toml — remove the suppression or fix the code",
         let message = format!(
             "{}({}) at key `{}` is not in linters/expect-allow-ban/allowlist.toml — remove the suppression or fix the code",
+            // TODO(lint/no-to-string): owned-string conversion via `orphan.path.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             site.kind,
+            // TODO(lint/no-to-string): owned-string conversion via `orphan.key.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             site.lints.join(", "),
             site.key,
         );
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "allowlist entry for {} {} at key `{}` has no matching attribute — delete the entry",
         out.push(Finding::new(site.path, site.line, RULE_UNMATCHED, &message)?);
     }
     for orphan in orphans {

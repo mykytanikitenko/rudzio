@@ -8,4 +8,5 @@ mod models;
 
 #[rudzio::main]
 // TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 fn main() {}

@@ -20,6 +20,7 @@
 //! current pipeline; the plain form PASSES and documents the boundary.
 
 // TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
 use std::fs;
 use std::path::Path;
 
@@ -32,12 +33,15 @@ use rudzio::runtime::async_std::Runtime as AsyncStdRuntime;
 use rudzio::runtime::compio::Runtime as CompioRuntime;
 use rudzio::runtime::embassy::Runtime as EmbassyRuntime;
 use rudzio::runtime::futures::ThreadPool as FuturesThreadPool;
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::smol::Runtime as SmolRuntime;
 // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::{
     CurrentThread as TokioCurrentThread, Local as TokioLocal, Multithread as TokioMultithread,
 };
 
+// TODO(lint/no-to-string): owned-string conversion via `"rudzio".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+// TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
 /// Construct a default-shaped rudzio dev-dep entry (name only).
 fn rudzio_dep() -> DevDepSpec {
     // TODO(lint/no-to-string): owned-string conversion via `"rudzio".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
@@ -56,6 +60,8 @@ fn materialise_member(
     tmp: &Path,
     name: &str,
     dev_deps: Vec<DevDepSpec>,
+// TODO(lint/no-to-string): owned-string conversion via `name.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+// TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
 ) -> anyhow::Result<MemberPlan> {
     let member_dir = tmp.join(name);
     fs::create_dir_all(member_dir.join("src"))?;
@@ -69,6 +75,8 @@ fn materialise_member(
     plan.has_src_rudzio_suite = true;
     Ok(plan)
 }
+// TODO(lint/no-to-string): owned-string conversion via `"0.1".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+// TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
 
 /// Wrap `members` in a `Plan` rooted at `workspace_root` with a default
 /// version-only rudzio spec.
@@ -96,13 +104,18 @@ fn plan_with_members(members: Vec<MemberPlan>, workspace_root: &str) -> Plan {
     (runtime = TokioMultithread::new, suite = Suite, test = Test),
     (runtime = TokioCurrentThread::new, suite = Suite, test = Test),
     (runtime = TokioLocal::new, suite = Suite, test = Test),
+    // TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
     (runtime = CompioRuntime::new, suite = Suite, test = Test),
     (runtime = EmbassyRuntime::new, suite = Suite, test = Test),
     (runtime = FuturesThreadPool::new, suite = Suite, test = Test),
     (runtime = AsyncStdRuntime::new, suite = Suite, test = Test),
     (runtime = SmolRuntime::new, suite = Suite, test = Test),
 ])]
+// TODO(lint/no-to-string): owned-string conversion via `"b".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+// TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
 mod tests {
+    // TODO(lint/no-to-string): owned-string conversion via `"b_alias".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     use super::{DevDepSpec, materialise_member, plan_with_members, rudzio_dep, write_runner};
     // TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
     use std::fs;
@@ -110,6 +123,8 @@ mod tests {
     use tempfile::tempdir;
 
     /// RENAMED intra-workspace path dep: `b_alias = { package = "b", path = "../b" }`.
+    // TODO(lint/no-to-string): owned-string conversion via `"b".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     fn renamed_sibling_dep(b_dir: PathBuf) -> DevDepSpec {
         // TODO(lint/no-to-string): owned-string conversion via `"b".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
         // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.

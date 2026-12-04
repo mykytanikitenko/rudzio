@@ -13,6 +13,7 @@ use std::path::PathBuf;
 use cargo_rudzio_test_helpers::ANYHOW_VERSION;
 use rudzio::common::context::Suite;
 // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::Multithread as TokioMultithread;
 
 /// Workspace root of the rudzio repo (the directory holding the root
@@ -24,6 +25,7 @@ fn rudzio_source_root() -> PathBuf {
 #[rudzio::suite([
     (runtime = TokioMultithread::new, suite = Suite, test = Test),
 ])]
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
 mod tests {
     // TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
     use std::fs;

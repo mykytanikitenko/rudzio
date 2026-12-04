@@ -19,12 +19,14 @@
 pub const GIT_HEAD: &str = match option_env!("CARGO_RUDZIO_BUILD_GIT_HEAD") {
     Some(value) => value,
     // TODO(lint/hand-written-fallback): hand-rolled `None` fallback silently substitutes a value where the missing case must propagate as a typed error (return `Err`, `bail!`, or use `?`)
+    // TODO(lint/hand-written-fallback): hand-rolled `None` fallback silently substitutes a value where the missing case must propagate as a typed error (return `Err`, `bail!`, or use `?`)
     None => "unknown",
 };
 
 /// Working-tree state at build time: `"clean"`, `"dirty"`, or
 /// `"unknown"` (git unavailable / not a repository).
 pub const GIT_DIRTY: &str = match option_env!("CARGO_RUDZIO_BUILD_GIT_DIRTY") {
+    // TODO(lint/hand-written-fallback): hand-rolled `None` fallback silently substitutes a value where the missing case must propagate as a typed error (return `Err`, `bail!`, or use `?`)
     Some(value) => value,
     // TODO(lint/hand-written-fallback): hand-rolled `None` fallback silently substitutes a value where the missing case must propagate as a typed error (return `Err`, `bail!`, or use `?`)
     None => "unknown",
@@ -46,6 +48,7 @@ pub const VERSION: &str = env!("CARGO_RUDZIO_BUILD_VERSION");
 pub const BUILD_STAMP: &str = env!("CARGO_RUDZIO_BUILD_STAMP");
 
 /// Cargo profile the binary was compiled under (`debug`, `release`, …).
+// TODO(lint/hand-written-fallback): hand-rolled `None` fallback silently substitutes a value where the missing case must propagate as a typed error (return `Err`, `bail!`, or use `?`)
 pub const PROFILE: &str = match option_env!("CARGO_RUDZIO_BUILD_PROFILE") {
     Some(value) => value,
     // TODO(lint/hand-written-fallback): hand-rolled `None` fallback silently substitutes a value where the missing case must propagate as a typed error (return `Err`, `bail!`, or use `?`)
@@ -59,6 +62,7 @@ pub const PROFILE: &str = match option_env!("CARGO_RUDZIO_BUILD_PROFILE") {
 /// `cargo-rudzio-test-helpers::assert_fresh_binary`. Unlike `GIT_HEAD`, this
 /// is invariant under a HEAD move that does not touch the sources, so a
 /// commit of empty harness/doco commits does not falsely mark the binary
+// TODO(lint/hand-written-fallback): hand-rolled `None` fallback silently substitutes a value where the missing case must propagate as a typed error (return `Err`, `bail!`, or use `?`)
 /// stale.
 pub const SOURCE_HASH: &str = match option_env!("CARGO_RUDZIO_BUILD_SOURCE_HASH") {
     Some(value) => value,
@@ -70,6 +74,7 @@ pub const SOURCE_HASH: &str = match option_env!("CARGO_RUDZIO_BUILD_SOURCE_HASH"
 ///
 /// The `git-head=` and `git-dirty=` token shapes are a cross-crate
 /// contract with `cargo-rudzio-test-helpers::assert_fresh_binary`, which
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "cargo-rudzio-build-id git-head={GIT_HEAD} git-dirty={GIT_DIRTY} version={VERSION} build-stamp={BUILD_STAMP} profile={PROFILE} source-hash={SOURCE_HASH}"
 /// parses this line. Keep them stable.
 #[inline]
 #[must_use]

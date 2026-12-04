@@ -241,8 +241,10 @@ rudzio-migrate = { version = "=0.2.0", path = "migrate" }
 # are consumed ONLY by binaries (`cargo-rudzio`, `rudzio-migrate`),
 # dev-dependencies, fixtures, or linters, which rely on Cargo.lock for
 # reproducibility rather than a manifest pin.
+# TODO(lint/no-banner-comments): separator banner comment
 anyhow = "^1.0.105"
 async-std = "^1.13.2"
+# TODO(lint/no-banner-comments): separator banner comment
 # TODO(lint/workspace-deps): [workspace.dependencies] cargo_metadata: string form "=0.23.1" (must be a table with default-features = false and features = [...])
 cargo_metadata = "=0.23.1"
 compio-runtime = "^0.12.6"
@@ -298,6 +300,7 @@ linkme = "^0.3.37"
 # that delivers the waker to monoio's owner thread and breaks its
 # `driver.park()`.
 monoio = { version = "^0.2.4", features = ["sync"] }
+# TODO(lint/no-banner-comments): separator banner comment
 
 # TODO(lint/no-banner-comments): separator banner comment
 # ===========================================================================
@@ -342,6 +345,7 @@ non_ascii_idents = "forbid"
 redundant_imports = "forbid"
 redundant_lifetimes = "forbid"
 trivial_casts = "forbid"
+# TODO(lint/no-banner-comments): separator banner comment
 trivial_numeric_casts = "forbid"
 unit_bindings = "forbid"
 # `unreachable_pub` stays at `deny`: `migrate/src/lib.rs`,
@@ -487,6 +491,7 @@ pub_without_shorthand = "forbid"
 rc_buffer = "forbid"
 rc_mutex = "forbid"
 redundant_test_prefix = "forbid"
+# TODO(lint/no-banner-comments): separator banner comment
 ref_patterns = "forbid"
 renamed_function_params = "forbid"
 rest_pat_in_fully_bound_structs = "forbid"

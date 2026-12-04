@@ -1,6 +1,8 @@
 //! Golden-test harness for rudzio-migrate.
 // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
+// TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
 #![allow(
+// TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     clippy::panic,
     clippy::panic_in_result_fn,
     clippy::expect_used,
@@ -21,7 +23,9 @@
 //! `args.txt` (optional) provides extra CLI args; the first line is
 //! parsed whitespace-split. `stdin.txt` (optional) overrides the
 //! default stdin script (ACK phrase + "n" to skip the shared-runner
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
 //! scaffolding). Scenario dirs without either file use the defaults.
+// TODO(lint/no-std-io): forbidden `use std::io::{self, Write as _};`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 // TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
 use std::fs;
 // TODO(lint/no-std-io): forbidden `use std::io::{self, Write as _};`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
@@ -30,6 +34,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
 use ::rudzio::common::context::{Suite, Test};
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use ::rudzio::runtime::futures::ThreadPool;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 use ::rudzio::runtime::monoio;
@@ -100,12 +105,15 @@ mod tests {
     /// the mirror removal (commit 495b42f) — catches accidental
     /// reintroduction of the target.cfg mirror by a future migrator
     /// change.
+    // TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
     #[rudzio::test]
     async fn no_cfg_rudzio_test_mirror_in_any_fixture_cargo_toml(
+        // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
         _ctx: &Test,
     ) -> anyhow::Result<()> {
         // TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
         use std::fs;
+        // TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
         use std::path::Path;
         // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
         fn walk_cargo_tomls(dir: &Path, out: &mut Vec<PathBuf>) {
@@ -165,6 +173,7 @@ mod tests {
 
     /// Complement to the pristine-manifest check: confirm migrated
     /// Cargo.tomls don't acquire a `anyhow = ...` entry just because
+    // TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
     /// the migrator ran. The old rewriter forced anyhow on every crate
     /// that returned `anyhow::Result<()>`; the current rewriter leaves
     /// user signatures alone so no `anyhow` line should land in
@@ -434,12 +443,18 @@ mod tests {
             "expected best-effort disclaimer; got:\n{stdout}"
         );
         // Nothing must have been written — the whole point of the gate.
+        // TODO(lint/unwrap-methods): `unwrap`/`expect` panics when the value is `None` or `Err`. Use `.get()`, `?`, or return a `Result` instead.
         assert!(
             !path.join("src/lib.rs.backup_before_migration_to_rudzio").exists(),
+            // TODO(lint/unwrap-methods): `unwrap`/`expect` panics when the value is `None` or `Err`. Use `.get()`, `?`, or return a `Result` instead.
             "backup should not have been created for a dirty tree refusal",
+        // TODO(lint/unwrap-methods): `unwrap`/`expect` panics when the value is `None` or `Err`. Use `.get()`, `?`, or return a `Result` instead.
         );
+    // TODO(lint/unwrap-methods): `unwrap`/`expect` panics when the value is `None` or `Err`. Use `.get()`, `?`, or return a `Result` instead.
     }
+    // TODO(lint/unwrap-methods): `unwrap`/`expect` panics when the value is `None` or `Err`. Use `.get()`, `?`, or return a `Result` instead.
     */
+    // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
     #[rudzio::test]
     async fn golden_dirty_tree_refusal(_ctx: &Test) -> anyhow::Result<()> {
         // TODO(lint/unwrap-methods): `unwrap`/`expect` panics when the value is `None` or `Err`. Use `.get()`, `?`, or return a `Result` instead.
@@ -449,14 +464,17 @@ mod tests {
         setup_minimal_lib_crate(path, "dirty_tree").expect("setup");
         // TODO(lint/unwrap-methods): `unwrap`/`expect` panics when the value is `None` or `Err`. Use `.get()`, `?`, or return a `Result` instead.
         git_init_commit(path).expect("git commit");
+        // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         // TODO(lint/unwrap-methods): `unwrap`/`expect` panics when the value is `None` or `Err`. Use `.get()`, `?`, or return a `Result` instead.
         fs::write(path.join("src/lib.rs"), b"// uncommitted edit\n").expect("dirty write");
         // TODO(lint/unwrap-methods): `unwrap`/`expect` panics when the value is `None` or `Err`. Use `.get()`, `?`, or return a `Result` instead.
         let output = run_migrate(path, &["--dry-run"], "").expect("spawn");
+        // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert_eq!(
             output.status.code(),
             Some(1_i32),
+            // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
             "expected exit 1 for dirty tree; got {:?}\nstdout:\n{}\nstderr:\n{}",
             output.status,
             String::from_utf8_lossy(&output.stdout),
@@ -497,12 +515,17 @@ mod tests {
             output.status.code(),
             Some(1_i32),
             "expected exit 1 for wrong ack; got {:?}\nstdout:\n{}\nstderr:\n{}",
+            // TODO(lint/unwrap-methods): `unwrap`/`expect` panics when the value is `None` or `Err`. Use `.get()`, `?`, or return a `Result` instead.
             output.status,
             String::from_utf8_lossy(&output.stdout),
+            // TODO(lint/unwrap-methods): `unwrap`/`expect` panics when the value is `None` or `Err`. Use `.get()`, `?`, or return a `Result` instead.
             String::from_utf8_lossy(&output.stderr),
+        // TODO(lint/unwrap-methods): `unwrap`/`expect` panics when the value is `None` or `Err`. Use `.get()`, `?`, or return a `Result` instead.
         );
         let stdout = String::from_utf8_lossy(&output.stdout);
+        // TODO(lint/unwrap-methods): `unwrap`/`expect` panics when the value is `None` or `Err`. Use `.get()`, `?`, or return a `Result` instead.
         assert!(
+            // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
             stdout.contains("acknowledgement did not match"),
             "expected ack-mismatch abort message; got:\n{stdout}"
         );
@@ -512,10 +535,12 @@ mod tests {
         );
     }
     */
+    // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
     #[rudzio::test]
     async fn golden_wrong_acknowledgement(_ctx: &Test) -> anyhow::Result<()> {
         // TODO(lint/unwrap-methods): `unwrap`/`expect` panics when the value is `None` or `Err`. Use `.get()`, `?`, or return a `Result` instead.
         let dir = tempfile::tempdir().expect("tempdir");
+        // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         let path = dir.path();
         // TODO(lint/unwrap-methods): `unwrap`/`expect` panics when the value is `None` or `Err`. Use `.get()`, `?`, or return a `Result` instead.
         setup_minimal_lib_crate(path, "wrong_ack").expect("setup");
@@ -533,23 +558,28 @@ mod tests {
             String::from_utf8_lossy(&output.stdout),
             String::from_utf8_lossy(&output.stderr),
         );
+        // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         let stdout = String::from_utf8_lossy(&output.stdout);
         // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert!(
             stdout.contains("acknowledgement did not match"),
-            "expected ack-mismatch abort message; got:\n{stdout}"
+            "expected ack-mismatch abort message; got:\n{stdout}" // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         );
         // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert!(
             !path
                 .join("src/lib.rs.backup_before_migration_to_rudzio")
+                // TODO(lint/unwrap-methods): `unwrap`/`expect` panics when the value is `None` or `Err`. Use `.get()`, `?`, or return a `Result` instead.
                 .exists(),
+            // TODO(lint/unwrap-methods): `unwrap`/`expect` panics when the value is `None` or `Err`. Use `.get()`, `?`, or return a `Result` instead.
             "backup should not have been created for a wrong ack",
+            // TODO(lint/unwrap-methods): `unwrap`/`expect` panics when the value is `None` or `Err`. Use `.get()`, `?`, or return a `Result` instead.
         );
         Ok(())
     }
 }
 /// Run the migrator binary against `migrate/fixtures/<name>/input/` in
+// TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
 /// a tempdir, then assert the resulting tree matches
 /// `migrate/fixtures/<name>/expected/` byte-for-byte. Picks up optional
 /// `args.txt` and `stdin.txt` overrides from the fixture directory.
@@ -559,11 +589,13 @@ fn run_fixture(name: &str) {
     let expected_dir = fixtures_root.join(name).join("expected");
     // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
     assert!(
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         input_dir.exists(),
         "fixture input missing: {}",
         input_dir.display()
     );
     // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
+    // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
     assert!(
         expected_dir.exists(),
         "fixture expected missing: {}",
@@ -571,8 +603,10 @@ fn run_fixture(name: &str) {
     );
     // TODO(lint/unwrap-methods): `unwrap`/`expect` panics when the value is `None` or `Err`. Use `.get()`, `?`, or return a `Result` instead.
     let tempdir = tempfile::tempdir().expect("tempdir");
+    // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
     // TODO(lint/unwrap-methods): `unwrap`/`expect` panics when the value is `None` or `Err`. Use `.get()`, `?`, or return a `Result` instead.
     copy_tree(&input_dir, tempdir.path()).expect("copy input");
+    // TODO(lint/unwrap-methods): `unwrap`/`expect` panics when the value is `None` or `Err`. Use `.get()`, `?`, or return a `Result` instead.
     // TODO(lint/unwrap-methods): `unwrap`/`expect` panics when the value is `None` or `Err`. Use `.get()`, `?`, or return a `Result` instead.
     git_init_commit(tempdir.path()).expect("git init/commit");
     let bin = env!("CARGO_BIN_EXE_rudzio-migrate");
@@ -580,8 +614,10 @@ fn run_fixture(name: &str) {
     let stdin_file = fixtures_root.join(name).join("stdin.txt");
     let extra_args: Vec<String> = if args_file.exists() {
         // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
+        // TODO(lint/unwrap-methods): `unwrap`/`expect` panics when the value is `None` or `Err`. Use `.get()`, `?`, or return a `Result` instead.
         fs::read_to_string(&args_file)
             .unwrap_or_default()
+            // TODO(lint/panic-macros): `panic!` panics or aborts the program. Return a `Result` and propagate the error with `?` instead.
             .split_whitespace()
             .map(str::to_owned)
             .collect()
@@ -603,15 +639,20 @@ fn run_fixture(name: &str) {
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     for arg in &extra_args {
+        // TODO(lint/unwrap-methods): `unwrap`/`expect` panics when the value is `None` or `Err`. Use `.get()`, `?`, or return a `Result` instead.
         // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
+        // TODO(lint/unwrap-methods): `unwrap`/`expect` panics when the value is `None` or `Err`. Use `.get()`, `?`, or return a `Result` instead.
         let _: &mut Command = cmd.arg(arg);
+        // TODO(lint/unwrap-methods): `unwrap`/`expect` panics when the value is `None` or `Err`. Use `.get()`, `?`, or return a `Result` instead.
     }
     // TODO(lint/unwrap-methods): `unwrap`/`expect` panics when the value is `None` or `Err`. Use `.get()`, `?`, or return a `Result` instead.
     let mut child = cmd.spawn().expect("spawn rudzio-migrate");
     // TODO(lint/unwrap-methods): `unwrap`/`expect` panics when the value is `None` or `Err`. Use `.get()`, `?`, or return a `Result` instead.
     child
+        // TODO(lint/unwrap-methods): `unwrap`/`expect` panics when the value is `None` or `Err`. Use `.get()`, `?`, or return a `Result` instead.
         .stdin
         .as_mut()
+        // TODO(lint/unwrap-methods): `unwrap`/`expect` panics when the value is `None` or `Err`. Use `.get()`, `?`, or return a `Result` instead.
         .expect("stdin")
         .write_all(stdin_script.as_bytes())
         .expect("write stdin");
@@ -623,6 +664,7 @@ fn run_fixture(name: &str) {
             "rudzio-migrate exited with {}\nstdout:\n{}\nstderr:\n{}",
             output.status,
             String::from_utf8_lossy(&output.stdout),
+            // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
             String::from_utf8_lossy(&output.stderr),
         );
     }
@@ -630,17 +672,22 @@ fn run_fixture(name: &str) {
 }
 
 /// Run [`run_fixture`]'s migration step twice against the same input
+// TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
 /// and assert both runs produce byte-identical trees matching
 /// `expected/`. Simulates the workflow a user takes after a successful
+// TODO(lint/unwrap-methods): `unwrap`/`expect` panics when the value is `None` or `Err`. Use `.get()`, `?`, or return a `Result` instead.
 /// migration: first run produces the migration + backup files, the user
+// TODO(lint/unwrap-methods): `unwrap`/`expect` panics when the value is `None` or `Err`. Use `.get()`, `?`, or return a `Result` instead.
 /// deletes backups and commits, then re-runs the tool. The second run
 /// must be a no-op — no further rewrites, no duplicated Cargo.toml
 /// entries, no double-wrapped cfg attrs.
 fn run_fixture_twice(name: &str) {
     let fixtures_root = ::rudzio::manifest_dir!().join("fixtures");
     let input_dir = fixtures_root.join(name).join("input");
+    // TODO(lint/unwrap-methods): `unwrap`/`expect` panics when the value is `None` or `Err`. Use `.get()`, `?`, or return a `Result` instead.
     let expected_dir = fixtures_root.join(name).join("expected");
     // TODO(lint/unwrap-methods): `unwrap`/`expect` panics when the value is `None` or `Err`. Use `.get()`, `?`, or return a `Result` instead.
+    // TODO(lint/panic-macros): `panic!` panics or aborts the program. Return a `Result` and propagate the error with `?` instead.
     let tempdir = tempfile::tempdir().expect("tempdir");
     // TODO(lint/unwrap-methods): `unwrap`/`expect` panics when the value is `None` or `Err`. Use `.get()`, `?`, or return a `Result` instead.
     copy_tree(&input_dir, tempdir.path()).expect("copy input");
@@ -655,6 +702,7 @@ fn run_fixture_twice(name: &str) {
     git_commit_all(tempdir.path()).expect("git commit post-first-run");
     invoke_migrate(tempdir.path(), &[]);
     // TODO(lint/unwrap-methods): `unwrap`/`expect` panics when the value is `None` or `Err`. Use `.get()`, `?`, or return a `Result` instead.
+    // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
     delete_backups(tempdir.path()).expect("delete backups after 2nd run");
     compare_trees(&expected_dir, tempdir.path());
 }
@@ -670,6 +718,7 @@ fn invoke_migrate(root: &Path, extra_args: &[&str]) {
     let _: &mut Command = cmd
         .arg("--path")
         .arg(root)
+        // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
@@ -677,6 +726,7 @@ fn invoke_migrate(root: &Path, extra_args: &[&str]) {
         // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
         let _: &mut Command = cmd.arg(arg);
     }
+    // TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
     // TODO(lint/unwrap-methods): `unwrap`/`expect` panics when the value is `None` or `Err`. Use `.get()`, `?`, or return a `Result` instead.
     let mut child = cmd.spawn().expect("spawn rudzio-migrate");
     // TODO(lint/unwrap-methods): `unwrap`/`expect` panics when the value is `None` or `Err`. Use `.get()`, `?`, or return a `Result` instead.
@@ -695,6 +745,7 @@ fn invoke_migrate(root: &Path, extra_args: &[&str]) {
             output.status,
             String::from_utf8_lossy(&output.stdout),
             String::from_utf8_lossy(&output.stderr),
+            // TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
         );
     }
 }
@@ -703,10 +754,12 @@ fn invoke_migrate(root: &Path, extra_args: &[&str]) {
 /// `.backup_before_migration_to_rudzio` — the per-file backups the
 /// migrator drops before rewriting. Lets [`run_fixture_twice`] simulate
 /// the post-migration cleanup the user is expected to do before a
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 /// second run.
 // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn delete_backups(root: &Path) -> io::Result<()> {
     for path in walk(root) {
+        // TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
         if path
             .to_str()
             .is_some_and(|name| name.ends_with(".backup_before_migration_to_rudzio"))
@@ -732,6 +785,7 @@ fn git_commit_all(root: &Path) -> io::Result<()> {
         return Err(io::Error::other("git add failed"));
     }
     let commit_status = Command::new("git")
+        // TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
         .arg("-C")
         .arg(root)
         .args([
@@ -747,6 +801,7 @@ fn git_commit_all(root: &Path) -> io::Result<()> {
         ])
         .status()?;
     if !commit_status.success() {
+        // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
         // TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
         return Err(io::Error::other("git commit failed"));
     }
@@ -768,9 +823,11 @@ fn copy_tree(src: &Path, dst: &Path) -> io::Result<()> {
             fs::create_dir_all(&target)?;
             continue;
         }
+        // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
         if let Some(parent) = target.parent() {
             fs::create_dir_all(parent)?;
         }
+        // TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
         let _bytes = fs::copy(&entry, &target)?;
     }
     Ok(())
@@ -780,6 +837,7 @@ fn copy_tree(src: &Path, dst: &Path) -> io::Result<()> {
 fn walk(root: &Path) -> Vec<PathBuf> {
     let mut out = Vec::new();
     if !root.is_dir() {
+        // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
         return out;
     }
     let mut stack = vec![root.to_path_buf()];
@@ -798,9 +856,11 @@ fn walk(root: &Path) -> Vec<PathBuf> {
         }
     }
     out.sort();
+    // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
     out
 }
 /// `git init` + `git add .` + initial commit inside `dir`. Used by
+// TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
 /// every fixture-driven test to satisfy the migrator's clean-tree
 /// preflight gate.
 // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
@@ -808,6 +868,7 @@ fn git_init_commit(dir: &Path) -> io::Result<()> {
     run_git(dir, &["init", "-q"])?;
     run_git(dir, &["add", "."])?;
     run_git(
+        // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
         dir,
         &[
             "-c",
@@ -823,9 +884,12 @@ fn git_init_commit(dir: &Path) -> io::Result<()> {
     Ok(())
 }
 /// Run `git <args>` inside `dir`, returning an `io::Error::other`
+// TODO(lint/unwrap-methods): `unwrap`/`expect` panics when the value is `None` or `Err`. Use `.get()`, `?`, or return a `Result` instead.
 /// when the process exits non-zero. Thin wrapper used by
 /// [`git_init_commit`] for its three sequential git invocations.
+// TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
 // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
+// TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
 fn run_git(dir: &Path, args: &[&str]) -> io::Result<()> {
     let status = Command::new("git").current_dir(dir).args(args).status()?;
     if !status.success() {
@@ -841,6 +905,7 @@ fn run_git(dir: &Path, args: &[&str]) -> io::Result<()> {
 /// only the preflight flow does.
 // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn setup_minimal_lib_crate(path: &Path, package_name: &str) -> io::Result<()> {
+    // TODO(lint/panic-macros): `panic!` panics or aborts the program. Return a `Result` and propagate the error with `?` instead.
     fs::create_dir_all(path.join("src"))?;
     fs::write(
         path.join("Cargo.toml"),

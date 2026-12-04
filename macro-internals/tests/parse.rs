@@ -8,6 +8,7 @@ use rudzio::runtime::futures::ThreadPool;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 use rudzio::runtime::monoio;
 // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::{CurrentThread, Local, Multithread};
 use rudzio::runtime::{async_std, compio, embassy, smol};
 use rudzio_macro_internals::parse::RuntimeConfig;
@@ -15,6 +16,8 @@ use rudzio_macro_internals::parse::RuntimeConfig;
 /// Render any [`ToTokens`] value to a whitespace-stripped string —
 /// the test suite compares parsed paths by their canonical token
 /// shape rather than by structural equality on `syn` AST nodes.
+// TODO(lint/no-to-string): owned-string conversion via `tokens.to_token_stream().to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+// TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
 fn render(tokens: &impl ToTokens) -> String {
     // TODO(lint/no-to-string): owned-string conversion via `tokens.to_token_stream().to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
     // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
@@ -26,6 +29,8 @@ fn render(tokens: &impl ToTokens) -> String {
 /// succeeds — the rejection cases must surface a `syn::Error`
 /// pointing at the offending token rather than silently accepting
 /// the input.
+// TODO(lint/no-to-string): owned-string conversion via `err.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+// TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
 fn parse_err_msg(source: &str) -> anyhow::Result<String> {
     match syn::parse_str::<RuntimeConfig>(source) {
         Ok(_) => anyhow::bail!("expected parse to fail for `{source}`"),

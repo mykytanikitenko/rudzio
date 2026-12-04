@@ -14,6 +14,7 @@ use rudzio::Config;
 use rudzio::context;
 use rudzio::runtime::Runtime;
 // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::Multithread;
 use rudzio::tokio_util::sync::CancellationToken;
 use rudzio::tokio_util::task::TaskTracker;
@@ -21,6 +22,7 @@ use rudzio::tokio_util::task::TaskTracker;
 /// Error type used to fail teardown on purpose.
 #[derive(Debug)]
 struct TeardownErr;
+// TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
 
 // TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
 impl fmt::Display for TeardownErr {
@@ -43,6 +45,7 @@ where
     rt: &'suite_context R,
     /// Suite-shared task tracker.
     tracker: TaskTracker,
+    // TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
 }
 
 // TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
@@ -70,6 +73,7 @@ where
         Self: 'test_context;
 
     fn cancel_token(&self) -> &CancellationToken {
+        // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
         &self.cancel
     }
 
@@ -88,6 +92,7 @@ where
         }))
     }
 
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     fn rt(&self) -> &'suite_context R {
         self.rt
     }
@@ -100,6 +105,7 @@ where
     ) -> impl Future<Output = Result<Self, Self::SetupError>> + Send + 'suite_context {
         ready(Ok(Self {
             cancel: cancel.child_token(),
+            // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
             rt,
             tracker: TaskTracker::new(),
         }))
@@ -129,6 +135,7 @@ where
     cancel: CancellationToken,
     /// Resolved CLI/env configuration.
     config: &'test_context Config,
+    // TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
     /// Borrow of the async runtime driving this test.
     rt: &'test_context R,
     /// Suite-shared task tracker.
@@ -156,6 +163,7 @@ where
     }
 
     fn config(&self) -> &Config {
+        // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
         self.config
     }
 
@@ -179,6 +187,7 @@ where
 #[rudzio::suite([
     (
         runtime = Multithread::new,
+        // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
         suite = FailingTeardownSuite,
         test = TrivialTest,
     ),
@@ -192,6 +201,7 @@ mod tests {
         clippy::unnecessary_wraps,
         reason = "this fixture's body must succeed (Ok(())) so suite teardown failure is the unambiguous failure point; the framework requires the test fn signature to return anyhow::Result<()>"
     )]
+    // TODO(lint/shared-error-types): error type `()` is returned by 122 functions; give each function its own error type and wrap shared causes as variants
     fn body_runs_then_teardown_fails(_ctx: &TrivialTest) -> anyhow::Result<()> {
         Ok(())
     }

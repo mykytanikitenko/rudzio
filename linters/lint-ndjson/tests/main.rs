@@ -3,6 +3,7 @@
 use lint_ndjson::{Finding, NdjsonError, extract_flag, find_line, render, write_file};
 use rudzio::common::context::{Suite, Test};
 // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::Multithread;
 
 #[rudzio::main]
@@ -27,6 +28,7 @@ mod tests {
     }
 
     #[rudzio::test]
+    // TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
     async fn zero_line_is_rejected(_ctx: &Test) -> anyhow::Result<()> {
         // TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
         let err = Finding::new("a.rs", 0, "r", "m").err();
@@ -34,6 +36,7 @@ mod tests {
         Ok(())
     }
 
+    // TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
     #[rudzio::test]
     async fn absolute_path_is_rejected(_ctx: &Test) -> anyhow::Result<()> {
         // TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
@@ -84,7 +87,9 @@ mod tests {
 
     #[rudzio::test]
     async fn write_file_creates_parents_and_content(_ctx: &Test) -> anyhow::Result<()> {
+        // TODO(lint/no-std-fs): forbidden `std::fs::read_to_string`; use `compio::fs` instead
         let dir = std::env::temp_dir().join(format!("lint-ndjson-{}", std::process::id()));
+        // TODO(lint/no-std-fs): forbidden `std::fs::remove_dir_all`; use `compio::fs` instead
         let path = dir.join("nested").join("o.ndjson");
         write_file(&path, &[Finding::new("a.rs", 3, "r", "m")?])?;
         // TODO(lint/no-std-fs): forbidden `std::fs::read_to_string`; use `compio::fs` instead

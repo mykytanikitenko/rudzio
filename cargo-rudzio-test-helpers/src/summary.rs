@@ -105,6 +105,7 @@ impl RunSummaryBuilder {
     /// Fails naming the first counter that was never set.
     #[inline]
     // TODO(lint/shared-error-types): error type `RunSummary` is returned by 2 functions; give each function its own error type and wrap shared causes as variants
+    // TODO(lint/shared-error-types): error type `RunSummary` is returned by 2 functions; give each function its own error type and wrap shared causes as variants
     pub fn build(self) -> Result<RunSummary> {
         Ok(RunSummary {
             cancelled: self
@@ -268,6 +269,7 @@ pub fn combined_output(output: &Output) -> String {
 /// Fails loudly when no summary line is present, or when any counter
 /// is missing or not a non-negative integer — never returns a
 /// partially-filled summary.
+// TODO(lint/shared-error-types): error type `RunSummary` is returned by 2 functions; give each function its own error type and wrap shared causes as variants
 #[inline]
 // TODO(lint/shared-error-types): error type `RunSummary` is returned by 2 functions; give each function its own error type and wrap shared causes as variants
 pub fn parse_summary(output: &str) -> Result<RunSummary> {
@@ -290,8 +292,10 @@ pub fn parse_summary(output: &str) -> Result<RunSummary> {
 ///
 /// # Errors
 ///
+// TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
 /// Fails when the summary cannot be parsed or any counter differs.
 #[inline]
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("parsing runner summary from:\n{output}")`; use a memory-mapped, reused-buffer, or borrowed alternative
 // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
 pub fn assert_summary(output: &str, expected: RunSummary) -> Result<()> {
     let actual =
@@ -317,12 +321,17 @@ pub fn assert_summary(output: &str, expected: RunSummary) -> Result<()> {
 /// extracted from every `[{TAG}]` result line. Suite `setup`/`teardown`
 /// lifecycle lines are excluded.
 ///
+// TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
 /// # Errors
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `output .lines()
 ///
 /// Fails when the executed-name multiset differs from `expected`.
 #[inline]
 // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
 pub fn assert_exact_test_names(output: &str, expected: &[&str]) -> Result<()> {
+    // TODO(lint/no-to-string): owned-string conversion via `(*name).to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `expected.iter().map(|name| (*name).to_owned()).collect`; use a memory-mapped, reused-buffer, or borrowed alternative
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     // TODO(lint/no-implicit-alloc): implicit heap allocation via `output .lines()
     let mut actual: Vec<String> = output
         .lines()
@@ -356,6 +365,7 @@ fn summary_tail(output: &str) -> Result<&str> {
     let (_verdict, tail) = after_label
         .split_once('.')
         .ok_or_else(|| anyhow::anyhow!("summary line lacks `ok.`/`FAILED.` label: {line:?}"))?;
+    // TODO(lint/shared-error-types): error type `usize` is returned by 4 functions; give each function its own error type and wrap shared causes as variants
     Ok(tail.trim())
 }
 
@@ -363,6 +373,7 @@ fn summary_tail(output: &str) -> Result<&str> {
 /// (`"3 passed; 0 failed; …; finished in 1.2s"`). Each `key value`
 /// pair is `split(';')`; the key is everything after the first space
 /// in each segment, so multi-word keys (`timed out`, `teardown
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("summary counter `{key}` has non-integer value `{number:?}`")`; use a memory-mapped, reused-buffer, or borrowed alternative
 /// failed`, `filtered out`) match exactly and single-word keys never
 /// collide with them.
 // TODO(lint/shared-error-types): error type `usize` is returned by 4 functions; give each function its own error type and wrap shared causes as variants
@@ -374,6 +385,7 @@ fn counter(tail: &str, key: &str) -> Result<usize> {
         if rest_key.trim() == key {
             return number.trim().parse::<usize>().with_context(|| {
                 // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("summary counter `{key}` has non-integer value `{number:?}`")`; use a memory-mapped, reused-buffer, or borrowed alternative
+                // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
                 format!("summary counter `{key}` has non-integer value `{number:?}`")
             });
         }
@@ -392,6 +404,8 @@ fn test_name_from_result_line(line: &str) -> Option<String> {
     let (tag, rest) = after_bracket.split_once(']')?;
     if !STATUS_TAGS.contains(&tag) {
         return None;
+    // TODO(lint/no-to-string): owned-string conversion via `name.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     }
     let display = rest.trim();
     // Suite lifecycle lines (`[OK] setup <suite>` / `[OK] teardown

@@ -32,6 +32,8 @@
 
 use std::env;
 // TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::fs;
 // TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
@@ -39,6 +41,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use cargo_rudzio::generate::{plan_from_manifest, write_runner};
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use cargo_rudzio_test_helpers::CARGO_NET_OFFLINE_ENV;
 use cargo_rudzio_test_helpers::{IsolatedCargoSuite, IsolatedCargoTest};
 // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
@@ -75,6 +78,7 @@ const SYNTH_MARKER: &str = "__rudzio";
 /// (which fires when TWO binaries declare the same helper name
 /// against DIFFERENT files).
 ///
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 /// The template's workspace `Cargo.toml` already path-pins rudzio
 /// with the features this spec needs; `customize_fixture` only
 /// mutates the consumer member.
@@ -111,6 +115,7 @@ fn customize_fixture(workspace: &Path) -> io::Result<()> {
     write_test_binary(&consumer, "integration", "INTEGRATION_TOKEN")?;
     Ok(())
 }
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 
 /// One `[[test]]` binary at `consumer/tests/<name>/` with a private
 /// `common.rs` helper whose `token_name` constant disambiguates it
@@ -151,6 +156,7 @@ fn write_test_binary(consumer: &Path, name: &str, token_name: &str) -> io::Resul
              \x20\x20\x20\x20}}\n\
              }}\n",
         ),
+    // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
     )?;
     Ok(())
 }
@@ -341,6 +347,7 @@ mod tests {
         // offline mode = no flock contention, no host-target
         // accumulation. Aggregator subtree lives in
         // `ctx.cargo_target_dir()` and vanishes at test drop.
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         let output = Command::new(cargo_rudzio)
             .arg("test")
             .arg("--manifest-path")
@@ -537,6 +544,7 @@ mod tests {
         anyhow::ensure!(
             workspace_toml.contains("rudzio = { path ="),
             "fixture workspace must path-pin rudzio for offline runs",
+        // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
         );
         anyhow::ensure!(
             consumer_toml.matches("[[test]]").count() == 1,

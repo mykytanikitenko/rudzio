@@ -28,6 +28,7 @@ impl CfgAttrIgnore {
                 let reason = meta_ignore_reason(meta);
                 return Some(Self {
                     // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
+                    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                     predicate: list.predicate.clone(),
                     reason,
                 });
@@ -46,10 +47,13 @@ struct CfgAttrList {
     predicate: Meta,
 }
 
+// TODO(lint/shared-error-types): error type `Self` is returned by 17 functions; give each function its own error type and wrap shared causes as variants
 impl Parse for CfgAttrList {
     // TODO(lint/shared-error-types): error type `Self` is returned by 17 functions; give each function its own error type and wrap shared causes as variants
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     fn parse(input: ParseStream<'_>) -> syn::Result<Self> {
         let predicate: Meta = input.parse()?;
+        // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
         // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         let mut attrs = Vec::new();
         while !input.is_empty() {
@@ -118,6 +122,7 @@ pub fn extract_benchmark_expr(func: &ItemFn) -> syn::Result<Option<Expr>> {
 /// wrapped in `#[cfg_attr(cond, ...)]`. Returns token streams rather than
 /// concrete values: a `cfg_attr`-wrapped ignore yields `cfg!(cond)` (and a
 /// conditional reason), which the codegen embeds directly in the token
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
 /// static's const initializer.
 #[inline]
 #[must_use]
@@ -202,9 +207,12 @@ fn meta_ignore_reason(meta: &Meta) -> Option<String> {
                 && let syn::Lit::Str(lit_str) = &expr_lit.lit
             {
                 Some(lit_str.value())
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
+            // TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
             } else {
                 None
             }
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         }
         Meta::List(list) => {
             // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
@@ -223,7 +231,8 @@ fn meta_ignore_reason(meta: &Meta) -> Option<String> {
                 return Some(lit_str.value());
             }
             None
-        }
+            // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
+        } // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     }
 }
 

@@ -27,6 +27,8 @@
 //! injects `as <name>` for *bare* `UseTree::Name` shapes.
 
 // TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::fs;
 // TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
@@ -35,6 +37,7 @@ use std::process::{Command, Output};
 
 use cargo_rudzio::generate::{plan_from_manifest, write_runner};
 use cargo_rudzio_test_helpers::ANYHOW_VERSION;
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use cargo_rudzio_test_helpers::{CARGO_NET_OFFLINE, CARGO_NET_OFFLINE_ENV};
 use rudzio::common::context::Suite;
 // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
@@ -50,6 +53,7 @@ fn rudzio_source_root() -> PathBuf {
 /// test entry-point at `tests/integration/mod.rs` declares
 /// `mod common;` and `mod foo;`. `foo.rs` carries the three import
 /// shapes the spec needs to differentiate. The helper `common.rs`
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 /// defines a `pub(crate) struct Helper` (with a constructor) and a
 /// `pub(crate) const FORTY_TWO: u32 = 42;` so the body has both a
 /// type-level and a value-level reference to exercise.
@@ -214,6 +218,7 @@ mod tests {
         );
         hits.into_iter()
             .next()
+            // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
             .ok_or_else(|| anyhow::anyhow!("hits.len() == 1 checked above"))
     }
 

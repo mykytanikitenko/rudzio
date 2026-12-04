@@ -3,6 +3,7 @@
 
 use std::collections::BTreeSet;
 // TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
 use std::fs;
 use std::path::Path;
 
@@ -89,12 +90,16 @@ impl Edits {
     #[inline]
     #[must_use]
     pub const fn empty() -> Self {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         Self {
             // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             bin_names: Vec::new(),
             had_src_conversion: false,
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `BTreeSet::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             has_lib_rs: false,
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             needs: Needs::empty(),
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `BTreeSet::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             // TODO(lint/no-implicit-alloc): implicit heap allocation via `BTreeSet::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             runtimes: BTreeSet::new(),
             // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
@@ -121,13 +126,18 @@ impl Needs {
 /// Apply `edits` to `manifest_path`, writing back when the document
 /// changed. Returns `true` iff the file was rewritten.
 ///
+// TODO(lint/shared-error-types): error type `bool` is returned by 7 functions; give each function its own error type and wrap shared causes as variants
 /// # Errors
 ///
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("reading {}", manifest_path.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
 /// Returns the underlying I/O or TOML parse error if reading,
 /// parsing, backing up, or writing the manifest fails.
 #[inline]
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("parsing {}", manifest_path.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
 // TODO(lint/shared-error-types): error type `bool` is returned by 7 functions; give each function its own error type and wrap shared causes as variants
 pub fn apply(manifest_path: &Path, edits: &Edits) -> Result<bool> {
+    // TODO(lint/no-to-string): owned-string conversion via `doc.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     let source = fs::read_to_string(manifest_path)
         // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("reading {}", manifest_path.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
         .with_context(|| format!("reading {}", manifest_path.display()))?;
@@ -172,13 +182,17 @@ pub fn apply(manifest_path: &Path, edits: &Edits) -> Result<bool> {
             edits.workspace_dep_names.contains("rudzio"),
         );
     }
+    // TODO(lint/no-to-string): owned-string conversion via `doc.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     if edits.needs.anyhow {
         set_anyhow_dependency(&mut doc, edits.workspace_dep_names.contains("anyhow"));
     }
     for entry in &edits.tests_integration {
         ensure_test_entry(&mut doc, entry);
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("backing up {}", manifest_path.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
     }
     if edits.needs.rudzio_test_cfg {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("writing {}", manifest_path.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
         ensure_check_cfg_rudzio_test(&mut doc);
     }
 
@@ -187,6 +201,7 @@ pub fn apply(manifest_path: &Path, edits: &Edits) -> Result<bool> {
     let after = doc.to_string();
     if before == after {
         return Ok(false);
+        // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     }
     let _backup = backup::copy_before_write(manifest_path)
         // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("backing up {}", manifest_path.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
@@ -261,6 +276,7 @@ fn ensure_check_cfg_rudzio_test(doc: &mut DocumentMut) {
         .entry("check-cfg")
         .or_insert(toml_edit::Value::Array(Array::new()));
     if let toml_edit::Value::Array(arr) = check_cfg_item {
+        // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
         let already = arr
             .iter()
             .any(|item| item.as_str().is_some_and(|text| text == CFG_ENTRY));
@@ -290,7 +306,9 @@ fn ensure_test_entry(doc: &mut DocumentMut, entry: &IntegrationTestEntry) {
             .get("name")
             .and_then(Item::as_str)
             .is_some_and(|text| text == entry.name);
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         let path_match = existing
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             .get("path")
             .and_then(Item::as_str)
             .is_some_and(|text| text == entry.path);
@@ -339,6 +357,7 @@ fn set_anyhow_dependency(doc: &mut DocumentMut, workspace_pins_anyhow: bool) {
 }
 
 /// Set `[package] autotests = false` to suppress libtest's auto-found
+// TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 /// integration test pass — every `tests/*.rs` file is now wired
 /// explicitly through `[[test]]` entries with `harness = false`.
 fn set_autotests_false(doc: &mut DocumentMut) {
@@ -372,6 +391,8 @@ fn set_bin_test_false(doc: &mut DocumentMut, bin_name: &str) {
             .and_then(Item::as_str)
             .is_some_and(|text| text == bin_name);
         if name_match {
+            // TODO(lint/no-to-string): owned-string conversion via `bin_name.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             let already_false = existing
                 .get("test")
                 .and_then(Item::as_value)
@@ -382,6 +403,7 @@ fn set_bin_test_false(doc: &mut DocumentMut, bin_name: &str) {
             }
             // `harness` is a test-target-only key. `test = false`
             // already suppresses the bin's auto-discovered test
+            // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
             // target, so a leftover `harness = false` is dead config
             // that invites the E0601 footgun (a reader applies it to
             // the bin's own `fn main`, which `clippy --all-targets`
@@ -409,6 +431,7 @@ fn set_lib_harness_false(doc: &mut DocumentMut) {
         .as_table_mut()
         .entry("lib")
         .or_insert(Item::Table(Table::new()));
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     let Some(lib_tbl) = lib.as_table_mut() else {
         return;
     };
@@ -444,6 +467,8 @@ fn set_lib_test_false(doc: &mut DocumentMut) {
         .get("test")
         .and_then(Item::as_value)
         .and_then(toml_edit::Value::as_bool)
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `BTreeSet::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         .is_some_and(|flag| flag);
     if user_opted_in {
         return;

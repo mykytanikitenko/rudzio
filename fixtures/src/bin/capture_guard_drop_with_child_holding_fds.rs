@@ -34,6 +34,8 @@
 use std::collections::BTreeMap;
 use std::env;
 // TODO(lint/no-std-fs): forbidden `use std::fs::File;`; use `compio::fs` instead
+// TODO(lint/no-std-fs): forbidden `use std::fs::File;`; use `compio::fs` instead
+// TODO(lint/no-std-io): forbidden `use std::io::{Error as IoError, Result as IoResult, Write as _};`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::fs::File;
 // TODO(lint/no-std-io): forbidden `use std::io::{Error as IoError, Result as IoResult, Write as _};`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io::{Error as IoError, Result as IoResult, Write as _};
@@ -42,6 +44,7 @@ use std::time::Instant;
 
 use rudzio::Config;
 use rudzio::cargo_meta;
+// TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
 use rudzio::output;
 
 // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
@@ -51,7 +54,9 @@ fn main() -> IoResult<()> {
     let mut log = File::create(&log_path)?;
 
     // Force Live output mode so the Unix capture path actually runs.
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `vec!["fixture".to_owned(), "--output=live".to_owned()]`; use a memory-mapped, reused-buffer, or borrowed alternative
     // Without an explicit `--output=live`, a TTY-less subprocess
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `env::vars().collect`; use a memory-mapped, reused-buffer, or borrowed alternative
     // invocation resolves to Plain mode (no-op guard) and the
     // regression check would trivially pass.
     // TODO(lint/no-implicit-alloc): implicit heap allocation via `vec!["fixture".to_owned(), "--output=live".to_owned()]`; use a memory-mapped, reused-buffer, or borrowed alternative

@@ -6,6 +6,8 @@ use std::collections::BTreeSet;
 use std::env;
 use std::ffi::OsStr;
 // TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-io): forbidden `use std::io::{self, BufRead as _, Write as _};`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::fs;
 // TODO(lint/no-std-io): forbidden `use std::io::{self, BufRead as _, Write as _};`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io::{self, BufRead as _, Write as _};
@@ -27,6 +29,7 @@ const SHARED_RUNNER_PROMPT: &str = "\nGenerate a shared #[rudzio::main] entry an
 const TESTS_MAIN_EXISTS_WARNING: &str = "tests/main.rs already exists; leaving it and its [[test]] entry alone \u{2014} add `#[rudzio::main] fn main() {}` yourself if the file doesn't already host one";
 
 /// Drive the migrator using the ambient process argv.
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `env::args().collect`; use a memory-mapped, reused-buffer, or borrowed alternative
 #[inline]
 pub fn entry() -> ExitCode {
     // TODO(lint/no-implicit-alloc): implicit heap allocation via `env::args().collect`; use a memory-mapped, reused-buffer, or borrowed alternative
@@ -34,6 +37,7 @@ pub fn entry() -> ExitCode {
 }
 
 /// Same as [`entry`] but takes argv explicitly so embedders (e.g.
+// TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 /// the `cargo-rudzio migrate` subcommand) can drive the migrator
 /// without relying on the ambient process argv.
 #[inline]
@@ -42,6 +46,7 @@ pub fn entry_with_args(args: Vec<String>) -> ExitCode {
     let parsed = match cli::parse(args) {
         Ok(parsed_cli) => parsed_cli,
         Err(cli::ParseError::HelpRequested) => {
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("rudzio-migrate: {err}\n\n")`; use a memory-mapped, reused-buffer, or borrowed alternative
             write_stdout(cli::USAGE);
             return ExitCode::SUCCESS;
         }
@@ -50,7 +55,7 @@ pub fn entry_with_args(args: Vec<String>) -> ExitCode {
             write_stderr(&format!("rudzio-migrate: {err}\n\n"));
             write_stderr(cli::USAGE);
             return ExitCode::from(2);
-        }
+        } // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("rudzio-migrate: {err:#}\n")`; use a memory-mapped, reused-buffer, or borrowed alternative
     };
 
     match run(&parsed) {
@@ -65,6 +70,7 @@ pub fn entry_with_args(args: Vec<String>) -> ExitCode {
 
 /// Drive the full migration pipeline against `args`.
 ///
+// TODO(lint/shared-error-types): error type `ExitCode` is returned by 6 functions; give each function its own error type and wrap shared causes as variants
 /// # Errors
 ///
 /// Returns the underlying error if discovery, the manifest reader,
@@ -114,11 +120,13 @@ pub fn run(args: &cli::Cli) -> anyhow::Result<ExitCode> {
     }
 
     report.print_summary(&mut stdout_locked)?;
+    // TODO(lint/no-std-io): forbidden `io::StdoutLock`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
     Ok(ExitCode::SUCCESS)
 }
 
 /// Run the three preflight gates (git repo, clean tree, ack phrase)
 /// and return `Some(exit)` when one of them aborts the run.
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "rudzio-migrate: not inside a git repository (checked from {}).\n",
 fn run_preflight(
     args: &cli::Cli,
     // TODO(lint/no-std-io): forbidden `io::StdoutLock`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
@@ -160,12 +168,15 @@ fn run_preflight(
             Ok(Some(ExitCode::from(1)))
         }
         Err(err) => anyhow::bail!("preflight error: {err}"),
+        // TODO(lint/shared-error-types): error type `bool` is returned by 7 functions; give each function its own error type and wrap shared causes as variants
+        // TODO(lint/no-std-io): forbidden `io::StdoutLock`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
     }
 }
 
 /// Prompt for the shared-runner scaffold. Returns the user's answer;
 /// EOF on stdin and `--no-shared-runner` both mean "no".
 ///
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `String::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
 /// # Errors
 ///
 /// Propagates stdout write/flush and stdin read failures.
@@ -193,8 +204,10 @@ fn prompt_shared_runner(args: &cli::Cli, stdout: &mut io::StdoutLock<'_>) -> any
     ))
 }
 
+// TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
 /// Process a single package: rewrite its files, emit auxiliary edits
 /// (`forbid(unsafe)` demotion, `fn main` injections, scaffold), then
+// TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
 /// apply the Cargo.toml edits.
 fn process_package(
     args: &cli::Cli,
@@ -203,6 +216,7 @@ fn process_package(
     workspace_dep_names: &BTreeSet<String>,
     emit_opts: &emit::Options<'_>,
     report: &mut report::Report,
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `BTreeSet::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
 ) {
     let mut pkg_edits = manifest::Edits {
         // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
@@ -243,6 +257,7 @@ fn process_package(
         finalize_suite_main_injections(&suite_roots_needing_main, report);
     }
     if want_shared_runner && !args.run.dry_run && pkg_had_conversions {
+        // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
         finalize_shared_runner_scaffold(pkg, &mut pkg_edits, report);
     }
     if pkg_had_conversions {
@@ -253,8 +268,10 @@ fn process_package(
     }
 }
 
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `Box::new(iter::empty())`; use a memory-mapped, reused-buffer, or borrowed alternative
 /// Iterate over every `src/` and `tests/` file in `pkg`, run the
 /// rewriter on each, and accumulate the per-file edits into
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `Box::new(pkg.src_files.iter())`; use a memory-mapped, reused-buffer, or borrowed alternative
 /// `pkg_edits` and the file-system follow-ups into
 /// `suite_roots_needing_main`. Returns whether any file in the
 /// package was rewritten.
@@ -289,8 +306,10 @@ fn process_package_files(
                 // rewrite was a cfg_attr broadening
                 // (`cfg_attr(test, ...) → cfg_attr(any(test,
                 // rudzio_test), ...)`) contributes nothing here,
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 // so we skip `had_src_conversion` and the
                 // downstream `[lib] harness = false` /
+                // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("error processing file: {err:#}")`; use a memory-mapped, reused-buffer, or borrowed alternative
                 // `#[rudzio::main]` edits that only make sense
                 // when the crate hosts at least one rudzio suite.
                 let promoted_suite = !rewrite.runtimes_used.is_empty();
@@ -302,6 +321,7 @@ fn process_package_files(
                 }
                 if let Some(root) = suite_root_mod_rs_for(file, &pkg.root) {
                     let _inserted = suite_roots_needing_main.insert(root);
+                    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
                 }
             }
             Ok(None) => {}
@@ -310,6 +330,7 @@ fn process_package_files(
                     // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                     file.clone(),
                     None,
+                    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("failed to demote forbid(unsafe_code): {err:#}")`; use a memory-mapped, reused-buffer, or borrowed alternative
                     // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("error processing file: {err:#}")`; use a memory-mapped, reused-buffer, or borrowed alternative
                     format!("error processing file: {err:#}"),
                 );
@@ -318,6 +339,7 @@ fn process_package_files(
     }
     pkg_had_conversions
 }
+// TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 
 /// Run the `#![forbid(unsafe_code)] → #![deny(unsafe_code)]`
 /// downgrade on the package's lib.rs, recording the touched path or
@@ -326,6 +348,7 @@ fn process_package_files(
 fn finalize_lib_forbid_demotion(pkg: &discovery::Package, report: &mut report::Report) {
     match demote_forbid_unsafe_in_lib(&pkg.root) {
         Ok(Some(path)) => report.touched(path),
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("failed to append rudzio::main to src/lib.rs: {err:#}")`; use a memory-mapped, reused-buffer, or borrowed alternative
         Ok(None) => {}
         Err(err) => {
             report.warn(
@@ -334,16 +357,19 @@ fn finalize_lib_forbid_demotion(pkg: &discovery::Package, report: &mut report::R
                 // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("failed to demote forbid(unsafe_code): {err:#}")`; use a memory-mapped, reused-buffer, or borrowed alternative
                 format!("failed to demote forbid(unsafe_code): {err:#}"),
             );
-        }
+        } // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     }
 }
 
+// TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
 /// Append `#[cfg(test)] #[rudzio::main] fn main() {}` to lib.rs (when
 /// applicable), recording the touched path or a warning on `report`.
 // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 fn finalize_lib_main(pkg: &discovery::Package, report: &mut report::Report) {
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     match ensure_lib_has_rudzio_main(&pkg.root) {
         Ok(Some(path)) => report.touched(path),
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("failed to ensure fn main in {}: {err:#}", mod_rs.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
         Ok(None) => {}
         Err(err) => {
             report.warn(
@@ -352,7 +378,7 @@ fn finalize_lib_main(pkg: &discovery::Package, report: &mut report::Report) {
                 // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("failed to append rudzio::main to src/lib.rs: {err:#}")`; use a memory-mapped, reused-buffer, or borrowed alternative
                 format!("failed to append rudzio::main to src/lib.rs: {err:#}"),
             );
-        }
+        } // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     }
 }
 
@@ -373,7 +399,11 @@ fn finalize_suite_main_injections(roots: &BTreeSet<PathBuf>, report: &mut report
                     None,
                     // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("failed to ensure fn main in {}: {err:#}", mod_rs.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
                     format!("failed to ensure fn main in {}: {err:#}", mod_rs.display()),
+                    // TODO(lint/no-to-string): owned-string conversion via `"main".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+                    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 );
+                // TODO(lint/no-to-string): owned-string conversion via `"tests/main.rs".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             }
         }
     }
@@ -390,6 +420,7 @@ fn finalize_shared_runner_scaffold(
     let tests_main = pkg.root.join("tests").join("main.rs");
     // Lib crate name uses hyphen→underscore per rustc's "hyphens in
     // crate names are normalized" rule.
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("failed to scaffold tests/main.rs: {err:#}")`; use a memory-mapped, reused-buffer, or borrowed alternative
     let crate_lib_name = pkg.name.replace('-', "_");
     match runner_scaffold::ensure_tests_main(
         &tests_main,
@@ -398,6 +429,7 @@ fn finalize_shared_runner_scaffold(
         pkg.uses_lib_aggregation,
     ) {
         Ok(runner_scaffold::ScaffoldOutcome::Created) => {
+            // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
             report.touched(tests_main);
             pkg_edits
                 .tests_integration
@@ -408,8 +440,10 @@ fn finalize_shared_runner_scaffold(
                     // TODO(lint/no-to-string): owned-string conversion via `"tests/main.rs".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
                     // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                     path: "tests/main.rs".to_owned(),
+                    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 });
         }
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("Cargo.toml edit failed: {err:#}")`; use a memory-mapped, reused-buffer, or borrowed alternative
         Ok(runner_scaffold::ScaffoldOutcome::AlreadyExists) => {
             // Leave the file alone AND skip the synthesized
             // `[[test]] main` Cargo entry — adding one on top of a
@@ -421,6 +455,7 @@ fn finalize_shared_runner_scaffold(
         }
         Err(err) => {
             report.warn(
+                // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
                 tests_main,
                 None,
                 // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("failed to scaffold tests/main.rs: {err:#}")`; use a memory-mapped, reused-buffer, or borrowed alternative
@@ -435,9 +470,13 @@ fn finalize_shared_runner_scaffold(
 // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 fn finalize_manifest_apply(
     pkg: &discovery::Package,
+    // TODO(lint/no-to-string): owned-string conversion via `key.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `ws_deps.iter().map(|(key, _)| key.to_owned()).collect`; use a memory-mapped, reused-buffer, or borrowed alternative
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     pkg_edits: &manifest::Edits,
     report: &mut report::Report,
 ) {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `BTreeSet::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     match manifest::apply(&pkg.manifest_path, pkg_edits) {
         // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         Ok(true) => report.cargo_edit(pkg.manifest_path.clone()),
@@ -448,12 +487,14 @@ fn finalize_manifest_apply(
                 pkg.manifest_path.clone(),
                 None,
                 // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("Cargo.toml edit failed: {err:#}")`; use a memory-mapped, reused-buffer, or borrowed alternative
+                // TODO(lint/shared-error-types): error type `Option<PathBuf>` is returned by 3 functions; give each function its own error type and wrap shared causes as variants
                 format!("Cargo.toml edit failed: {err:#}"),
             );
         }
     }
 }
 
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("reading {}", lib_rs.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
 /// Walk upward from `start` looking for a Cargo.toml whose
 /// `[workspace.dependencies]` table is non-empty, and return the
 /// set of dep names declared there. When found we use
@@ -461,7 +502,9 @@ fn finalize_manifest_apply(
 /// fresh version per crate.
 // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 fn collect_workspace_dep_names(start: &Path) -> BTreeSet<String> {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("backing up {}", lib_rs.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut current = start.to_path_buf();
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("writing {}", lib_rs.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
     loop {
         let candidate = current.join("Cargo.toml");
         if candidate.is_file()
@@ -472,12 +515,14 @@ fn collect_workspace_dep_names(start: &Path) -> BTreeSet<String> {
                 .get("workspace")
                 .and_then(toml_edit::Item::as_table)
                 .and_then(|table| table.get("dependencies"))
+                // TODO(lint/shared-error-types): error type `Option<PathBuf>` is returned by 3 functions; give each function its own error type and wrap shared causes as variants
                 .and_then(toml_edit::Item::as_table)
         {
             // TODO(lint/no-to-string): owned-string conversion via `key.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
             // TODO(lint/no-implicit-alloc): implicit heap allocation via `ws_deps.iter().map(|(key, _)| key.to_owned()).collect`; use a memory-mapped, reused-buffer, or borrowed alternative
             // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             return ws_deps.iter().map(|(key, _)| key.to_owned()).collect();
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("reading {}", lib_rs.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
         }
         if !current.pop() {
             // TODO(lint/no-implicit-alloc): implicit heap allocation via `BTreeSet::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
@@ -486,6 +531,7 @@ fn collect_workspace_dep_names(start: &Path) -> BTreeSet<String> {
     }
 }
 
+// TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
 /// Rewrite `#![forbid(unsafe_code)]` → `#![deny(unsafe_code)]` in
 /// the package's `src/lib.rs` when the lib hosts migrated suite
 /// blocks. Returns `Ok(Some(path))` when the file was rewritten,
@@ -496,12 +542,16 @@ fn demote_forbid_unsafe_in_lib(pkg_root: &Path) -> anyhow::Result<Option<PathBuf
     let lib_rs = pkg_root.join("src/lib.rs");
     if !lib_rs.is_file() {
         return Ok(None);
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("backing up {}", lib_rs.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
     }
     let source =
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{source}#[cfg(test)]\n#[::rudzio::main]\nfn main() {{}}\n")`; use a memory-mapped, reused-buffer, or borrowed alternative
         // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("reading {}", lib_rs.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
         fs::read_to_string(&lib_rs).with_context(|| format!("reading {}", lib_rs.display()))?;
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{source}\n#[cfg(test)]\n#[::rudzio::main]\nfn main() {{}}\n")`; use a memory-mapped, reused-buffer, or borrowed alternative
     let target = "#![forbid(unsafe_code)]";
     if !source.contains(target) {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("writing {}", lib_rs.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
         return Ok(None);
     }
     let new_source = source.replace(target, "#![deny(unsafe_code)]");
@@ -510,12 +560,15 @@ fn demote_forbid_unsafe_in_lib(pkg_root: &Path) -> anyhow::Result<Option<PathBuf
         .with_context(|| format!("backing up {}", lib_rs.display()))?;
     // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("writing {}", lib_rs.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
     fs::write(&lib_rs, &new_source).with_context(|| format!("writing {}", lib_rs.display()))?;
+    // TODO(lint/shared-error-types): error type `bool` is returned by 7 functions; give each function its own error type and wrap shared causes as variants
     Ok(Some(lib_rs))
 }
 
 /// Append `#[cfg(test)] #[rudzio::main] fn main() {}` to `src/lib.rs`
 /// so the lib's test target (now `harness = false`) has an entry
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("reading {}", mod_rs.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
 /// point. Returns `Ok(Some(path))` if appended, `Ok(None)` if lib.rs
+// TODO(lint/let-else-fallback): let-else diverts to `return Ok(..)` — the missing/error case is silently converted to success; propagate instead (`?`, `return Err(..)`, `bail!`) or use `ok_or(..)?`
 /// doesn't exist or already declares a `main`. The cfg(test) gate is
 /// critical — without it, binaries that depend on this lib would
 /// collide at link time with their own `fn main`.
@@ -529,10 +582,13 @@ fn ensure_lib_has_rudzio_main(pkg_root: &Path) -> anyhow::Result<Option<PathBuf>
         // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("reading {}", lib_rs.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
         fs::read_to_string(&lib_rs).with_context(|| format!("reading {}", lib_rs.display()))?;
     // Idempotency: if the file already has a `fn main`, don't
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{source}\n#[rudzio::main]\nfn main() {{}}\n")`; use a memory-mapped, reused-buffer, or borrowed alternative
     // append another one. The check uses syn (rather than a text
     // `contains`) because doc comments legitimately mention
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{source}\n\n#[rudzio::main]\nfn main() {{}}\n")`; use a memory-mapped, reused-buffer, or borrowed alternative
     // `#[rudzio::main]` in explanatory prose without making the
     // file rudzio-ready. Parse failure → fall through to the
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("writing {}", mod_rs.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
     // append path; worst case the user gets a duplicate `fn main`
     // and a compile error that points straight at the fix.
     // TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
@@ -542,13 +598,17 @@ fn ensure_lib_has_rudzio_main(pkg_root: &Path) -> anyhow::Result<Option<PathBuf>
             .iter()
             .any(|item| matches!(item, syn::Item::Fn(fn_item) if fn_item.sig.ident == "main"));
         if has_main {
+            // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
             return Ok(None);
         }
     }
     let _bak = backup::copy_before_write(&lib_rs)
         // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("backing up {}", lib_rs.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
         .with_context(|| format!("backing up {}", lib_rs.display()))?;
+    // TODO(lint/no-to-string): owned-string conversion via `components.next()?.as_os_str().to_str()?.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     let appended = if source.ends_with('\n') {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `components.map(Component::as_os_str).collect`; use a memory-mapped, reused-buffer, or borrowed alternative
         // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{source}#[cfg(test)]\n#[::rudzio::main]\nfn main() {{}}\n")`; use a memory-mapped, reused-buffer, or borrowed alternative
         format!("{source}#[cfg(test)]\n#[::rudzio::main]\nfn main() {{}}\n")
     } else {
@@ -566,6 +626,7 @@ fn ensure_lib_has_rudzio_main(pkg_root: &Path) -> anyhow::Result<Option<PathBuf>
 /// there (or the file didn't exist). Makes a backup before writing.
 // TODO(lint/shared-error-types): error type `bool` is returned by 7 functions; give each function its own error type and wrap shared causes as variants
 fn ensure_suite_root_has_main(mod_rs: &Path) -> anyhow::Result<bool> {
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     if !mod_rs.is_file() {
         return Ok(false);
     }
@@ -575,12 +636,18 @@ fn ensure_suite_root_has_main(mod_rs: &Path) -> anyhow::Result<bool> {
     // TODO(lint/let-else-fallback): let-else diverts to `return Ok(..)` — the missing/error case is silently converted to success; propagate instead (`?`, `return Err(..)`, `bail!`) or use `ok_or(..)?`
     let Ok(tree) = syn::parse_file(&source) else {
         return Ok(false);
+        // TODO(lint/no-to-string): owned-string conversion via `components.next()?.as_os_str().to_str()?.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     };
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `components.map(Component::as_os_str).collect`; use a memory-mapped, reused-buffer, or borrowed alternative
     let has_main = tree
         .items
         .iter()
         .any(|item| matches!(item, syn::Item::Fn(fn_item) if fn_item.sig.ident == "main"));
+    // TODO(lint/no-to-string): owned-string conversion via `first.strip_suffix(".rs")?.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     if has_main {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("tests/{name}.rs")`; use a memory-mapped, reused-buffer, or borrowed alternative
         return Ok(false);
     }
     let _bak = backup::copy_before_write(mod_rs)

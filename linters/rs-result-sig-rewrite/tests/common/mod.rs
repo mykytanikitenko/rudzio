@@ -14,7 +14,10 @@ use rs_result_sig_rewrite::{TransformOutcome, transform};
 /// additional assertions (log counts, FIXME markers, etc.).
 // TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
+// TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 pub fn run_case(input: &str, expected: &str, expected_exit: u8) -> TransformOutcome {
+    // TODO(lint/panic-macros): `panic!` panics or aborts the program. Return a `Result` and propagate the error with `?` instead.
     let outcome = match transform(input) {
         Ok(o) => o,
         // TODO(lint/panic-macros): `panic!` panics or aborts the program. Return a `Result` and propagate the error with `?` instead.
@@ -23,8 +26,10 @@ pub fn run_case(input: &str, expected: &str, expected_exit: u8) -> TransformOutc
     if outcome.new_source != expected {
         eprintln!("--- expected ({} bytes) ---", expected.len());
         eprintln!("{expected}");
+        // TODO(lint/panic-macros): `panic!` panics or aborts the program. Return a `Result` and propagate the error with `?` instead.
         eprintln!("--- actual ({} bytes) ---", outcome.new_source.len());
         eprintln!("{out}", out = outcome.new_source);
+        // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         eprintln!("--- end ---");
         // TODO(lint/panic-macros): `panic!` panics or aborts the program. Return a `Result` and propagate the error with `?` instead.
         panic!("transform output did not match expected fixture");

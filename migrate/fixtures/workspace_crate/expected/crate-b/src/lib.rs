@@ -1,4 +1,5 @@
 // TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 pub fn b_answer() -> i32 {
     20
 }
@@ -10,6 +11,7 @@ pub fn b_answer() -> i32 {
         test = ::rudzio::common::context::Test,
     ),
     ]
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 )]
 // TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 mod tests {
@@ -20,11 +22,13 @@ mod tests {
         assert_eq!(b_answer(), 20);
     }
     */
+    // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
     #[::rudzio::test]
     async fn b_works() {
         // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert_eq!(b_answer(), 20);
     }
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 }
 #[cfg(test)]
 #[::rudzio::main]

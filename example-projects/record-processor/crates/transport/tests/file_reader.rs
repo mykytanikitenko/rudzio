@@ -192,6 +192,7 @@ mod tests {
                 Some(Transaction::Eof) => {}
                 Some(transaction) => transactions.push(transaction),
                 // TODO(lint/hand-written-fallback): hand-rolled `None` fallback silently substitutes a value where the missing case must propagate as a typed error (return `Err`, `bail!`, or use `?`)
+                // TODO(lint/hand-written-fallback): hand-rolled `None` fallback silently substitutes a value where the missing case must propagate as a typed error (return `Err`, `bail!`, or use `?`)
                 None => return Ok(transactions),
             }
         }

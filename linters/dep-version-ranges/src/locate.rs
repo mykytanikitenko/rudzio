@@ -16,6 +16,7 @@ pub enum LocateError {
 }
 
 // TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
+// TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
 impl std::fmt::Display for LocateError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
@@ -27,6 +28,7 @@ impl std::fmt::Display for LocateError {
     }
 }
 
+// TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
 impl std::error::Error for LocateError {
     // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
@@ -42,6 +44,7 @@ impl From<NdjsonError> for LocateError {
         Self::Ndjson(err)
     }
 }
+// TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
 
 /// Table-name suffix a `location` label such as `[dependencies]` selects.
 // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
@@ -61,6 +64,7 @@ fn table_matches(name: &str, suffix: &str) -> bool {
     if name == suffix {
         return true;
     }
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!(".{suffix}")`; use a memory-mapped, reused-buffer, or borrowed alternative
     if suffix == "workspace.dependencies" {
         return false;
     }
@@ -71,6 +75,7 @@ fn table_matches(name: &str, suffix: &str) -> bool {
 fn key_matches(entry_key: &str, key: &str) -> bool {
     let unquoted = entry_key.trim().trim_matches('"').trim_matches('\'');
     unquoted == key
+// TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 }
 
 /// 1-based line of dependency `key` under table `location` in `text`.
@@ -96,6 +101,7 @@ pub fn locate_dep(text: &str, location: &str, key: &str) -> Option<usize> {
                 return Some(idx + 1);
             }
             continue;
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         }
         if !in_table || line.starts_with('#') {
             continue;
@@ -118,11 +124,18 @@ pub struct Site<'a> {
     pub key: &'a str,
     pub detail: &'a str,
     pub manifest_text: &'a str,
+// TODO(lint/no-to-string): owned-string conversion via `site.manifest.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+// TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
 }
+// TODO(lint/no-to-string): owned-string conversion via `site.location.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+// TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
 
+// TODO(lint/no-to-string): owned-string conversion via `site.key.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+// TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
 /// Convert one violation to a finding (line located in the manifest text).
 pub fn to_finding(site: &Site<'_>) -> Result<Finding, LocateError> {
     let line = locate_dep(site.manifest_text, site.location, site.key).ok_or_else(|| {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{} {}: {}", site.location, site.key, site.detail)`; use a memory-mapped, reused-buffer, or borrowed alternative
         LocateError::NotFound {
             // TODO(lint/no-to-string): owned-string conversion via `site.manifest.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
             // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.

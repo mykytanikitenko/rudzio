@@ -62,6 +62,8 @@
 
 use std::env;
 // TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::fs;
 // TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
@@ -71,6 +73,7 @@ use std::process::{Command, Output, Stdio};
 use anyhow::Context as _;
 use cargo_rudzio_test_helpers::ANYHOW_VERSION;
 use cargo_rudzio_test_helpers::{
+    // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
     IsolatedCargoSuite, IsolatedCargoTest, current_git_head, repo_root,
 };
 // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
@@ -87,6 +90,7 @@ fn rudzio_repo_root() -> anyhow::Result<PathBuf> {
 fn rudzio_git_url() -> anyhow::Result<String> {
     Ok(format!("file://{}", rudzio_repo_root()?.display()))
 }
+// TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
 
 /// Resolve the ambient cargo home that holds cargo-rudzio's own dep graph.
 fn cargo_home_with_full_graph() -> PathBuf {
@@ -95,6 +99,7 @@ fn cargo_home_with_full_graph() -> PathBuf {
         .map(PathBuf::from)
         .or_else(|| env::var_os("HOME").map(|home| PathBuf::from(home).join(".cargo")))
         .unwrap_or_else(|| PathBuf::from(".cargo"))
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 }
 
 /// Probe whether `cargo llvm-cov` resolves. Any failure means the coverage
@@ -109,6 +114,7 @@ fn llvm_cov_version_probe() -> io::Result<Output> {
         .output()
 }
 
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 /// Run `cargo llvm-cov show-env --export-prefix` from `workspace`.
 fn llvm_cov_show_env(
     workspace: &Path,
@@ -133,6 +139,7 @@ fn llvm_cov_show_env(
         .output()
 }
 
+// TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
 /// Parse `cargo llvm-cov show-env --export-prefix` stdout into
 /// `(name, value)` pairs.
 fn parse_show_env(stdout: &[u8]) -> anyhow::Result<Vec<(String, String)>> {
@@ -143,13 +150,18 @@ fn parse_show_env(stdout: &[u8]) -> anyhow::Result<Vec<(String, String)>> {
         let line = raw_line
             .trim_end_matches('\r')
             .strip_prefix("export ")
+            // TODO(lint/no-to-string): owned-string conversion via `unquote(raw_value).to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-to-string): owned-string conversion via `name.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             .unwrap_or_else(|| raw_line.trim_end_matches('\r'));
         if line.is_empty() {
             continue;
         }
         let (name, raw_value) = line
             .split_once('=')
+            // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
             .ok_or_else(|| anyhow::anyhow!("unexpected show-env line without `=`: {line:?}"))?;
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         // TODO(lint/no-to-string): owned-string conversion via `unquote(raw_value).to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
         // TODO(lint/no-to-string): owned-string conversion via `name.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
         // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
@@ -165,6 +177,7 @@ fn unquote(value: &str) -> &str {
     value
         .strip_prefix('\'')
         .and_then(|inner| inner.strip_suffix('\''))
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         .unwrap_or(value)
 }
 
@@ -197,6 +210,7 @@ fn run_cargo_rudzio_test(
             coverage_env
                 .iter()
                 .map(|(name, value)| (name.as_str(), value.as_str())),
+        // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
         )
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -226,6 +240,7 @@ fn run_llvm_cov_report(
         .envs(
             coverage_env
                 .iter()
+                // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
                 .map(|(name, value)| (name.as_str(), value.as_str())),
         )
         .stdout(Stdio::piped())
@@ -251,6 +266,7 @@ fn run_llvm_cov_report_json(
         .env("CARGO_TARGET_DIR", cargo_target_dir)
         .env(
             "CARGO_NET_OFFLINE",
+            // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
             cargo_rudzio_test_helpers::CARGO_NET_OFFLINE,
         )
         .env("NO_COLOR", "1")
@@ -258,6 +274,7 @@ fn run_llvm_cov_report_json(
             coverage_env
                 .iter()
                 .map(|(name, value)| (name.as_str(), value.as_str())),
+        // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
         )
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -428,6 +445,7 @@ mod tests {
         Ok(())
     }
 }
+// TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 "#,
     )?;
 

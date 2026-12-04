@@ -10,6 +10,7 @@ use std::time::Duration;
 
 use rudzio::common::context::Test;
 // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::Multithread;
 // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use tokio::time::sleep;
@@ -25,6 +26,7 @@ mod tests {
     use rudzio::context::Test as _;
 
     use super::{Duration, Test, sleep};
+    // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
 
     #[rudzio::test]
     // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
@@ -32,6 +34,7 @@ mod tests {
         clippy::print_stdout,
         reason = "this fixture asserts the per-test watchdog drops the future before the body's println! runs; reaching that println! line is the bug the integration test greps for, so the marker must remain"
     )]
+    // TODO(lint/shared-error-types): error type `()` is returned by 122 functions; give each function its own error type and wrap shared causes as variants
     async fn hangs_until_timeout(ctx: &Test) -> anyhow::Result<()> {
         // Sleeps past the configured 1-second `--test-timeout`. When the
         // runner's per-test watchdog fires it drops this future, so reaching
@@ -45,6 +48,7 @@ mod tests {
             .await;
         println!("hangs_until_timeout_unreached_marker");
         Ok(())
+        // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     }
 
     #[rudzio::test]
@@ -53,6 +57,7 @@ mod tests {
         clippy::print_stdout,
         reason = "this fixture asserts a passing test still runs after the previous test's per-test timeout; the println! emits the marker the integration test greps to confirm the run continued"
     )]
+    // TODO(lint/shared-error-types): error type `()` is returned by 122 functions; give each function its own error type and wrap shared causes as variants
     async fn still_runs_after_previous_timeout(_ctx: &Test) -> anyhow::Result<()> {
         println!("still_runs_after_previous_timeout_marker");
         Ok(())

@@ -44,6 +44,7 @@
 
 use rudzio::common::context::Suite;
 // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::Multithread;
 
 /// Substring uniquely identifying tokens whose `module_path` belongs
@@ -65,6 +66,7 @@ mod tests {
     use std::any::TypeId;
 
     use anyhow::Context as _;
+    // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
     use rudzio::common::context::{Suite as CommonSuite, Test};
     // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
     use rudzio::runtime::tokio::Multithread;
@@ -88,6 +90,7 @@ mod tests {
     /// integration layer too.
     #[rudzio::test]
     fn dispatch_table_passes_owner_token_consistency_check(
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         _ctx: &Test<'_, Multithread>,
     ) -> anyhow::Result<()> {
         // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
@@ -114,6 +117,7 @@ mod tests {
     /// one, so any other dogfood block declaring the same types
     /// would share it too.
     #[rudzio::test]
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     fn macro_emits_canonical_key_for_this_block(
         _ctx: &Test<'_, Multithread>,
     ) -> anyhow::Result<()> {
@@ -134,6 +138,7 @@ mod tests {
                  types.",
                 token.name,
                 token.file,
+                // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
                 token.line,
                 token.runtime_group_key,
                 canonical,
@@ -200,6 +205,7 @@ mod tests {
     /// resolve to distinct `TypeId`s; we don't need the second type
     /// to be a valid `Suite` impl because we are testing the key
     /// derivation, not the dispatcher.
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     #[rudzio::test]
     fn distinct_suite_types_produce_distinct_keys(
         _ctx: &Test<'_, Multithread>,

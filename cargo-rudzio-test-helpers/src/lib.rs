@@ -91,6 +91,7 @@ mod summary;
 // `cargo-rudzio/build.rs` via `include!` so the compile-time stamp and the
 // runtime freshness check can never drift apart.
 // TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 include!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../cargo-rudzio/build/source_fingerprint.rs"
@@ -99,8 +100,10 @@ include!(concat!(
 use std::convert::Infallible;
 use std::env;
 use std::error::Error;
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
 use std::fmt;
 // TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::fs;
 use std::future::ready;
 // TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
@@ -126,6 +129,7 @@ pub use summary::{
 ///
 /// Used by the e2e specs. Always `"false"`: fixtures declare
 /// `rudzio = { git = "file://<repo_root>", rev = <current HEAD> }`, and
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 /// offline cargo cannot fetch an unseen git rev (`can't checkout from
 /// 'file://...': you are in the offline mode`). Use this const instead
 /// of hardcoding the literal.
@@ -137,6 +141,7 @@ pub const CARGO_NET_OFFLINE: &str = "false";
 /// Fixtures emit `anyhow = "={ANYHOW_VERSION}"` so their consumer workspaces
 /// resolve against the same `anyhow` as the rudzio workspace. This const is
 /// the single source of truth: an `anyhow` bump MUST update it in lockstep
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 /// with `[workspace.dependencies].anyhow` and `[dev-dependencies].anyhow` in
 /// the root `Cargo.toml`, or the `workspace_pin_drift_spec` integration test
 /// fails loudly instead of ~50 specs silently cancelling on a resolver
@@ -145,6 +150,7 @@ pub const CARGO_NET_OFFLINE: &str = "false";
 pub const ANYHOW_VERSION: &str = "1.0.105";
 
 /// Env pairs for passing to a cargo subprocess explicitly.
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 ///
 /// For example
 /// `plan_from_manifest(&manifest, CARGO_NET_OFFLINE_ENV)` or
@@ -153,6 +159,7 @@ pub const ANYHOW_VERSION: &str = "1.0.105";
 // TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 pub const CARGO_NET_OFFLINE_ENV: &[(&str, &str)] = &[("CARGO_NET_OFFLINE", CARGO_NET_OFFLINE)];
 
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 /// Files inside `<CARGO_HOME>/registry/` that must NOT be hardlinked
 /// across per-test cargo homes. `.package-cache` is cargo's
 /// `fs2::FileExt`-backed flock target; sharing the inode across tests
@@ -163,12 +170,14 @@ pub const CARGO_NET_OFFLINE_ENV: &[(&str, &str)] = &[("CARGO_NET_OFFLINE", CARGO
 const REGISTRY_LOCK_FILES: &[&str] = &[".package-cache", ".package-cache.lock"];
 
 /// Subdir name under `<suite_tempdir>` that holds the immutable
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 /// consumer-workspace template materialised once during
 /// [`IsolatedCargoSuite::setup`]. Per-test copies are produced by
 /// full-recursive [`copy_dir_recursive`] under
 /// [`IsolatedCargoSuite::context`]. The template is read-only after
 /// setup completes — no test mutates it, no cleanup step touches it
 /// (suite teardown drops the parent tempdir which removes the
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 /// template along with everything else).
 // TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 const TEMPLATE_WORKSPACE_DIRNAME: &str = "consumer-workspace-template";
@@ -185,6 +194,7 @@ const PER_TEST_WORKSPACE_DIRNAME: &str = "consumer-workspace";
 /// Allocated once in `setup()`. For each test, `context()`
 /// mints a per-test cargo home (hardlinked from the suite's pre-
 /// warm) and a per-test cargo target dir, both inside a per-test
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 /// tempdir nested under the suite tempdir.
 ///
 /// Resources are owned by the suite (RAII via `TempDir`) so dropping
@@ -220,6 +230,7 @@ where
     /// cargo home + cargo target dir) are created under here; tests
     /// can also place per-fixture workspaces here directly via
     /// [`IsolatedCargoTest::suite_tempdir`].
+    // TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
     suite_tempdir_path: PathBuf,
     /// Path to the immutable consumer-workspace template
     /// materialised once during [`Self::setup`]. Lives at
@@ -231,6 +242,7 @@ where
 }
 
 // TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "creating per-test tempdir under {}",
 impl<'suite_context, R> IsolatedCargoSuite<'suite_context, R>
 where
     R: for<'any> Runtime<'any> + Sync,
@@ -239,6 +251,7 @@ where
     fn mint_test_context<'test_context>(
         &'test_context self,
         cancel: CancellationToken,
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "hardlinking shared cargo home {} into per-test cargo home {}",
         config: &'test_context Config,
     ) -> Result<IsolatedCargoTest<'test_context, R>> {
         let test_tempdir = TempDir::new_in(&self.suite_tempdir_path).with_context(|| {
@@ -247,6 +260,7 @@ where
                 "creating per-test tempdir under {}",
                 self.suite_tempdir_path.display()
             )
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "creating per-test cargo target dir at {}",
         })?;
         let test_root = test_tempdir.path().to_path_buf();
         let cargo_home = test_root.join("cargo-home");
@@ -263,6 +277,7 @@ where
             // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "creating per-test cargo target dir at {}",
             format!(
                 "creating per-test cargo target dir at {}",
+                // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "copying consumer workspace template {} -> {}",
                 cargo_target_dir.display()
             )
         })?;
@@ -287,6 +302,7 @@ where
         Ok(IsolatedCargoTest::new(
             IsolatedCargoTestRuntimeCtx {
                 cancel,
+                // TODO(lint/shared-error-types): error type `Self` is returned by 17 functions; give each function its own error type and wrap shared causes as variants
                 config,
                 rt: self.rt,
                 tracker: self.tracker.clone(),
@@ -294,16 +310,19 @@ where
             IsolatedCargoTestPaths {
                 cargo_home,
                 cargo_target_dir,
+                // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "creating tmp base dir for IsolatedCargoSuite at {}",
                 consumer_workspace,
                 suite_tempdir: &self.suite_tempdir_path,
                 test_tempdir,
             },
         ))
     }
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("creating per-suite tempdir under {}", tmp_base.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
 
     /// Provision every suite-level resource.
     // TODO(lint/shared-error-types): error type `Self` is returned by 17 functions; give each function its own error type and wrap shared causes as variants
     fn provision(
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("creating shared cargo home at {}", cargo_home.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
         rt: &'suite_context R,
         cancel: &CancellationToken,
         config: &'suite_context Config,
@@ -325,6 +344,7 @@ where
             // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("creating shared cargo home at {}", cargo_home.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
             .with_context(|| format!("creating shared cargo home at {}", cargo_home.display()))?;
         // Per-suite prepop (one cold `cargo check` per
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "materialising consumer-workspace template at {}",
         // `(runtime, suite_type)` tuple): the resulting wall-clock cost
         // is the primary throttling mechanism that staggers when each
         // suite's tests actually start. A global single prepop is
@@ -342,6 +362,8 @@ where
         // carrying a trivial `#[rudzio::test]`) so every fixture
         // that today hand-rolls this boilerplate can opt in by
         // reading `ctx.consumer_workspace()` instead.
+        // TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
+        // TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
         let template_workspace = suite_tempdir_path.join(TEMPLATE_WORKSPACE_DIRNAME);
         materialize_consumer_workspace_template(&template_workspace).with_context(|| {
             // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "materialising consumer-workspace template at {}",
@@ -356,6 +378,7 @@ where
             rt,
             suite_tempdir_path,
             template_workspace,
+            // TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
             tracker: TaskTracker::new(),
             _suite_tempdir: suite_tempdir,
         })
@@ -448,6 +471,7 @@ where
 ///   subtree is hardlinked from the suite-shared pre-warmed one (so
 ///   the .crate archives, extracted sources and registry index are
 ///   physically shared via inode) but whose `.package-cache` flock
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 ///   file is absent at creation time. Cargo creates a fresh
 ///   `.package-cache` in each test's home on first invocation, so
 ///   sibling tests acquire **independent** flocks instead of
@@ -491,6 +515,7 @@ where
     cargo_home: PathBuf,
     /// Per-test empty `CARGO_TARGET_DIR` (owned; lives inside
     /// `_test_tempdir`). Aggregator workspaces and compiled
+    // TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
     /// artefacts land here and vanish when the test tempdir drops.
     cargo_target_dir: PathBuf,
     /// Resolved CLI/env configuration.
@@ -505,6 +530,8 @@ where
     /// Borrow of the async runtime driving this test.
     rt: &'test_context R,
     /// Per-suite tempdir (borrowed from suite); tests can create
+    // TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
+    // TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
     /// per-fixture workspaces under here too if they don't want them
     /// inside the per-test tempdir.
     suite_tempdir: &'test_context Path,
@@ -519,6 +546,7 @@ where
 pub struct IsolatedCargoTestRuntimeCtx<'test_context, R>
 where
     R: Runtime<'test_context> + Sync,
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 {
     /// Per-test cancellation token (child of the suite's).
     pub cancel: CancellationToken,
@@ -534,6 +562,8 @@ where
 // TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 impl<'test_context, R> fmt::Debug for IsolatedCargoTestRuntimeCtx<'test_context, R>
 where
+    // TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
+    // TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
     R: Runtime<'test_context> + Sync,
 {
     #[inline]
@@ -546,6 +576,7 @@ where
 /// Filesystem-paths bundle passed into [`IsolatedCargoTest::new`].
 /// Lets the constructor keep its argument count tractable.
 #[non_exhaustive]
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 // TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 pub struct IsolatedCargoTestPaths<'test_context> {
     /// Per-test `CARGO_HOME`, hardlinked from the suite-shared pre-warm.
@@ -598,6 +629,7 @@ where
     /// lands inside the test tempdir; teardown removes it atomically.
     #[inline]
     #[must_use]
+    // TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
     pub fn cargo_target_dir(&self) -> &Path {
         &self.cargo_target_dir
     }
@@ -639,6 +671,8 @@ where
             config,
             rt,
             tracker,
+        // TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
+        // TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
         } = rt_ctx;
         let IsolatedCargoTestPaths {
             suite_tempdir,
@@ -654,6 +688,7 @@ where
             config,
             consumer_workspace,
             rt,
+            // TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
             suite_tempdir,
             tracker,
             _test_tempdir: test_tempdir,
@@ -676,6 +711,7 @@ where
 impl<'test_context, R> fmt::Debug for IsolatedCargoTest<'test_context, R>
 where
     R: Runtime<'test_context> + Sync,
+// TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 {
     #[inline]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -697,18 +733,22 @@ where
 
     #[inline]
     fn cancel_token(&self) -> &CancellationToken {
+        // TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
         &self.cancel
     }
 
     #[inline]
     fn config(&self) -> &Config {
         self.config
+    // TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
     }
 
     #[inline]
     fn rt(&self) -> &'test_context R {
         self.rt
     }
+// TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 
     #[inline]
     // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
@@ -727,8 +767,10 @@ where
     #[inline]
     fn tracker(&self) -> &TaskTracker {
         &self.tracker
+    // TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
     }
 }
+// TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
 
 /// Failure of a helper in this crate that cannot proceed.
 #[derive(Debug)]
@@ -747,6 +789,7 @@ pub enum HelperError {
     NoWorkspaceRoot,
 }
 
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 // TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
 // TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 impl fmt::Display for HelperError {
@@ -792,10 +835,13 @@ impl Error for HelperError {
 // TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 fn resolve_tmp_base(unparsed: &[String]) -> PathBuf {
     for arg in unparsed {
+        // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
+        // TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
         if let Some(value) = arg.strip_prefix("--tmp-dir-base=")
             && !value.is_empty()
         {
             return PathBuf::from(value);
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("creating prepop workspace at {}", prepop_dir.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
         }
     }
     env::temp_dir()
@@ -824,6 +870,7 @@ fn resolve_tmp_base(unparsed: &[String]) -> PathBuf {
 ///   point `CARGO_HOME` here read from an already-populated registry
 ///   and need to hold the flock for no longer than a metadata
 ///   refresh.
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( r#"[package]
 ///
 /// The prepop workspace lives at `<work_root>/prepop/` — a sibling of
 /// `cargo_home` inside the same per-suite tempdir, so the throwaway
@@ -839,10 +886,13 @@ fn resolve_tmp_base(unparsed: &[String]) -> PathBuf {
 // TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 fn prepopulate_cargo_home(cargo_home: &Path, work_root: &Path) -> Result<()> {
     let prepop_dir = work_root.join("prepop");
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("writing prepop Cargo.toml under {}", prepop_dir.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
     let src_dir = prepop_dir.join("src");
     fs::create_dir_all(&src_dir)
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("writing prepop src/lib.rs under {}", src_dir.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
         // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("creating prepop workspace at {}", prepop_dir.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
         .with_context(|| format!("creating prepop workspace at {}", prepop_dir.display()))?;
+    // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
     // Locate the rudzio workspace root: this helper crate's manifest
     // lives at `<workspace>/cargo-rudzio-test-helpers/Cargo.toml`, so
     // its parent dir is the rudzio workspace root. `env!` resolves at
@@ -859,6 +909,7 @@ fn prepopulate_cargo_home(cargo_home: &Path, work_root: &Path) -> Result<()> {
     // union of features any spec's synthetic fixture may activate (see
     // `bug_14_monolith_sigkill_spec::workspace_rudzio_features` and the
     // `migration_bug_08_modera_exact_e2e_spec` git-dep shape).
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "spawning `cargo check` to pre-populate cargo home at {}",
     let rudzio_root = Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
         .ok_or_else(|| {
@@ -912,8 +963,11 @@ rudzio = {{ path = "{rudzio_root}", features = ["common", "runtime-tokio-multi-t
             // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "spawning `cargo check` to pre-populate cargo home at {}",
             format!(
                 "spawning `cargo check` to pre-populate cargo home at {}",
+                // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
+                // TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
                 cargo_home.display()
             )
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("creating template workspace dir at {}", dest.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
         })?;
     anyhow::ensure!(
         output.status.success(),
@@ -926,6 +980,7 @@ rudzio = {{ path = "{rudzio_root}", features = ["common", "runtime-tokio-multi-t
     Ok(())
 }
 
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "[workspace]\n\
 /// Materialise the consumer-workspace template at `dest`. Called
 /// exactly once per [`IsolatedCargoSuite`] instance, from
 /// [`IsolatedCargoSuite::setup`].
@@ -940,10 +995,12 @@ rudzio = {{ path = "{rudzio_root}", features = ["common", "runtime-tokio-multi-t
 ///     └── src/
 ///         └── lib.rs      (1 #[rudzio::test])
 /// ```
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("writing template workspace Cargo.toml under {}", dest.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
 ///
 /// The single rudzio surface ensures the workspace produces an
 /// aggregator when cargo-rudzio runs against it — without at least
 /// one `#[rudzio::test]`, cargo-rudzio emits no aggregator subdir
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("creating consumer src dir at {}", consumer_src.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
 /// and downstream tests have nothing to assert against. The
 /// `rudzio` workspace.dependency points at the rudzio repo this
 /// helper crate lives inside (`env!("CARGO_MANIFEST_DIR")` of this
@@ -962,6 +1019,7 @@ rudzio = {{ path = "{rudzio_root}", features = ["common", "runtime-tokio-multi-t
 /// call fails, or when the helper crate has no parent dir (the
 /// `CARGO_MANIFEST_DIR` ancestry-walk should never fail in a
 /// correctly-checked-out workspace; the explicit error surfaces if
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "writing consumer Cargo.toml at {}",
 /// it does).
 // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
 // TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
@@ -985,6 +1043,7 @@ fn materialize_consumer_workspace_template(dest: &Path) -> Result<()> {
             "[workspace]\n\
              members = [\"consumer\"]\n\
              resolver = \"3\"\n\
+             // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "writing consumer lib.rs at {}",
              \n\
              [workspace.package]\n\
              edition = \"2024\"\n\
@@ -1016,15 +1075,21 @@ fn materialize_consumer_workspace_template(dest: &Path) -> Result<()> {
          \n\
          [dev-dependencies]\n\
          rudzio = { workspace = true }\n\
+         // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
+         // TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
          anyhow = { workspace = true }\n",
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("creating {}", dst.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
     )
     .with_context(|| {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("reading source dir {}", src.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
         // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "writing consumer Cargo.toml at {}",
         format!(
             "writing consumer Cargo.toml at {}",
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("iterating dir entry under {}", src.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
             consumer_dir.join("Cargo.toml").display()
         )
     })?;
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("stat'ing dir entry {}", entry.path().display())`; use a memory-mapped, reused-buffer, or borrowed alternative
     fs::write(
         consumer_src.join("lib.rs"),
         "// rudzio_test marker\n\
@@ -1038,6 +1103,7 @@ fn materialize_consumer_workspace_template(dest: &Path) -> Result<()> {
          \x20\x20\x20\x20\x20\x20\x20\x20#[rudzio::test]\n\
          \x20\x20\x20\x20\x20\x20\x20\x20fn trivial_test(_t: &super::Test) -> anyhow::Result<()> {\n\
          \x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20Ok(())\n\
+         // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("copying {} -> {}", src_path.display(), dst_path.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
          \x20\x20\x20\x20\x20\x20\x20\x20}\n\
          \x20\x20\x20\x20}\n\
          }\n",
@@ -1074,8 +1140,11 @@ fn materialize_consumer_workspace_template(dest: &Path) -> Result<()> {
 /// creating `dst` subdirectories, or copying a file. Symlinks
 /// inside `src` produce an explicit "unsupported" error rather
 /// than silent skip so a future template change doesn't silently
+// TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 /// lose files.
 // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("creating per-test cargo home dir at {}", dst.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
 // TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 fn copy_dir_recursive(src: &Path, dst: &Path) -> Result<()> {
     // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("creating {}", dst.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
@@ -1083,6 +1152,7 @@ fn copy_dir_recursive(src: &Path, dst: &Path) -> Result<()> {
     for dir_entry in
         // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("reading source dir {}", src.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
         fs::read_dir(src)
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("reading source dir {}", src.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
             .with_context(|| format!("reading source dir {}", src.display()))?
     {
         let entry =
@@ -1109,12 +1179,17 @@ fn copy_dir_recursive(src: &Path, dst: &Path) -> Result<()> {
             })?;
         }
     }
+    // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
+    // TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
     Ok(())
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("creating {}", dst.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
 }
 
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("reading source dir {}", src.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
 /// Materialise a per-test `CARGO_HOME` at `dst` by hardlinking the
 /// pre-populated `registry/` subtree from `src` (index, cache,
 /// extracted sources) without copying the bytes.
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("iterating dir entry under {}", src.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
 ///
 /// **Why hardlinks, not copies or symlinks**:
 ///
@@ -1124,6 +1199,7 @@ fn copy_dir_recursive(src: &Path, dst: &Path) -> Result<()> {
 ///   access back to the suite-shared directory inode — including the
 ///   `.package-cache` flock that lives **inside** `registry/`,
 ///   re-serialising sibling tests on one lock.
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("stat'ing dir entry {}", entry.path().display())`; use a memory-mapped, reused-buffer, or borrowed alternative
 /// * `hard_link` shares the file inode for static registry payloads
 ///   (extracted source files never change post-install) while
 ///   leaving the directory entries independent, so each per-test
@@ -1131,6 +1207,7 @@ fn copy_dir_recursive(src: &Path, dst: &Path) -> Result<()> {
 ///   by cargo on first invocation.
 ///
 /// Files in [`REGISTRY_LOCK_FILES`] are deliberately NOT hardlinked
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "hardlinking {} → {} (same-filesystem required)",
 /// from the source registry — they're cargo's flock targets. Each
 /// per-test home must own its own.
 ///
@@ -1150,6 +1227,8 @@ fn hardlink_cargo_home(src: &Path, dst: &Path) -> Result<()> {
     let src_registry = src.join("registry");
     if !src_registry.is_dir() {
         anyhow::bail!(
+            // TODO(lint/shared-error-types): error type `HelperError` is returned by 2 functions; give each function its own error type and wrap shared causes as variants
+            // TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
             "expected pre-populated `registry/` subdir at {} (suite pre-warm should have created it); \
              refusing to mint a per-test cargo home from an unpopulated source",
             src_registry.display(),
@@ -1161,6 +1240,8 @@ fn hardlink_cargo_home(src: &Path, dst: &Path) -> Result<()> {
         format!(
             "hardlinking registry subtree {} → {}",
             src_registry.display(),
+            // TODO(lint/no-to-string): owned-string conversion via `stdout.trim().to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             dst_registry.display()
         )
     })?;
@@ -1173,6 +1254,8 @@ fn hardlink_cargo_home(src: &Path, dst: &Path) -> Result<()> {
 /// must be per-test, not shared).
 ///
 /// Every non-directory entry is hardlinked (`fs::hard_link` fails
+// TODO(lint/shared-error-types): error type `HelperError` is returned by 2 functions; give each function its own error type and wrap shared causes as variants
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 /// loudly on anything it cannot link); nothing is skipped silently.
 ///
 /// # Errors
@@ -1188,6 +1271,7 @@ fn hardlink_dir_recursive(src: &Path, dst: &Path) -> Result<()> {
     for dir_entry in
         // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("reading source dir {}", src.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
         fs::read_dir(src)
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("reading source dir {}", src.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
             .with_context(|| format!("reading source dir {}", src.display()))?
     {
         let entry =
@@ -1209,6 +1293,7 @@ fn hardlink_dir_recursive(src: &Path, dst: &Path) -> Result<()> {
             hardlink_dir_recursive(&src_path, &dst_path)?;
         } else {
             fs::hard_link(&src_path, &dst_path).with_context(|| {
+                // TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
                 // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "hardlinking {} → {} (same-filesystem required)",
                 format!(
                     "hardlinking {} → {} (same-filesystem required)",
@@ -1223,6 +1308,7 @@ fn hardlink_dir_recursive(src: &Path, dst: &Path) -> Result<()> {
 
 /// Resolve the current checkout's git HEAD (full SHA) via
 /// `git rev-parse HEAD` scoped to [`repo_root`].
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("running `{} --build-id`", binary.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
 ///
 /// # Errors
 ///
@@ -1253,7 +1339,9 @@ pub fn current_git_head() -> Result<String, HelperError> {
 ///
 /// # Errors
 ///
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 /// Returns [`HelperError::NoWorkspaceRoot`] when the manifest dir has
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{key}=")`; use a memory-mapped, reused-buffer, or borrowed alternative
 /// no parent.
 #[inline]
 // TODO(lint/shared-error-types): error type `HelperError` is returned by 2 functions; give each function its own error type and wrap shared causes as variants

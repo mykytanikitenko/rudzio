@@ -66,6 +66,8 @@
 //! with a clear diagnostic.
 
 // TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::fs;
 // TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
@@ -79,6 +81,7 @@ use cargo_rudzio_test_helpers::ANYHOW_VERSION;
 use cargo_rudzio_test_helpers::{
     IsolatedCargoSuite, IsolatedCargoTest, RunSummary, assert_summary,
 };
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 use rudzio::runtime::monoio;
 // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
@@ -163,6 +166,7 @@ enum ChildWriteMode {
 /// Per-binary fixture configuration.
 #[derive(Clone)]
 struct BinaryOpts {
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     /// Host async runtime the suite declares.
     host_runtime: HostRuntime,
     /// Lowercase binary name; also the directory name under `tests/`.
@@ -176,6 +180,7 @@ struct BinaryOpts {
     tests: usize,
 }
 
+// TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
 impl BinaryOpts {
     /// Construct the "primary" shape: distinct Suite, spawns child
     /// with piped + drained pipes, full test count, Multithread.
@@ -244,6 +249,7 @@ fn generate_test_fns(prefix: &str, count: usize, test_type: &str) -> String {
             "    #[rudzio::test]\n    fn {prefix}_test_{index:03}(_t: &super::{test_type}) -> anyhow::Result<()> {{ Ok(()) }}"
         );
     }
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     out
 }
 
@@ -253,6 +259,7 @@ fn generate_test_fns(prefix: &str, count: usize, test_type: &str) -> String {
 const fn host_runtime_path(rt: HostRuntime) -> &'static str {
     match rt {
         HostRuntime::Multithread => "Multithread",
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         HostRuntime::CurrentThread => "CurrentThread",
     }
 }
@@ -264,6 +271,7 @@ const fn host_runtime_import(rt: HostRuntime) -> &'static str {
     match rt {
         HostRuntime::Multithread => "use rudzio::runtime::tokio::Multithread;",
         HostRuntime::CurrentThread => "use rudzio::runtime::tokio::CurrentThread;",
+    // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
     }
 }
 
@@ -284,6 +292,7 @@ fn capitalize(name: &str) -> String {
 fn generate_test_binary_mod_rs(opts: &BinaryOpts) -> String {
     match opts.suite_kind {
         SuiteKind::Distinct => generate_test_binary_mod_rs_distinct(opts),
+        // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
         SuiteKind::Shared => generate_test_binary_mod_rs_shared(opts),
     }
 }
@@ -301,12 +310,16 @@ fn generate_test_binary_mod_rs_distinct(opts: &BinaryOpts) -> String {
     let cap = capitalize(opts.name);
     let test_fns = generate_test_fns(opts.name, opts.tests, &format!("{cap}Test"));
     let rt_path = host_runtime_path(opts.host_runtime);
+    // TODO(lint/no-to-string): owned-string conversion via `" Ok(Self {
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     let rt_import = host_runtime_import(opts.host_runtime);
 
     let (process_imports, child_field, setup_body, teardown_body) = match opts.setup {
         SetupKind::NoChild => (
             // No `tokio::process::Command` / `Stdio` / `AsyncReadExt`
             // imports — they'd be unused with `NoChild` and trigger
+            // TODO(lint/no-to-string): owned-string conversion via `" // No child to kill in this variant.
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             // the workspace `unused_imports` deny.
             String::new(),
             String::new(),
@@ -315,6 +328,8 @@ fn generate_test_binary_mod_rs_distinct(opts: &BinaryOpts) -> String {
             "        Ok(Self {
             cancel: cancel.child_token(),
             rt,
+            // TODO(lint/no-to-string): owned-string conversion via `"use std::process::Stdio;
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             tracker: TaskTracker::new(),
         })"
             .to_owned(),
@@ -331,6 +346,8 @@ fn generate_test_binary_mod_rs_distinct(opts: &BinaryOpts) -> String {
             // TODO(lint/no-to-string): owned-string conversion via `"use std::process::Stdio;
             // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             let imports = "use std::process::Stdio;
+// TODO(lint/no-to-string): owned-string conversion via `" let stdout = child
+// TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
 use tokio::io::AsyncReadExt as _;
 use tokio::process::Command as TokioCommand;
 "
@@ -352,6 +369,8 @@ use tokio::process::Command as TokioCommand;
                 // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 (PipeMode::Piped, true) => "        let stdout = child
             .stdout
+            // TODO(lint/no-to-string): owned-string conversion via `" // Piped but NOT drained -- child will eventually block on write.
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             .take()
             .ok_or_else(|| anyhow::anyhow!(\"child stdout missing\"))?;
         let stderr = child
@@ -361,6 +380,8 @@ use tokio::process::Command as TokioCommand;
         let _drain_stdout = tracker.spawn(async move {
             let mut reader = stdout;
             let mut buf = [0u8; 1024];
+            // TODO(lint/no-to-string): owned-string conversion via `" // Stdio::null() -- no pipes to drain.
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             while reader.read(&mut buf).await.unwrap_or(0) > 0 {}
         });
         let _drain_stderr = tracker.spawn(async move {
@@ -399,6 +420,8 @@ use tokio::process::Command as TokioCommand;
         // strip that one segment.
         let exe = std::env::current_exe()
             .map_err(|err| anyhow::anyhow!(\"current_exe failed: {{err}}\"))?;
+        // TODO(lint/no-to-string): owned-string conversion via `" let extracted: Option<tokio::process::Child> = self
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         let parent = exe
             .parent()
             .ok_or_else(|| anyhow::anyhow!(\"current_exe has no parent\"))?;
@@ -587,6 +610,7 @@ mod tests {{
 fn generate_test_binary_mod_rs_shared(opts: &BinaryOpts) -> String {
     let test_fns = generate_test_fns(opts.name, opts.tests, "consumer::shared::SharedTest");
     let rt_path = host_runtime_path(opts.host_runtime);
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     let rt_import = host_runtime_import(opts.host_runtime);
     format!(
         "//! Synthetic test binary `{bin}` -- shared-suite variant. Uses
@@ -605,6 +629,7 @@ mod tests {{
 ",
         bin = opts.name,
     )
+// TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
 }
 
 /// Generate the `rudzio` features list for the workspace Cargo.toml,
@@ -615,6 +640,8 @@ fn workspace_rudzio_features(opts: &FixtureOpts) -> String {
     // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     let mut feats: Vec<&'static str> = vec!["common", "runtime-tokio-multi-thread"];
     if opts
+        // TODO(lint/no-to-string): owned-string conversion via `"//! Synthetic Bug #14 consumer. The bin and tests carry the\n\
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         .binaries
         .iter()
         .any(|bin| matches!(bin.host_runtime, HostRuntime::CurrentThread))
@@ -629,6 +656,8 @@ fn workspace_rudzio_features(opts: &FixtureOpts) -> String {
 }
 
 /// Generate `consumer/src/lib.rs`. Includes a `pub mod shared`
+// TODO(lint/no-to-string): owned-string conversion via `r#"//! Synthetic Bug #14 consumer with a SHARED Suite type. Both
+// TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
 /// defining `SharedSuite` + `SharedTest` when at least one binary
 /// uses `SuiteKind::Shared`. Otherwise, a no-op stub.
 // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
@@ -903,6 +932,8 @@ fn generate_consumer_cargo_toml(opts: &FixtureOpts) -> String {
         );
     }
     {
+        // TODO(lint/no-to-string): owned-string conversion via `"use std::io::Write as _;\n\
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         use std::fmt::Write as _;
         for bin in &opts.binaries {
             let _written = write!(
@@ -929,6 +960,8 @@ fn generate_consumer_cargo_toml(opts: &FixtureOpts) -> String {
     out
 }
 
+// TODO(lint/no-to-string): owned-string conversion via `"use std::thread;\n\
+// TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
 /// Generate `src/bin/sigkill_repro_child.rs`. Verbose vs Quiet write
 /// mode determined by `opts.child_writes`.
 fn generate_child_bin_rs(opts: &FixtureOpts) -> String {
@@ -946,6 +979,7 @@ fn generate_child_bin_rs(opts: &FixtureOpts) -> String {
              \x20\x20\x20\x20\x20\x20\x20\x20counter = counter.wrapping_add(1);\n\
              \x20\x20\x20\x20\x20\x20\x20\x20let stdout = std::io::stdout();\n\
              \x20\x20\x20\x20\x20\x20\x20\x20if writeln!(stdout.lock(), \"alive {counter}\").is_err() {\n\
+             // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
              \x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20return;\n\
              \x20\x20\x20\x20\x20\x20\x20\x20}\n\
              \x20\x20\x20\x20\x20\x20\x20\x20if counter % 10 == 0 {\n\
@@ -1016,6 +1050,7 @@ fn write_fixture_with_opts(root: &Path, rudzio_root: &Path, opts: &FixtureOpts) 
         consumer.join("src").join("lib.rs"),
         generate_consumer_lib_rs(opts),
     )?;
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 
     let needs_child_bin = opts.binaries.iter().any(|bin| {
         matches!(
@@ -1058,8 +1093,11 @@ fn write_fixture(root: &Path, rudzio_root: &Path) -> io::Result<()> {
 }
 
 /// `SIGKILL` the entire process group `pgid`. Best-effort.
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
 ///
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 /// `killpg` is the only way to reap grandchild processes (cargo, nested
+// TODO(lint/no-std-io): forbidden `use std::io::Error as IoError;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 /// cargo, the synthetic test runner, AND the spawned `sigkill_repro_child`
 /// bins) if the test safety bound expires; `Child::kill()` only reaches the
 /// immediate child. `rustix` wraps the syscall safely, so no `unsafe` FFI
@@ -1195,6 +1233,7 @@ mod tests {
     /// Generous upper bound on the synthetic run. The pre-fix bug
     /// (SIGKILL at ~80 tests) appears within seconds-to-minutes; the
     /// post-fix expected path completes well under this. If the
+    // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
     /// `recv_timeout` on the wait-thread channel expires first, we
     /// kill the cargo-rudzio process group and treat the run as
     /// wedged. The receiver+timeout is event-driven via futex (not a
@@ -1225,9 +1264,11 @@ mod tests {
         /// Captured stdout (UTF-8 lossy).
         stdout: String,
         /// `true` when the wait-thread channel hit `recv_timeout`'s
+        // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
         /// deadline before the child exited. In that case we killed
         /// the process group via `killpg(SIGKILL)`; the status above
         /// reflects OUR kill, not whatever the bug would have done.
+        // TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
         /// Distinguishes "we wedged-killed" from "external `SIGKILL`".
         wedged: bool,
     }
@@ -1329,10 +1370,12 @@ mod tests {
             anyhow::bail!(
                 "{context}: wedged — `cargo rudzio test` did not exit within {}s. \
                  Killed via `killpg(SIGKILL)` on the test's process group.\n\
+                 // TODO(lint/no-banner-comments): separator banner comment
                  --- captured stdout ---\n{}\n--- captured stderr ---\n{}",
                 SAFETY_BOUND.as_secs(),
                 run.stdout,
                 run.stderr,
+            // TODO(lint/no-banner-comments): separator banner comment
             );
         }
         anyhow::ensure!(
@@ -1488,9 +1531,11 @@ mod tests {
     /// drain task itself is part of the trigger (vs just the FD
     /// keep-alive from holding pipe handles).
     #[rudzio::test]
+    // TODO(lint/no-banner-comments): separator banner comment
     async fn two_binaries_distinct_suites_piped_no_drain_does_not_sigkill(
         ctx: &IsolatedCargoTest,
     ) -> anyhow::Result<()> {
+        // TODO(lint/no-banner-comments): separator banner comment
         let workspace = TempDir::new_in(ctx.suite_tempdir())?;
         let opts = FixtureOpts {
             binaries: vec![
@@ -1578,9 +1623,11 @@ mod tests {
         let workspace = TempDir::new_in(ctx.suite_tempdir())?;
         let opts = FixtureOpts {
             binaries: vec![
+                // TODO(lint/no-banner-comments): separator banner comment
                 BinaryOpts {
                     tests: 200,
                     ..BinaryOpts::primary("alpha")
+                // TODO(lint/no-banner-comments): separator banner comment
                 },
                 BinaryOpts {
                     tests: 200,
@@ -1601,6 +1648,8 @@ mod tests {
     #[rudzio::test]
     async fn three_binaries_distinct_suites_does_not_sigkill(
         ctx: &IsolatedCargoTest,
+    // TODO(lint/no-to-string): owned-string conversion via `run_pgid.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     ) -> anyhow::Result<()> {
         let workspace = TempDir::new_in(ctx.suite_tempdir())?;
         let opts = FixtureOpts {
@@ -1758,10 +1807,12 @@ mod tests {
         let combined = run.combined();
         anyhow::ensure!(
             combined.contains("teardown consumer::alpha::tests"),
+            // TODO(lint/no-banner-comments): separator banner comment
             "missing `teardown consumer::alpha::tests` line.\n\
              --- captured stdout ---\n{}\n--- captured stderr ---\n{}",
             run.stdout,
             run.stderr,
+        // TODO(lint/no-banner-comments): separator banner comment
         );
         anyhow::ensure!(
             combined.contains("teardown consumer::beta::tests"),
@@ -1822,10 +1873,12 @@ mod tests {
     /// this works in their environment; we lock it in here.
     #[rudzio::test]
     async fn single_binary_filter_test_alpha_passes_alone(
+        // TODO(lint/no-banner-comments): separator banner comment
         ctx: &IsolatedCargoTest,
     ) -> anyhow::Result<()> {
         let workspace = TempDir::new_in(ctx.suite_tempdir())?;
         write_fixture(workspace.path(), &rudzio_source_root())?;
+        // TODO(lint/no-banner-comments): separator banner comment
         let run = run_cargo_rudzio_against!(ctx, workspace.path(), &["--test", "alpha"]);
         assert_run_reached_summary_and_not_sigkilled(&run, "--test alpha filter")?;
         // alpha alone has 100 tests; beta should be filtered out.
@@ -1855,10 +1908,12 @@ mod tests {
     ) -> anyhow::Result<()> {
         let workspace = TempDir::new_in(ctx.suite_tempdir())?;
         write_fixture(workspace.path(), &rudzio_source_root())?;
+        // TODO(lint/no-banner-comments): separator banner comment
         let run = run_cargo_rudzio_against!(ctx, workspace.path(), &["--test", "beta"]);
         assert_run_reached_summary_and_not_sigkilled(&run, "--test beta filter")?;
         assert_summary(
             &run.combined(),
+            // TODO(lint/no-banner-comments): separator banner comment
             RunSummary::builder()
                 .passed(100)
                 .failed(0)
@@ -1913,6 +1968,8 @@ mod tests {
     // TODO(lint/no-banner-comments): separator banner comment
     // ===========================================================
     // Bug #14 DEFENSIVE: P3 diagnostic-only. These tests don't gate
+    // TODO(lint/no-to-string): owned-string conversion via `run_pgid.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     // a fix; they SURFACE resource-usage signals that help identify
     // the root cause when the primary repro fires.
     // TODO(lint/no-banner-comments): separator banner comment

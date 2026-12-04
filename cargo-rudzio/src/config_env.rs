@@ -32,6 +32,7 @@
 use std::collections::BTreeMap;
 use std::env;
 // TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -44,6 +45,7 @@ use rudzio::common::context::{Suite, Test};
 use rudzio::runtime::futures::ThreadPool;
 #[cfg(all(any(test, rudzio_test), any(target_os = "linux", target_os = "macos"),))]
 use rudzio::runtime::monoio;
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 #[cfg(any(test, rudzio_test))]
 // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::{CurrentThread, Local, Multithread};
@@ -85,6 +87,7 @@ pub struct EnvVar {
 /// Fails when a config file cannot be read or parsed, when `[env]` is not a
 /// table, when an entry has an unsupported shape, type, or key, or when a
 /// `--config env.KEY=...` value is not a plain TOML string.
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `BTreeMap::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
 #[inline]
 pub fn resolve(workspace_root: &Path, cli_config: &[String]) -> Result<BTreeMap<String, EnvVar>> {
     // TODO(lint/no-implicit-alloc): implicit heap allocation via `BTreeMap::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
@@ -99,6 +102,7 @@ pub fn resolve(workspace_root: &Path, cli_config: &[String]) -> Result<BTreeMap<
         let base = home
             .parent()
             .ok_or_else(|| anyhow::anyhow!("`{}` has no parent directory", home.display()))?
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             .to_path_buf();
         merge_file(&mut merged, &config, &base)?;
     }
@@ -135,7 +139,9 @@ fn cargo_home() -> Option<PathBuf> {
         return Some(PathBuf::from(home));
     }
     env::var_os("HOME").map(|home| PathBuf::from(home).join(".cargo"))
+    // TODO(lint/no-std-io): forbidden `use std::io::{self, Write as _};`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 }
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 
 /// Write `text` to stderr, ignoring any I/O error.
 ///
@@ -149,6 +155,7 @@ fn warn(text: &str) {
 }
 
 /// Choose the config file cargo reads in `cargo_dir` (a `.cargo` directory
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "warning: both `{}` and `{}` exist. Using `{}`\n",
 /// or `$CARGO_HOME`).
 ///
 /// Cargo prefers the legacy extensionless `config` over `config.toml` and,
@@ -168,11 +175,15 @@ fn discover_config_file(cargo_dir: &Path) -> Option<PathBuf> {
         }
         return Some(extensionless);
     }
+    // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
     let toml = cargo_dir.join("config.toml");
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("reading {}", path.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
     toml.is_file().then_some(toml)
 }
 
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("parsing {}", path.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
 /// Merge the `[env]` table of a single config file into `merged`, with
+// TODO(lint/let-else-fallback): let-else diverts to `return Ok(..)` — the missing/error case is silently converted to success; propagate instead (`?`, `return Err(..)`, `bail!`) or use `ok_or(..)?`
 /// every key in this file overriding whatever `merged` already holds.
 ///
 /// `base` is the directory `relative = true` values resolve against (the
@@ -187,6 +198,8 @@ fn merge_file(merged: &mut BTreeMap<String, EnvVar>, path: &Path, base: &Path) -
         // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("parsing {}", path.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
         .with_context(|| format!("parsing {}", path.display()))?;
     // TODO(lint/let-else-fallback): let-else diverts to `return Ok(..)` — the missing/error case is silently converted to success; propagate instead (`?`, `return Err(..)`, `bail!`) or use `ok_or(..)?`
+    // TODO(lint/no-to-string): owned-string conversion via `name.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     let Some(env_item) = doc.get("env") else {
         return Ok(());
     };
@@ -202,6 +215,7 @@ fn merge_file(merged: &mut BTreeMap<String, EnvVar>, path: &Path, base: &Path) -
     for (name, item) in env_table {
         let var = parse_entry(item, name, base, path)?;
         // TODO(lint/no-to-string): owned-string conversion via `name.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
         // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         let _previous = merged.insert(name.to_owned(), var);
     }
@@ -222,6 +236,8 @@ fn merge_file(merged: &mut BTreeMap<String, EnvVar>, path: &Path, base: &Path) -
 fn merge_cli_config(
     merged: &mut BTreeMap<String, EnvVar>,
     cli_config: &[String],
+    // TODO(lint/no-to-string): owned-string conversion via `name.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     workspace_root: &Path,
 ) -> Result<()> {
     for value in cli_config {
@@ -239,6 +255,7 @@ fn merge_cli_config(
                     );
                 }
                 let var = parse_cli_env_value(name, raw.trim())?;
+                // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("loading `--config` file {value}")`; use a memory-mapped, reused-buffer, or borrowed alternative
                 // TODO(lint/no-to-string): owned-string conversion via `name.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
                 // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 let _previous = merged.insert(name.to_owned(), var);
@@ -252,7 +269,9 @@ fn merge_cli_config(
                 workspace_root.join(path)
             };
             // `relative` paths inside a `--config <path>` file resolve two
+            // TODO(lint/shared-error-types): error type `EnvVar` is returned by 3 functions; give each function its own error type and wrap shared causes as variants
             // levels up from the file itself (cargo's documented rule).
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("value = {raw}")`; use a memory-mapped, reused-buffer, or borrowed alternative
             let base = abs
                 .parent()
                 .and_then(Path::parent)
@@ -262,6 +281,7 @@ fn merge_cli_config(
                 .to_path_buf();
             merge_file(merged, &abs, &base)
                 // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("loading `--config` file {value}")`; use a memory-mapped, reused-buffer, or borrowed alternative
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 .with_context(|| format!("loading `--config` file {value}"))?;
         }
     }
@@ -294,10 +314,12 @@ fn parse_cli_env_value(name: &str, raw: &str) -> Result<EnvVar> {
             "--config argument `env.{name}={raw}` sets a value to an inline table, which is not accepted"
         ),
         rejected @ (Item::None
+        // TODO(lint/shared-error-types): error type `EnvVar` is returned by 3 functions; give each function its own error type and wrap shared causes as variants
         | Item::Value(
             Value::Integer(_)
             | Value::Float(_)
             | Value::Boolean(_)
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             | Value::Datetime(_)
             | Value::Array(_),
         )
@@ -313,6 +335,8 @@ fn parse_cli_env_value(name: &str, raw: &str) -> Result<EnvVar> {
 /// Accepts cargo's two documented shapes:
 ///
 /// * a plain string (`MY_VAR = "value"`), with `force`/`relative` defaulting
+// TODO(lint/no-to-string): owned-string conversion via `text.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+// TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
 ///   to `false`;
 /// * an inline table (`MY_VAR = { value = "value", force = true,
 ///   relative = true }`).
@@ -369,6 +393,7 @@ fn parse_entry(item: &Item, name: &str, base: &Path, path: &Path) -> Result<EnvV
             }
             let literal = raw_value.ok_or_else(|| {
                 anyhow::anyhow!("[env].{name} in {} must set `value`", path.display())
+                // TODO(lint/shared-error-types): error type `String` is returned by 26 functions; give each function its own error type and wrap shared causes as variants
             })?;
             let resolved = if relative {
                 resolve_relative(base, &literal, name, path)?
@@ -394,6 +419,7 @@ fn parse_entry(item: &Item, name: &str, base: &Path, path: &Path) -> Result<EnvV
             path.display()
         ),
     }
+    // TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
 }
 
 /// Make `value` absolute against `base`, mirroring cargo's `relative = true`
@@ -407,7 +433,9 @@ fn resolve_relative(base: &Path, value: &str, name: &str, path: &Path) -> Result
             path.display()
         );
     }
+    // TODO(lint/shared-error-types): error type `EnvVar` is returned by 3 functions; give each function its own error type and wrap shared causes as variants
     Ok(base.join(value).to_string_lossy().into_owned())
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("[env]\n{line}\n")`; use a memory-mapped, reused-buffer, or borrowed alternative
 }
 
 #[rudzio::suite([
@@ -418,6 +446,7 @@ fn resolve_relative(base: &Path, value: &str, name: &str, path: &Path) -> Result
     (runtime = embassy::Runtime::new, suite = Suite, test = Test),
     (runtime = ThreadPool::new, suite = Suite, test = Test),
     (runtime = async_std::Runtime::new, suite = Suite, test = Test),
+    // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
     (runtime = smol::Runtime::new, suite = Suite, test = Test),
     #[cfg(any(target_os = "linux", target_os = "macos"))]
     (runtime = monoio::Runtime::new, suite = Suite, test = Test),
@@ -431,6 +460,7 @@ mod tests {
 
     use toml_edit::DocumentMut;
 
+    // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
     use super::{
         EnvVar, Test, discover_config_file, merge_cli_config, merge_file, parse_cli_env_value,
         parse_entry,
@@ -446,6 +476,7 @@ mod tests {
         let item = doc
             .get("env")
             .and_then(|env| env.get(name))
+            // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
             .ok_or_else(|| anyhow::anyhow!("missing {name}"))?;
         parse_entry(item, name, Path::new("/ws"), Path::new(CONFIG))
     }
@@ -465,6 +496,7 @@ mod tests {
     }
 
     #[rudzio::test]
+    // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
     async fn inline_table_force(_ctx: &Test) -> anyhow::Result<()> {
         // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert_eq!(
@@ -486,6 +518,7 @@ mod tests {
         assert_eq!(
             entry(
                 "OPENSSL_DIR = { value = \"vendor/openssl\", relative = true }",
+                // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
                 "OPENSSL_DIR"
             )?,
             EnvVar {
@@ -503,25 +536,35 @@ mod tests {
             .err()
             .ok_or_else(|| anyhow::anyhow!("expected an error for an unknown key"))?;
         // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `BTreeMap::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         assert!(
             format!("{err:#}").contains("unknown key `bogus`"),
             "{err:#}"
         );
         Ok(())
+        // TODO(lint/no-to-string): owned-string conversion via `"A".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     }
 
+    // TODO(lint/no-to-string): owned-string conversion via `"high".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     #[rudzio::test]
     async fn inline_table_missing_value_fails_loudly(_ctx: &Test) -> anyhow::Result<()> {
         let err = entry("MY_VAR = { force = true }", "MY_VAR")
             .err()
             .ok_or_else(|| anyhow::anyhow!("expected an error for a missing value"))?;
+        // TODO(lint/no-to-string): owned-string conversion via `"B".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert!(format!("{err:#}").contains("must set `value`"), "{err:#}");
+        // TODO(lint/no-to-string): owned-string conversion via `"low-b".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         Ok(())
     }
 
     #[rudzio::test]
     async fn non_string_non_table_fails_loudly(_ctx: &Test) -> anyhow::Result<()> {
+        // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         let err = entry("MY_VAR = 1", "MY_VAR")
             .err()
             .ok_or_else(|| anyhow::anyhow!("expected an error for an integer"))?;
@@ -536,6 +579,7 @@ mod tests {
     #[rudzio::test]
     async fn later_file_overrides_value_and_force_per_key(_ctx: &Test) -> anyhow::Result<()> {
         let dir = tempfile::tempdir()?;
+        // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         let low = dir.path().join("low.toml");
         let high = dir.path().join("high.toml");
         fs::write(
@@ -550,6 +594,7 @@ mod tests {
         let expected: BTreeMap<String, EnvVar> = BTreeMap::from([
             (
                 // TODO(lint/no-to-string): owned-string conversion via `"A".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+                // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
                 // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 "A".to_owned(),
                 EnvVar {
@@ -561,6 +606,7 @@ mod tests {
             ),
             (
                 // TODO(lint/no-to-string): owned-string conversion via `"B".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+                // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
                 // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 "B".to_owned(),
                 EnvVar {
@@ -570,6 +616,7 @@ mod tests {
                     force: false,
                 },
             ),
+            // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         ]);
         // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert_eq!(
@@ -586,6 +633,7 @@ mod tests {
         fs::write(dir.path().join("config.toml"), "[env]\nA = \"toml\"\n")?;
         let chosen = discover_config_file(dir.path())
             .ok_or_else(|| anyhow::anyhow!("expected an extensionless config"))?;
+        // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert_eq!(
             chosen,
@@ -595,6 +643,7 @@ mod tests {
         Ok(())
     }
 
+    // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
     #[rudzio::test]
     async fn discover_config_file_falls_back_to_toml(_ctx: &Test) -> anyhow::Result<()> {
         let dir = tempfile::tempdir()?;
@@ -604,15 +653,19 @@ mod tests {
         // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert_eq!(
             chosen,
+            // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
             dir.path().join("config.toml"),
             "falls back to `config.toml` when no extensionless `config`"
         );
         Ok(())
     }
 
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `BTreeMap::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     #[rudzio::test]
     async fn discover_config_file_none_when_absent(_ctx: &Test) -> anyhow::Result<()> {
         let dir = tempfile::tempdir()?;
+        // TODO(lint/no-to-string): owned-string conversion via `"env.FOO.value=\"bar\"".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert!(
             discover_config_file(dir.path()).is_none(),
@@ -630,25 +683,37 @@ mod tests {
                 value: "bar".to_owned(),
                 force: false,
             },
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `BTreeMap::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             "`--env FOO=\"bar\"` string form parses to a non-force EnvVar"
         );
+        // TODO(lint/no-to-string): owned-string conversion via `"env.FOO=\"cli\"".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         Ok(())
     }
 
+    // TODO(lint/no-to-string): owned-string conversion via `"FOO".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     #[rudzio::test]
     async fn cli_env_inline_table_rejected(_ctx: &Test) -> anyhow::Result<()> {
+        // TODO(lint/no-to-string): owned-string conversion via `"cli".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         let err = parse_cli_env_value("FOO", "{ value = \"bar\", force = true }")
             .err()
             .ok_or_else(|| anyhow::anyhow!("expected the inline table to be rejected"))?;
         // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert!(format!("{err:#}").contains("inline table"), "{err:#}");
+        // TODO(lint/no-to-string): owned-string conversion via `"KEEP".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         Ok(())
     }
+    // TODO(lint/no-to-string): owned-string conversion via `"kept".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
 
     #[rudzio::test]
     async fn cli_env_bare_value_rejected(_ctx: &Test) -> anyhow::Result<()> {
         let err = parse_cli_env_value("FOO", "bar")
             .err()
+            // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
             .ok_or_else(|| anyhow::anyhow!("expected the bare value to be rejected"))?;
         // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert!(format!("{err:#}").contains("not valid TOML"), "{err:#}");
@@ -661,6 +726,7 @@ mod tests {
             .err()
             .ok_or_else(|| anyhow::anyhow!("expected the integer to be rejected"))?;
         // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `BTreeMap::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         assert!(format!("{err:#}").contains("must be a string"), "{err:#}");
         Ok(())
     }
@@ -668,24 +734,33 @@ mod tests {
     #[rudzio::test]
     async fn cli_env_nested_subkey_rejected(_ctx: &Test) -> anyhow::Result<()> {
         // TODO(lint/no-implicit-alloc): implicit heap allocation via `BTreeMap::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
+        // TODO(lint/no-to-string): owned-string conversion via `"EXTRA".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         let mut merged: BTreeMap<String, EnvVar> = BTreeMap::new();
         let err = merge_cli_config(
+            // TODO(lint/no-to-string): owned-string conversion via `"from-file".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             &mut merged,
             // TODO(lint/no-to-string): owned-string conversion via `"env.FOO.value=\"bar\"".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
             // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             &["env.FOO.value=\"bar\"".to_owned()],
+            // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
             Path::new("/ws"),
         )
         .err()
         .ok_or_else(|| anyhow::anyhow!("expected the nested sub-key to be rejected"))?;
         // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert!(
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `BTreeMap::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             format!("{err:#}").contains("nested `[env]` sub-key"),
             "{err:#}"
         );
+        // TODO(lint/no-to-string): owned-string conversion via `"build.rustflags=\"--cfg foo\"".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         Ok(())
     }
 
+    // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
     #[rudzio::test]
     async fn cli_config_overrides_file_per_key(_ctx: &Test) -> anyhow::Result<()> {
         let dir = tempfile::tempdir()?;

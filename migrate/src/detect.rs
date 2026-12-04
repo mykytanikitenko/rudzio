@@ -59,6 +59,7 @@ impl TestKind {
     #[inline]
     #[must_use]
     // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     pub const fn needs_compat_warning(self) -> Option<&'static str> {
         match self {
             Self::Actix => Some(
@@ -100,6 +101,7 @@ pub fn as_test_context(attr: &Attribute) -> Option<syn::Path> {
     }
     let Meta::List(list) = &attr.meta else {
         return None;
+        // TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
     };
     // TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
     if let Ok(path) = list.parse_args::<syn::Path>() {
@@ -128,6 +130,7 @@ pub fn classify_test_attr(attr: &Attribute) -> Option<Detected> {
         "futures_test::test" | "::futures_test::test" => TestKind::FuturesTest,
         _ => return None,
     };
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     Some(Detected {
         kind,
         // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
@@ -137,9 +140,12 @@ pub fn classify_test_attr(attr: &Attribute) -> Option<Detected> {
 
 /// Tokio-specific helper: parse the attribute's nested-meta args to
 /// pick `flavor = ...` and capture extras like `worker_threads` and
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
 /// `start_paused` for the warning channel.
 fn classify_tokio_attr(attr: &Attribute) -> Detected {
     let mut kind = TestKind::TokioDefault;
+    // TODO(lint/no-to-string): owned-string conversion via `list.tokens.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut extras = Vec::new();
 
@@ -148,7 +154,9 @@ fn classify_tokio_attr(attr: &Attribute) -> Detected {
         // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         let tokens = list.tokens.to_string();
         if tokens.contains("\"multi_thread\"") {
+            // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
             kind = TestKind::TokioMulti;
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         } else if tokens.contains("\"current_thread\"") {
             kind = TestKind::TokioCurrent;
         } else {
@@ -157,14 +165,18 @@ fn classify_tokio_attr(attr: &Attribute) -> Detected {
         // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
         let _unused = attr.parse_nested_meta(|meta| {
             // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
+            // TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
             let name = meta.path.get_ident().map(ToString::to_string);
             match name.as_deref() {
+                // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("worker_threads = {}", lit_to_string(&parsed))`; use a memory-mapped, reused-buffer, or borrowed alternative
                 Some("flavor") => {
                     let _unused = meta
                         .value()
                         .and_then(syn::parse::ParseBuffer::parse::<syn::LitStr>);
+                    // TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
                 }
                 Some("worker_threads") => {
+                    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("start_paused = {}", lit_to_string(&parsed))`; use a memory-mapped, reused-buffer, or borrowed alternative
                     // TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
                     if let Ok(parsed) = meta.value().and_then(syn::parse::ParseBuffer::parse::<Lit>)
                     {
@@ -234,8 +246,13 @@ pub fn is_rstest_attr(attr: &Attribute) -> bool {
 }
 
 /// Returns `true` if the attribute is `#[should_panic]` /
+// TODO(lint/no-to-string): owned-string conversion via `boolean.value.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+// TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
 /// `#[should_panic(expected = ...)]`.
+// TODO(lint/no-to-string): owned-string conversion via `int.base10_digits().to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+// TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
 #[inline]
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("\"{}\"", string.value())`; use a memory-mapped, reused-buffer, or borrowed alternative
 #[must_use]
 pub fn is_should_panic_attr(attr: &Attribute) -> bool {
     path_to_string(attr.path()) == "should_panic"
@@ -246,6 +263,8 @@ pub fn is_should_panic_attr(attr: &Attribute) -> bool {
 #[must_use]
 pub fn lit_to_string(lit: &Lit) -> String {
     match lit {
+        // TODO(lint/no-to-string): owned-string conversion via `quote::ToTokens::to_token_stream(other).to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         // TODO(lint/no-to-string): owned-string conversion via `boolean.value.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
         // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         Lit::Bool(boolean) => boolean.value.to_string(),
@@ -254,6 +273,7 @@ pub fn lit_to_string(lit: &Lit) -> String {
         Lit::Int(int) => int.base10_digits().to_owned(),
         // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("\"{}\"", string.value())`; use a memory-mapped, reused-buffer, or borrowed alternative
         Lit::Str(string) => format!("\"{}\"", string.value()),
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         // Every non-Bool/Int/Str variant — and any future-added one,
         // since syn's `Lit` is `#[non_exhaustive]` — falls through to
         // the verbatim token-stream rendering.
@@ -262,6 +282,8 @@ pub fn lit_to_string(lit: &Lit) -> String {
         | Lit::CStr(_)
         | Lit::Char(_)
         | Lit::Float(_)
+        // TODO(lint/no-to-string): owned-string conversion via `seg.ident.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         | Lit::Verbatim(_))
         // TODO(lint/no-to-string): owned-string conversion via `quote::ToTokens::to_token_stream(other).to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
         // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.

@@ -32,12 +32,15 @@
 
 use std::env;
 // TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::fs;
 // TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use cargo_rudzio_test_helpers::ANYHOW_VERSION;
 use cargo_rudzio_test_helpers::{IsolatedCargoSuite, IsolatedCargoTest};
 // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
@@ -77,7 +80,9 @@ mod tests {\n\
         anyhow::ensure!(4 + 4 == 8);\n\
         Ok(())\n\
     }\n\
+// TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
 }\n";
+// TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
 
 /// Repo root = parent of `cargo-rudzio/` (the rudzio workspace).
 // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
@@ -88,6 +93,7 @@ fn repo_root() -> &'static Path {
         .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")))
 }
 
+// TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
 /// Cargo home that already holds cargo-rudzio's full dependency graph
 /// (`toml_edit`, `cargo_metadata`, clap, …). `cargo run -p cargo-rudzio`
 /// must build against a home with the complete graph; the per-test
@@ -101,7 +107,9 @@ fn cargo_home_with_full_graph() -> PathBuf {
 }
 
 /// Drive `cargo run -p cargo-rudzio -- test <args>` from the repo root with
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 /// a FRESH build.
+// TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
 fn run_cargo_rudzio_fresh(
     cargo_home: &Path,
     cargo_target_dir: &Path,
@@ -128,6 +136,7 @@ fn run_cargo_rudzio_fresh(
         .env(
             "CARGO_NET_OFFLINE",
             cargo_rudzio_test_helpers::CARGO_NET_OFFLINE,
+        // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
         )
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -154,6 +163,7 @@ fn write_workspace_manifest(root: &Path, members: &[&str]) -> io::Result<()> {
              [workspace.dependencies]\n\
              rudzio = {{ path = \"{rudzio}\", features = [\"runtime-tokio-multi-thread\", \"common\"] }}\n\
              anyhow = \"={ANYHOW_VERSION}\"\n",
+            // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
             rudzio = rudzio_root.display(),
         ),
     )
@@ -181,6 +191,7 @@ fn write_modera_manifest(modera_dir: &Path) -> io::Result<()> {
          [[test]]\n\
          name = \"main\"\n\
          path = \"tests/main.rs\"\n\
+         // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
          harness = false\n\
          \n\
          [dev-dependencies]\n\
@@ -199,6 +210,7 @@ fn write_modera_crate(workspace: &Path, modera_dir: &Path) -> io::Result<()> {
     fs::create_dir_all(&tests)?;
     write_workspace_manifest(workspace, &["modera"])?;
     write_modera_manifest(modera_dir)?;
+    // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
     fs::write(src.join("main.rs"), "fn main() {}\n")?;
     fs::write(tests.join("main.rs"), MAIN_SHIM_SRC)?;
     fs::write(tests.join("cli.rs"), CLI_TEST_SRC)?;
@@ -229,6 +241,7 @@ fn write_standalone_modera_manifest(modera_dir: &Path, rudzio_root: &Path) -> io
              [[test]]\n\
              name = \"main\"\n\
              path = \"tests/main.rs\"\n\
+             // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
              harness = false\n\
              \n\
              [dev-dependencies]\n\

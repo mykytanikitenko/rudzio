@@ -17,12 +17,15 @@
 use std::collections::BTreeSet;
 use std::env;
 // TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::fs;
 // TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
 use std::path::Path;
 use std::process::{Command, Output};
 
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use cargo_rudzio_test_helpers::ANYHOW_VERSION;
 use cargo_rudzio_test_helpers::{IsolatedCargoSuite, IsolatedCargoTest};
 // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
@@ -289,14 +292,17 @@ struct CargoEnv<'paths> {
     tempdir: &'paths Path,
 }
 
+// TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
 /// Repo root = parent of `cargo-rudzio/`. The fixture's `rudzio`
 /// workspace dependency points here so it builds against the code under
 /// test.
 // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
 fn rudzio_source_root() -> Option<&'static Path> {
     Path::new(env!("CARGO_MANIFEST_DIR")).parent()
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 }
 
+// TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 /// Materialise a workspace-root `Cargo.toml` with the given `members`
 /// array (already TOML-serialised) and the shared `[workspace.dependencies]`.
 // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
@@ -317,6 +323,7 @@ fn write_workspace(root: &Path, members: &str) -> io::Result<()> {
 /// sections inserted between `[lib]` and `[dev-dependencies]` (features,
 /// normal deps, target-cfg deps, build-deps, etc.).
 fn manifest(name: &str, sections: &str) -> String {
+    // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
     format!(
         "[package]\nname = \"{name}\"\nversion = \"0.1.0\"\nedition = \"2024\"\npublish = false\n\n[lib]\nname = \"{name}\"\npath = \"src/lib.rs\"\n\n{sections}[dev-dependencies]\nrudzio = {{ workspace = true }}\nanyhow = {{ workspace = true }}\n"
     )
@@ -337,6 +344,7 @@ fn write_member(root: &Path, rel: &str, manifest: &str, lib_rs: &str) -> io::Res
 fn run(cargo: &CargoEnv<'_>, root: &Path, extra: &[&str]) -> anyhow::Result<Output> {
     Ok(
         Command::new(cargo_rudzio_test_helpers::assert_fresh_binary(env!(
+            // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
             "CARGO_BIN_EXE_cargo-rudzio"
         ))?)
         .arg("test")
@@ -357,11 +365,15 @@ fn run(cargo: &CargoEnv<'_>, root: &Path, extra: &[&str]) -> anyhow::Result<Outp
     )
 }
 
+// TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
 /// Parse the leaf names (after the last `::`) of every `[OK] <name> ...`
+// TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
 /// line, excluding suite `setup` / `teardown` hooks.
 fn passed_leaf_names(stdout: &str) -> BTreeSet<String> {
     let mut leaves = BTreeSet::new();
     for line in stdout.lines() {
+        // TODO(lint/no-to-string): owned-string conversion via `leaf.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         let Some(rest) = line.strip_prefix("[OK] ") else {
             continue;
         };
@@ -379,6 +391,7 @@ fn passed_leaf_names(stdout: &str) -> BTreeSet<String> {
     leaves
 }
 
+// TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
 /// Parse `N` from the `test result: ok. N passed; ...` summary line.
 fn passed_count(stdout: &str) -> Option<usize> {
     for line in stdout.lines() {
@@ -398,6 +411,8 @@ fn passed_count(stdout: &str) -> Option<usize> {
     None
 }
 
+// TODO(lint/no-to-string): owned-string conversion via `(*name).to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+// TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
 /// Assert the run exited 0, the passed leaf set equals `expected`
 /// exactly, and the summary `N passed` equals `expected.len()`. On any
 /// mismatch, print full stdout and stderr.
@@ -422,6 +437,7 @@ fn assert_exact_passes(output: &Output, expected: &[&str]) -> anyhow::Result<()>
         anyhow::anyhow!("no `test result: ok. N passed` summary found\n{context}")
     })?;
     anyhow::ensure!(
+        // TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
         count == expected.len(),
         "pass count {count} != expected {} ({expected_set:?})\n{context}",
         expected.len(),

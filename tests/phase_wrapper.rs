@@ -47,6 +47,7 @@ use rudzio::runtime::futures::ThreadPool;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 use rudzio::runtime::monoio;
 // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::{CurrentThread, Local, Multithread};
 use rudzio::runtime::{async_std, compio, embassy, smol};
 use rudzio::suite::{PhaseOutcome, drive_per_test_spawn, run_phase_with_timeout_and_cancel};
@@ -83,6 +84,7 @@ mod phase_wrapper_tests {
     #[rudzio::test]
     async fn drive_per_test_spawn_cooperative_timeout(ctx: &Test) -> anyhow::Result<()> {
         let (abort_handle, _abort_reg) = AbortHandle::new_pair();
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         let phase_token = CancellationToken::new();
         // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         let phase_token_for_join = phase_token.clone();
@@ -111,6 +113,7 @@ mod phase_wrapper_tests {
     /// abort handle is never fired; cancelling it post-completion is a
     /// no-op.
     #[rudzio::test]
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     async fn drive_per_test_spawn_completed_body(ctx: &Test) -> anyhow::Result<()> {
         let (abort_handle, _abort_reg) = AbortHandle::new_pair();
         // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
@@ -144,6 +147,7 @@ mod phase_wrapper_tests {
     /// `is_aborted() == true`. The synthetic `join_fut` is plain
     /// `pending()` — observationally equivalent to a real spawned body
     /// that ignores both `phase_token` and `abort_handle`.
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     #[rudzio::test]
     async fn drive_per_test_spawn_hung_fires_abort_handle(ctx: &Test) -> anyhow::Result<()> {
         let (abort_handle, _abort_reg) = AbortHandle::new_pair();
@@ -210,6 +214,7 @@ mod phase_wrapper_tests {
     /// timer, no grace, just plain await. Confirms the driver doesn't
     /// short-circuit when timeouts are unconfigured.
     #[rudzio::test]
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     async fn drive_per_test_spawn_no_budget_awaits_to_completion(ctx: &Test) -> anyhow::Result<()> {
         let (abort_handle, _abort_reg) = AbortHandle::new_pair();
         let join_fut = async {
@@ -241,6 +246,7 @@ mod phase_wrapper_tests {
     /// happen via the budget-expiry path (there's no grace window
     /// nor any cancel input). The abort handle assertion proves the
     /// driver fired its escape valve. No wall-clock bound is
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     /// asserted — the "doesn't wait for body" guarantee is implicit
     /// in `pending()` never resolving.
     #[rudzio::test]
@@ -278,8 +284,10 @@ mod phase_wrapper_tests {
     ///
     /// **Deterministic shape:** the phase token is cancelled BEFORE
     /// the driver is awaited. The driver's first poll observes the
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     /// already-cancelled token and resolves to `Cancelled`. No
     /// sleep-based race against the timeout, no wall-clock
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     /// dependency.
     #[rudzio::test]
     async fn drive_per_test_spawn_parent_cancellation(ctx: &Test) -> anyhow::Result<()> {
@@ -418,6 +426,7 @@ mod phase_wrapper_tests {
     /// AND the wrapper cancels the phase token (so cooperative phase
     /// futures see the cancellation on their next poll).
     ///
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     /// Body uses `std::future::pending()` so the budget-expiry path
     /// is the only way the wrapper can resolve. A sleep-based body
     /// would race the timeout under saturated CPU contention.
@@ -453,6 +462,8 @@ mod phase_wrapper_tests {
     /// The unwind is triggered via [`resume_unwind`] (a function call
     /// with a `Box<String>` payload) rather than the `panic!` macro.
     /// `panic_payload_message` downcasts to `&'static str` then `String`,
+    // TODO(lint/no-to-string): owned-string conversion via `"boom_in_phase".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     /// so a `Box::<String>::new(...)` payload round-trips identically.
     /// Calling the macro would trip `clippy::panic`, and the project
     /// policy forbids site-local `#[expect(clippy::panic, ...)]` outside

@@ -10,6 +10,7 @@
 use std::error::Error as StdError;
 use std::fmt;
 // TODO(lint/no-std-io): forbidden `use std::io::{self, BufRead, Write};`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
+// TODO(lint/no-std-io): forbidden `use std::io::{self, BufRead, Write};`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io::{self, BufRead, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -20,6 +21,7 @@ use rudzio::common::context::{Suite, Test};
 use rudzio::runtime::futures::ThreadPool;
 #[cfg(all(any(test, rudzio_test), any(target_os = "linux", target_os = "macos"),))]
 use rudzio::runtime::monoio;
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 #[cfg(any(test, rudzio_test))]
 // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::{CurrentThread, Local, Multithread};
@@ -69,6 +71,7 @@ manual work; review every diff.
 pub enum Failure {
     /// `git status --porcelain` reported staged, unstaged, or
     /// untracked changes.
+    // TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
     DirtyTree,
     /// Underlying I/O error while invoking `git` or reading stdin.
     // TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
@@ -76,6 +79,7 @@ pub enum Failure {
     /// `git rev-parse --show-toplevel` failed for the target path.
     NotAGitRepo(PathBuf),
     /// The user did not type the acknowledgement phrase verbatim.
+    // TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
     WrongAcknowledgement,
 }
 
@@ -92,8 +96,10 @@ impl fmt::Display for Failure {
             Self::WrongAcknowledgement => f.write_str("acknowledgement did not match"),
         }
     }
+    // TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 }
 
+// TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 impl StdError for Failure {}
 
 // TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
@@ -107,6 +113,7 @@ impl From<io::Error> for Failure {
 
 /// Find the git repo root for `path`.
 ///
+// TODO(lint/shared-error-types): error type `Failure` is returned by 3 functions; give each function its own error type and wrap shared causes as variants
 /// # Errors
 ///
 /// Returns [`Failure::NotAGitRepo`] when `git rev-parse --show-toplevel`
@@ -116,6 +123,8 @@ impl From<io::Error> for Failure {
 // TODO(lint/shared-error-types): error type `Failure` is returned by 3 functions; give each function its own error type and wrap shared causes as variants
 pub fn git_root(path: &Path) -> Result<PathBuf, Failure> {
     let output = Command::new("git")
+        // TODO(lint/no-to-string): owned-string conversion via `String::from_utf8_lossy(&output.stdout).trim().to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         .arg("-C")
         .arg(path)
         .args(["rev-parse", "--show-toplevel"])
@@ -132,6 +141,7 @@ pub fn git_root(path: &Path) -> Result<PathBuf, Failure> {
     Ok(PathBuf::from(trimmed))
 }
 
+// TODO(lint/shared-error-types): error type `Failure` is returned by 3 functions; give each function its own error type and wrap shared causes as variants
 /// Block reading stdin until the user types (or pipes) a line matching
 /// [`ACK_PHRASE`] verbatim.
 ///
@@ -143,6 +153,7 @@ pub fn git_root(path: &Path) -> Result<PathBuf, Failure> {
 #[inline]
 // TODO(lint/shared-error-types): error type `Failure` is returned by 3 functions; give each function its own error type and wrap shared causes as variants
 pub fn require_acknowledgement<R, W>(mut reader: R, mut writer: W) -> Result<(), Failure>
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `String::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
 where
     R: BufRead,
     W: Write,
@@ -165,6 +176,7 @@ where
     } else {
         Err(Failure::WrongAcknowledgement)
     }
+    // TODO(lint/shared-error-types): error type `Failure` is returned by 3 functions; give each function its own error type and wrap shared causes as variants
 }
 
 /// Returns `Ok(())` if the working tree at `repo_root` has no staged,
@@ -183,6 +195,7 @@ pub fn require_clean_tree(repo_root: &Path) -> Result<(), Failure> {
         .arg(repo_root)
         .args(["status", "--porcelain"])
         .output()?;
+    // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
     if !output.status.success() {
         return Err(Failure::DirtyTree);
     }
@@ -203,12 +216,14 @@ fn strip_one_newline(input: &str) -> &str {
 }
 
 #[rudzio::suite([
+    // TODO(lint/no-std-io): forbidden `use std::io::Cursor;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
     (runtime = Multithread::new, suite = Suite, test = Test),
     (runtime = CurrentThread::new, suite = Suite, test = Test),
     (runtime = Local::new, suite = Suite, test = Test),
     (runtime = compio::Runtime::new, suite = Suite, test = Test),
     (runtime = embassy::Runtime::new, suite = Suite, test = Test),
     (runtime = ThreadPool::new, suite = Suite, test = Test),
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{ACK_PHRASE}\r\n")`; use a memory-mapped, reused-buffer, or borrowed alternative
     (runtime = async_std::Runtime::new, suite = Suite, test = Test),
     (runtime = smol::Runtime::new, suite = Suite, test = Test),
     #[cfg(any(target_os = "linux", target_os = "macos"))]
@@ -233,6 +248,7 @@ mod tests {
 
     #[rudzio::test]
     async fn ack_phrase_reject_on_empty_stdin(_ctx: &Test) -> anyhow::Result<()> {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `b"I am not an idiot and understand what I am doing in most cases at least\n".to_vec`; use a memory-mapped, reused-buffer, or borrowed alternative
         let mut input = Cursor::new(Vec::<u8>::new());
         let mut output = Vec::<u8>::new();
         anyhow::ensure!(
@@ -248,6 +264,7 @@ mod tests {
     #[rudzio::test]
     async fn ack_phrase_reject_when_corrected(_ctx: &Test) -> anyhow::Result<()> {
         let mut input = Cursor::new(
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{ACK_PHRASE}\n")`; use a memory-mapped, reused-buffer, or borrowed alternative
             // TODO(lint/no-implicit-alloc): implicit heap allocation via `b"I am not an idiot and understand what I am doing in most cases at least\n".to_vec`; use a memory-mapped, reused-buffer, or borrowed alternative
             b"I am not an idiot and understand what I am doing in most cases at least\n".to_vec(),
         );

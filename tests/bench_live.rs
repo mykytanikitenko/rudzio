@@ -17,6 +17,7 @@
 
 use std::env::temp_dir;
 // TODO(lint/no-std-fs): forbidden `use std::fs::{self, File, OpenOptions};`; use `compio::fs` instead
+// TODO(lint/no-std-fs): forbidden `use std::fs::{self, File, OpenOptions};`; use `compio::fs` instead
 use std::fs::{self, File, OpenOptions};
 use std::mem::take;
 use std::path::PathBuf;
@@ -44,6 +45,7 @@ use rudzio::runtime::embassy;
 use rudzio::runtime::futures::ThreadPool;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 use rudzio::runtime::monoio;
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::smol;
 // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::{CurrentThread, Local, Multithread};
@@ -448,7 +450,9 @@ struct Vt100 {
 impl Vt100 {
     /// Advance the cursor down one row. If we were already on the
     /// bottom row, evict the topmost row into `scrollback` and shift
+    // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
     /// the rest up, leaving an empty new bottom row.
+    // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
     fn advance_row(&mut self) {
         // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
         if self.cur_row.saturating_add(1) < self.height {
@@ -469,10 +473,13 @@ impl Vt100 {
     /// Handle a parsed CSI sequence (`ESC [ params final_byte`).
     /// Implements the few escapes the drawer actually emits: `A`
     /// (cursor up) and `J` (erase-in-display from cursor onward).
+    // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
     /// Other final bytes (SGR `m`, etc.) are ignored.
+    // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
     fn csi(&mut self, params: &str, final_byte: char) {
         match final_byte {
             'A' => {
+                // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
                 // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
                 let count = params.parse::<usize>().unwrap_or(1).max(1);
                 // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
@@ -483,6 +490,7 @@ impl Vt100 {
                 let mode = params.parse::<u32>().unwrap_or(0);
                 if mode == 0 {
                     let Some(row) = self.rows.get_mut(self.cur_row) else {
+                        // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
                         return;
                     };
                     let row_chars = row.chars().count();
@@ -501,12 +509,14 @@ impl Vt100 {
     }
 
     /// Feed a byte slice to the emulator. Parses CSI sequences,
+    // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
     /// advances the cursor on `\n`/`\r`, and writes printable chars.
     /// Returns an error if `bytes` is not valid UTF-8.
     fn feed(&mut self, bytes: &[u8]) -> anyhow::Result<()> {
         let text = str::from_utf8(bytes)?;
         let mut chars = text.chars().peekable();
         while let Some(ch) = chars.next() {
+            // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
             if ch == '\x1b' {
                 if chars.peek() == Some(&'[') {
                     // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
@@ -536,6 +546,7 @@ impl Vt100 {
                 self.cur_col = 0;
                 continue;
             }
+            // TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
             if ch == '\r' {
                 self.cur_col = 0;
                 continue;
@@ -574,6 +585,7 @@ impl Vt100 {
             for _ in row_chars..self.cur_col {
                 row.push(' ');
             }
+            // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
             row.push(ch);
         } else {
             let mut rebuilt = String::new();
@@ -604,6 +616,7 @@ fn fake_bench_report(samples: usize) -> Report {
         .map(Duration::from_micros)
         .collect();
     Report::new(
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         Vec::new(),
         samples,
         0,
@@ -627,12 +640,19 @@ fn fake_bench_state(snapshot: ProgressSnapshot) -> TestState {
             "tokio::Multithread",
             started_at,
             "demo",
+            // TODO(lint/index-panics): Indexing `histogram[3]` panics on out-of-bounds access. Use `.get()` and handle the `Option`, or check bounds before indexing.
             thread::current().id(),
+            // TODO(lint/index-panics): Indexing `histogram[7]` panics on out-of-bounds access. Use `.get()` and handle the `Option`, or check bounds before indexing.
         ),
+        // TODO(lint/index-panics): Indexing `histogram[11]` panics on out-of-bounds access. Use `.get()` and handle the `Option`, or check bounds before indexing.
         TestStateBuffers::empty(),
+        // TODO(lint/index-panics): Indexing `histogram[15]` panics on out-of-bounds access. Use `.get()` and handle the `Option`, or check bounds before indexing.
         TestStateKind::Bench {
+            // TODO(lint/index-panics): Indexing `histogram[19]` panics on out-of-bounds access. Use `.get()` and handle the `Option`, or check bounds before indexing.
             snapshot: Box::new(snapshot),
+            // TODO(lint/index-panics): Indexing `histogram[23]` panics on out-of-bounds access. Use `.get()` and handle the `Option`, or check bounds before indexing.
         },
+        // TODO(lint/index-panics): Indexing `histogram[27]` panics on out-of-bounds access. Use `.get()` and handle the `Option`, or check bounds before indexing.
     )
 }
 
@@ -676,6 +696,7 @@ fn strip_ansi(input: &str) -> String {
     let mut chars = input.chars();
     while let Some(ch) = chars.next() {
         if ch != '\x1b' {
+            // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
             out.push(ch);
             continue;
         }

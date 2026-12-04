@@ -28,10 +28,12 @@
 /// Module wrapping the fingerprint so `include!`-ing this file never
 /// collides with the including crate's own `use` statements or item names.
 // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
+// TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
 #[expect(
     clippy::inline_modules,
     reason = "shared via `include!` into `build.rs` and `cargo-rudzio-test-helpers`; the module wrapper namespaces items so they never collide with each including crate's own names"
 )]
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
 pub mod source_fingerprint {
     // TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
     use std::fs;
@@ -64,6 +66,7 @@ pub mod source_fingerprint {
     /// across the two include sites. Returns [`UNKNOWN`] when nothing is
     /// readable.
     #[must_use]
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     #[inline]
     pub fn of(manifest_dir: &Path) -> String {
         // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
@@ -81,12 +84,16 @@ pub mod source_fingerprint {
                 continue;
             };
             hash = fold(hash, rel.to_string_lossy().as_bytes());
+            // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
             hash = fold(hash, &[0]);
             hash = fold(hash, &content);
             hash = fold(hash, &[0]);
             // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
+            // TODO(lint/no-to-string): owned-string conversion via `UNKNOWN.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             counted = counted.saturating_add(1);
         }
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{hash:016x}")`; use a memory-mapped, reused-buffer, or borrowed alternative
 
         if counted == 0 {
             // TODO(lint/no-to-string): owned-string conversion via `UNKNOWN.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
@@ -94,6 +101,7 @@ pub mod source_fingerprint {
             return UNKNOWN.to_owned();
         }
         // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{hash:016x}")`; use a memory-mapped, reused-buffer, or borrowed alternative
+        // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
         format!("{hash:016x}")
     }
 
@@ -115,6 +123,7 @@ pub mod source_fingerprint {
         let full = root.join(rel);
         if full.is_file() {
             out.push(rel.to_path_buf());
+            // TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
             return;
         }
         if !full.is_dir() {

@@ -78,6 +78,7 @@ where
         cancel: &CancellationToken,
     ) -> Result<Option<&'stream [AccountBalance]>, Self::Error> {
         // TODO(lint/let-else-fallback): let-else diverts to `return Ok(..)` — the missing/error case is silently converted to success; propagate instead (`?`, `return Err(..)`, `bail!`) or use `ok_or(..)?`
+        // TODO(lint/let-else-fallback): let-else diverts to `return Ok(..)` — the missing/error case is silently converted to success; propagate instead (`?`, `return Err(..)`, `bail!`) or use `ok_or(..)?`
         let Some((client, state)) = self
             .state
             .next_client(self.next, cancel)
@@ -227,6 +228,7 @@ where
                         )
                         .await
                         .map_err(ApplyError::StoreTx)?;
+                // TODO(lint/let-else-fallback): let-else diverts to `return Ok(..)` — the missing/error case is silently converted to success; propagate instead (`?`, `return Err(..)`, `bail!`) or use `ok_or(..)?`
                 }
                 // TODO(lint/let-else-fallback): let-else diverts to `return Ok(..)` — the missing/error case is silently converted to success; propagate instead (`?`, `return Err(..)`, `bail!`) or use `ok_or(..)?`
                 let Some(state) = self
@@ -331,6 +333,7 @@ where
                     .await
                     .map_err(ApplyError::StoreClient)?;
                 Ok(())
+            // TODO(lint/let-else-fallback): let-else diverts to `return Ok(..)` — the missing/error case is silently converted to success; propagate instead (`?`, `return Err(..)`, `bail!`) or use `ok_or(..)?`
             }
             Transaction::Dispute { client, tx } => {
                 // TODO(lint/let-else-fallback): let-else diverts to `return Ok(..)` — the missing/error case is silently converted to success; propagate instead (`?`, `return Err(..)`, `bail!`) or use `ok_or(..)?`
@@ -390,6 +393,7 @@ where
                     )
                     .await
                     .map_err(ApplyError::StoreClient)?;
+                // TODO(lint/let-else-fallback): let-else diverts to `return Ok(..)` — the missing/error case is silently converted to success; propagate instead (`?`, `return Err(..)`, `bail!`) or use `ok_or(..)?`
                 Ok(())
             }
             Transaction::Resolve { client, tx } => {
@@ -449,6 +453,7 @@ where
                         cancel,
                     )
                     .await
+                    // TODO(lint/let-else-fallback): let-else diverts to `return Ok(..)` — the missing/error case is silently converted to success; propagate instead (`?`, `return Err(..)`, `bail!`) or use `ok_or(..)?`
                     .map_err(ApplyError::StoreClient)?;
                 Ok(())
             }

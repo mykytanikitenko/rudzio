@@ -86,6 +86,7 @@ pub struct NotFound {
 }
 
 // TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
+// TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
 impl fmt::Display for NotFound {
     #[inline]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -111,6 +112,7 @@ impl Error for NotFound {}
 #[doc(hidden)]
 #[inline]
 pub fn __resolve_at_runtime(bin_name: &str) -> Result<PathBuf, NotFound> {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "rudzio::bin!(\"{bin_name}\"): failed to read \
     let current = env::current_exe().map_err(|err| NotFound {
         // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "rudzio::bin!(\"{bin_name}\"): failed to read \
         message: format!(
@@ -119,6 +121,7 @@ pub fn __resolve_at_runtime(bin_name: &str) -> Result<PathBuf, NotFound> {
              makes this reliable, so something unusual is going on with the \
              process environment."
         ),
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "rudzio::bin!(\"{bin_name}\"): the current exe `{}` has no \
     })?;
     let deps_dir = current.parent().ok_or_else(|| NotFound {
         // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "rudzio::bin!(\"{bin_name}\"): the current exe `{}` has no \
@@ -126,7 +129,7 @@ pub fn __resolve_at_runtime(bin_name: &str) -> Result<PathBuf, NotFound> {
             "rudzio::bin!(\"{bin_name}\"): the current exe `{}` has no \
              parent directory, so the runtime fallback can't locate a \
              `target/<profile>/` to search.",
-            current.display()
+            current.display() // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "rudzio::bin!(\"{bin_name}\"): the deps directory `{}` has no \
         ),
     })?;
     let profile_dir = deps_dir.parent().ok_or_else(|| NotFound {
@@ -135,6 +138,7 @@ pub fn __resolve_at_runtime(bin_name: &str) -> Result<PathBuf, NotFound> {
             "rudzio::bin!(\"{bin_name}\"): the deps directory `{}` has no \
              parent, so the runtime fallback can't walk up to a \
              `target/<profile>/` to search.",
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{bin_name}.exe")`; use a memory-mapped, reused-buffer, or borrowed alternative
             deps_dir.display()
         ),
     })?;
@@ -144,6 +148,7 @@ pub fn __resolve_at_runtime(bin_name: &str) -> Result<PathBuf, NotFound> {
     } else {
         OsString::from(bin_name)
     };
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "rudzio::bin!(\"{bin_name}\"): no binary at `{}`. \
     let candidate = profile_dir.join(&file_name);
     if candidate.exists() {
         return Ok(candidate);

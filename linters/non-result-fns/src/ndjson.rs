@@ -44,7 +44,9 @@ pub struct Site<'a> {
 
 /// Convert one site to a finding.
 // TODO(lint/shared-error-types): error type `NdjsonError` is returned by 7 functions; give each function its own error type and wrap shared causes as variants
+// TODO(lint/shared-error-types): error type `NdjsonError` is returned by 7 functions; give each function its own error type and wrap shared causes as variants
 pub fn to_finding(site: &Site<'_>) -> Result<Finding, NdjsonError> {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "non-Result fn `{}` -> {} has {} hazard op(s) (unwrap={} expect={} silencing={} arith={} index={} panic={} cast={} masking-arith={}) — return Result and propagate, or justify in allowlist.toml",
     let h = site.hazards;
     // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "non-Result fn `{}` -> {} has {} hazard op(s) (unwrap={} expect={} silencing={} arith={} index={} panic={} cast={} masking-arith={}) — return Result and propagate, or justify in allowlist.toml",
     let message = format!(

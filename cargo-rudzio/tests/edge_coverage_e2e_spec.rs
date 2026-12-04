@@ -54,6 +54,8 @@ use std::env;
 use std::ffi::OsString;
 use std::fmt::Write as _;
 // TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::fs;
 // TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
@@ -64,6 +66,7 @@ use std::time::SystemTime;
 use anyhow::Context as _;
 use cargo_rudzio_test_helpers::ANYHOW_VERSION;
 use cargo_rudzio_test_helpers::{
+    // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
     IsolatedCargoSuite, IsolatedCargoTest, current_git_head, repo_root,
 };
 // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
@@ -79,6 +82,7 @@ fn rudzio_git_url() -> anyhow::Result<String> {
     Ok(format!("file://{}", repo_root()?.display()))
 }
 
+// TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
 /// Resolve the ambient cargo home holding cargo-rudzio's full dep graph
 /// (used for the `cargo run -p cargo-rudzio` fresh build).
 fn cargo_home_with_full_graph() -> PathBuf {
@@ -97,6 +101,7 @@ fn cargo_home_with_full_graph() -> PathBuf {
 /// there falls back to the rustup default toolchain — which, on a host with
 /// multiple toolchains, can have a DIFFERENT LLVM than the repo-pinned one
 /// used to instrument the build, producing a raw-profile version mismatch.
+// TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 /// Pinning `RUSTUP_TOOLCHAIN` to the repo's channel keeps the instrumenting
 /// compiler and the merge step on the same LLVM.
 fn repo_toolchain() -> anyhow::Result<Option<String>> {
@@ -113,10 +118,13 @@ fn repo_toolchain() -> anyhow::Result<Option<String>> {
     }))
 }
 
+// TODO(lint/no-to-string): owned-string conversion via `"RUSTUP_TOOLCHAIN".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+// TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
 /// `RUSTUP_TOOLCHAIN` env entries pinning the repo toolchain, so every
 /// spawned `cargo` (instrument + merge + clean) resolves the same LLVM.
 fn toolchain_envs() -> anyhow::Result<impl Iterator<Item = (String, String)>> {
     Ok(repo_toolchain()?
+        // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
         .into_iter()
         // TODO(lint/no-to-string): owned-string conversion via `"RUSTUP_TOOLCHAIN".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
         // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
@@ -162,14 +170,19 @@ fn llvm_cov_show_env(
 /// metacharacters are present); the raw bytes are preserved so the
 /// unit-separator argument delimiter inside `__CARGO_LLVM_COV_RUSTC_WRAPPER_RUSTFLAGS`
 /// survives the round-trip.
+// TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
 fn parse_show_env(stdout: &[u8]) -> anyhow::Result<Vec<(String, String)>> {
     let text = String::from_utf8_lossy(stdout);
     let mut assignments = Vec::new();
     for raw_line in text.lines() {
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         let line = raw_line.trim_end_matches('\r').trim();
         if line.is_empty() {
             continue;
         }
+        // TODO(lint/no-to-string): owned-string conversion via `unquoted.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-to-string): owned-string conversion via `name.trim().to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         let stripped = line.strip_prefix("export ").unwrap_or(line);
         let (name, value) = stripped
@@ -187,6 +200,7 @@ fn parse_show_env(stdout: &[u8]) -> anyhow::Result<Vec<(String, String)>> {
     }
     Ok(assignments)
 }
+// TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
 
 /// Drive `cargo run -p cargo-rudzio -- test` from the repo root against
 /// `workspace` with the coverage env applied, an optional `-p` package
@@ -256,6 +270,7 @@ fn run_llvm_cov_report(
             cargo_rudzio_test_helpers::CARGO_NET_OFFLINE,
         )
         .env("NO_COLOR", "1")
+        // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
         .envs(toolchain_envs()?)
         .envs(
             coverage_env
@@ -264,6 +279,7 @@ fn run_llvm_cov_report(
         )
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
+        // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
         .output()
         .map_err(anyhow::Error::from)
 }
@@ -282,6 +298,7 @@ fn count_new_profraw(cargo_target_dir: &Path, since: SystemTime) -> io::Result<u
             // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
             count = count.saturating_add(1);
         }
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     }
     Ok(count)
 }
@@ -293,6 +310,8 @@ fn parse_report_coverage(report_json: &str) -> anyhow::Result<Vec<(String, u64)>
     let files = report
         .pointer("/data/0/files")
         .and_then(serde_json::Value::as_array)
+        // TODO(lint/no-to-string): owned-string conversion via `filename.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         .ok_or_else(|| {
             anyhow::anyhow!("unexpected `--json` shape (no /data/0/files array): {report_json}")
         })?;
@@ -528,6 +547,8 @@ fn lib_source(name: &str) -> String {
          mod tests {{\n\
          \x20\x20\x20\x20use super::*;\n\
          \x20\x20\x20\x20#[rudzio::test]\n\
+         // TODO(lint/no-to-string): owned-string conversion via `"fn compute() -> u32 { 6 * 7 }\n\nfn main() { println!(\"answer={}\", compute()); }\n"
+         // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
          \x20\x20\x20\x20fn {name}_test(_t: &rudzio::common::context::Test) -> anyhow::Result<()> {{\n\
          \x20\x20\x20\x20\x20\x20\x20\x20anyhow::ensure!({name}_answer() == 42);\n\
          \x20\x20\x20\x20\x20\x20\x20\x20Ok(())\n\
@@ -586,6 +607,7 @@ fn integration_test_source(name: &str) -> String {
     format!(
         "// rudzio_test marker\n\
          #![allow(clippy::tests_outside_test_module)]\n\
+         // TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
          \n\
          use rudzio::common::context::{{Suite, Test}};\n\
          use rudzio::runtime::futures::ThreadPool;\n\
@@ -1338,6 +1360,7 @@ mod tests {
             ctx.cargo_target_dir(),
             &coverage_env,
             &["--summary-only"],
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         )?;
         anyhow::ensure!(
             summary.status.success(),

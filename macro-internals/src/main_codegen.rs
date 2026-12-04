@@ -26,7 +26,9 @@ use syn::ItemFn;
 /// - `input` does not parse as an `ItemFn`.
 #[inline]
 // TODO(lint/shared-error-types): error type `TokenStream` is returned by 6 functions; give each function its own error type and wrap shared causes as variants
+// TODO(lint/shared-error-types): error type `TokenStream` is returned by 6 functions; give each function its own error type and wrap shared causes as variants
 pub fn expand(args: TokenStream, input: TokenStream) -> syn::Result<TokenStream> {
+    // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
     if !args.is_empty() {
         // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         let span = args

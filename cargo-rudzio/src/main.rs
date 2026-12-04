@@ -5,13 +5,17 @@
 //! (`test`), and forward to `rudzio-migrate`.
 
 // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
+// TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
 #![allow(
+// TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     unused_results,
     clippy::needless_pass_by_value,
     reason = "toml_edit's insert/push API routinely returns the previous value; CLI glue does not care about the dropped option"
 )]
 
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
 use std::env;
+// TODO(lint/no-std-io): forbidden `use std::io::{BufReader, Result as IoResult, Write as _, stderr, stdout};`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 // TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
 use std::fs;
 // TODO(lint/no-std-io): forbidden `use std::io::{BufReader, Result as IoResult, Write as _, stderr, stdout};`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
@@ -158,7 +162,9 @@ fn write_stdout(text: &str) {
 
 /// Write `text` to stderr, ignoring any I/O error.
 fn write_stderr(text: &str) {
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     let _io_result: IoResult<()> = stderr().lock().write_all(text.as_bytes());
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `env::args().collect`; use a memory-mapped, reused-buffer, or borrowed alternative
 }
 
 // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
@@ -172,6 +178,7 @@ fn main() -> ExitCode {
             // termination by aborting so the parent observes a
             // signal-killed process instead of a clean exit 1.
             if matches!(
+                // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("cargo-rudzio: {err:#}\n")`; use a memory-mapped, reused-buffer, or borrowed alternative
                 err.downcast_ref::<RunnerExitError>(),
                 Some(RunnerExitError::SignalTerminated)
             ) {
@@ -179,6 +186,7 @@ fn main() -> ExitCode {
             }
             // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("cargo-rudzio: {err:#}\n")`; use a memory-mapped, reused-buffer, or borrowed alternative
             write_stderr(&format!("cargo-rudzio: {err:#}\n"));
+            // TODO(lint/shared-error-types): error type `ExitCode` is returned by 6 functions; give each function its own error type and wrap shared causes as variants
             ExitCode::from(1)
         }
     }
@@ -186,8 +194,10 @@ fn main() -> ExitCode {
 
 /// Match the user-supplied argv against the command grammar and dispatch to one of the per-subcommand handlers.
 // TODO(lint/shared-error-types): error type `ExitCode` is returned by 6 functions; give each function its own error type and wrap shared causes as variants
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `walker.cloned().collect`; use a memory-mapped, reused-buffer, or borrowed alternative
 fn dispatch(argv: &[String]) -> Result<ExitCode> {
     let mut walker = argv.iter().skip(1);
+    // TODO(lint/hand-written-fallback): hand-rolled `None` fallback silently substitutes a value where the missing case must propagate as a typed error (return `Err`, `bail!`, or use `?`)
     let first = walker.next().map(String::as_str);
     let subcommand = match first {
         Some("rudzio") => walker.next().map(String::as_str),
@@ -196,10 +206,12 @@ fn dispatch(argv: &[String]) -> Result<ExitCode> {
     // TODO(lint/no-implicit-alloc): implicit heap allocation via `walker.cloned().collect`; use a memory-mapped, reused-buffer, or borrowed alternative
     let rest: Vec<String> = walker.cloned().collect();
     match subcommand {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{}\n", build_id::line())`; use a memory-mapped, reused-buffer, or borrowed alternative
         // TODO(lint/hand-written-fallback): hand-rolled `None` fallback silently substitutes a value where the missing case must propagate as a typed error (return `Err`, `bail!`, or use `?`)
         None | Some("help" | "--help" | "-h") => {
             write_stdout(USAGE);
             Ok(ExitCode::SUCCESS)
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "cargo-rudzio {}\n{}\n",
         }
         Some("generate-runner") => run_generate(&rest).map(|()| ExitCode::SUCCESS),
         Some("test") => run_test(&rest),
@@ -208,6 +220,7 @@ fn dispatch(argv: &[String]) -> Result<ExitCode> {
             // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{}\n", build_id::line())`; use a memory-mapped, reused-buffer, or borrowed alternative
             write_stdout(&format!("{}\n", build_id::line()));
             Ok(ExitCode::SUCCESS)
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "cargo-rudzio: unknown subcommand `{cmd}`\n\n{USAGE}"
         }
         Some("--version" | "-V" | "version") => {
             // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "cargo-rudzio {}\n{}\n",
@@ -217,12 +230,15 @@ fn dispatch(argv: &[String]) -> Result<ExitCode> {
                 build_id::line()
             ));
             Ok(ExitCode::SUCCESS)
+            // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
         }
         Some(cmd) => {
             // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "cargo-rudzio: unknown subcommand `{cmd}`\n\n{USAGE}"
             write_stderr(&format!(
+                // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
                 "cargo-rudzio: unknown subcommand `{cmd}`\n\n{USAGE}"
             ));
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "cargo-rudzio: generated aggregator at {}\n",
             Ok(ExitCode::from(2))
         }
     }
@@ -243,9 +259,11 @@ fn run_generate(rest: &[String]) -> Result<()> {
         target.display()
     ));
     Ok(())
+    // TODO(lint/shared-error-types): error type `ExitCode` is returned by 6 functions; give each function its own error type and wrap shared causes as variants
 }
 
 /// Handler for `cargo rudzio test`: generate the aggregator crate,
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("warning: {warning}\n")`; use a memory-mapped, reused-buffer, or borrowed alternative
 /// run ONE `cargo build --workspace --bins
 /// --message-format=json-render-diagnostics`, parse the JSON stream
 /// to find the rudzio-auto-runner artifact path, then direct-exec
@@ -274,6 +292,7 @@ fn run_test(rest: &[String]) -> Result<ExitCode> {
     }
     plan.exclude_packages(&parsed.filters.exclude_packages)?;
     // Bug #3: `--test <name>` filters the per-binary set so unrelated
+    // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
     // (potentially broken) binaries aren't compiled into the aggregator.
     plan.restrict_to_test_binaries(&parsed.filters.include_test_binaries)?;
     emit_diagnostic_warnings(&plan);
@@ -351,6 +370,7 @@ fn run_test(rest: &[String]) -> Result<ExitCode> {
         env::var_os(coverage::COVERAGE_BUILD_DIR_ENV).as_deref(),
         &target,
     )?;
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("failed to spawn cargo with args {argv:?}")`; use a memory-mapped, reused-buffer, or borrowed alternative
     cmd.env("CARGO_TARGET_DIR", &dirs.target_dir);
     if let Some(build_dir) = &dirs.build_dir {
         cmd.env("CARGO_BUILD_BUILD_DIR", build_dir);
@@ -388,8 +408,10 @@ fn run_test(rest: &[String]) -> Result<ExitCode> {
     // Iterating to exhaustion (rather than breaking on first match)
     // keeps the pipe drained so cargo never blocks on a full stdout
     // buffer — critical for large workspaces with many artifacts.
+    // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
     let mut found_runner_path: Option<PathBuf> = None;
     for parsed_msg in Message::parse_stream(reader) {
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         let cargo_msg = parsed_msg.with_context(|| "failed to parse cargo JSON message stream")?;
         if let Message::CompilerArtifact(artifact) = cargo_msg
             && artifact.target.name == "rudzio-auto-runner"
@@ -408,6 +430,7 @@ fn run_test(rest: &[String]) -> Result<ExitCode> {
         .with_context(|| "failed to wait on cargo build subprocess")?;
     if !status.success() {
         // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{}\n", runner_path.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
         return Ok(status.code().map_or_else(
             || ExitCode::from(1),
             // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
@@ -416,6 +439,7 @@ fn run_test(rest: &[String]) -> Result<ExitCode> {
     }
     let runner_path = found_runner_path.ok_or_else(|| {
         anyhow::anyhow!(
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "failed to exec runner at {runner_path}",
             "cargo build succeeded but emitted no `compiler-artifact` JSON message for the \
              rudzio-auto-runner bin; cannot determine the runner path for direct exec"
         )
@@ -508,11 +532,14 @@ fn stamp_build_identity(cmd: &mut Command) {
 ///
 /// Fails loudly when the crate-names variable is missing (a partial coverage
 /// environment), rather than silently building an uninstrumented runner that
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `plan .coverage_remap_prefixes()
 /// would emit no `.profraw`.
+// TODO(lint/shared-error-types): error type `()` is returned by 122 functions; give each function its own error type and wrap shared causes as variants
 fn apply_coverage_build_env(cmd: &mut Command, plan: &generate::Plan) -> Result<()> {
     // A half-set coverage environment (e.g. `eval "$(cargo llvm-cov show-env)"`
     // without `--sh`, which leaves the assignments shell-local) would build an
     // uninstrumented runner that emits no `.profraw`. Fail loudly before
+    // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
     // spawning the inner cargo rather than silently yielding an empty report.
     coverage::validate_wrapper_env()?;
     let existing_names = match env::var(coverage::WRAPPER_CRATE_NAMES_ENV) {
@@ -532,12 +559,14 @@ fn apply_coverage_build_env(cmd: &mut Command, plan: &generate::Plan) -> Result<
         coverage::augment_crate_names(&existing_names, &plan.coverage_crate_names()),
     );
     // TODO(lint/no-implicit-alloc): implicit heap allocation via `plan .coverage_remap_prefixes()
+    // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
     let remap_flags: Vec<String> = plan
         .coverage_remap_prefixes()
         .iter()
         .map(|(from, to)| coverage::remap_prefix_flag(from, to))
         .collect::<Result<_>>()?;
     // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "copying instrumented runner {} -> {} so `cargo llvm-cov report` can collect it",
     let mut rustflags = env::var(coverage::RUSTFLAGS_ENV).unwrap_or_default();
     if !remap_flags.is_empty() {
         if !rustflags.is_empty() {
@@ -553,19 +582,23 @@ fn apply_coverage_build_env(cmd: &mut Command, plan: &generate::Plan) -> Result<
 ///
 /// `cargo llvm-cov report` matches object stems against workspace member
 /// names, and `rudzio_auto_runner` is not one, so the runner is invisible to
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("warning: {warning}\n")`; use a memory-mapped, reused-buffer, or borrowed alternative
 /// it. Copying it next to itself under the first member's `lib`-prefixed
 /// package name makes the collector pick it up without clobbering a
 /// same-named member `[[bin]]`; the binary carries every member's coverage
 /// (it links all bridge rlibs), so one copy suffices.
 // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
 fn expose_runner_for_coverage(runner_path: &Path, plan: &generate::Plan) -> Result<()> {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("warning: {warning}\n")`; use a memory-mapped, reused-buffer, or borrowed alternative
     let member_stem = plan
         .coverage_object_name()
         .ok_or_else(|| anyhow::anyhow!("coverage requested but the plan has no members"))?;
     let exposed = runner_path.with_file_name(&member_stem);
     fs::copy(runner_path, &exposed).with_context(|| {
         // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "copying instrumented runner {} -> {} so `cargo llvm-cov report` can collect it",
+        // TODO(lint/shared-error-types): error type `Plan` is returned by 4 functions; give each function its own error type and wrap shared causes as variants
         format!(
+            // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
             "copying instrumented runner {} -> {} so `cargo llvm-cov report` can collect it",
             runner_path.display(),
             exposed.display(),
@@ -575,31 +608,39 @@ fn expose_runner_for_coverage(runner_path: &Path, plan: &generate::Plan) -> Resu
 }
 
 /// Print warnings from the src-scan diagnostic pass before the
+// TODO(lint/shared-error-types): error type `ExitCode` is returned by 6 functions; give each function its own error type and wrap shared causes as variants
 /// aggregator build kicks off. Warnings are advisory — we don't block
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::with_capacity( rest.len()
 /// the build on them, because silent failure is worse than visible
 /// warnings for the rare false-positive case.
 fn emit_diagnostic_warnings(plan: &generate::Plan) {
     for warning in generate::scan_unbroadened_cfg_test_mods_in_plan(plan) {
         // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("warning: {warning}\n")`; use a memory-mapped, reused-buffer, or borrowed alternative
+        // TODO(lint/no-to-string): owned-string conversion via `"rudzio-migrate".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         write_stderr(&format!("warning: {warning}\n"));
     }
     // Decisions Log [E7]: proc-macro members are skipped during
     // bridge generation; surface a per-member warning so users know
     // their proc-macro test surface is not aggregated.
     for warning in generate::scan_proc_macro_members_in_plan(plan) {
+        // TODO(lint/shared-error-types): error type `Option<PathBuf>` is returned by 3 functions; give each function its own error type and wrap shared causes as variants
         // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("warning: {warning}\n")`; use a memory-mapped, reused-buffer, or borrowed alternative
         write_stderr(&format!("warning: {warning}\n"));
     }
 }
 
+// TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
 /// Resolve the workspace [`generate::Plan`] from the user's `--manifest-path`
 /// (or the current directory when absent).
 // TODO(lint/shared-error-types): error type `Plan` is returned by 4 functions; give each function its own error type and wrap shared causes as variants
 fn resolve_plan(parsed: &ParsedTestArgs) -> Result<generate::Plan> {
     // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
+    // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
     parsed
         .manifest_path
         .as_deref()
+        // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
         .map_or_else(generate::plan_from_cwd, |manifest| {
             generate::plan_from_manifest(manifest, &[])
         })
@@ -623,10 +664,13 @@ fn run_migrate(rest: &[String]) -> Result<ExitCode> {
 
 /// Parse the `--output DIR` / `-o DIR` / `--output=DIR` flag from the args list.
 // TODO(lint/shared-error-types): error type `Option<PathBuf>` is returned by 3 functions; give each function its own error type and wrap shared causes as variants
+// TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 fn parse_output_flag(rest: &[String]) -> Result<Option<PathBuf>> {
     let mut out: Option<PathBuf> = None;
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut idx = 0;
     while let Some(arg) = rest.get(idx) {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         if arg == "--output" || arg == "-o" {
             // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
             let next_idx = idx.saturating_add(1);
@@ -635,6 +679,7 @@ fn parse_output_flag(rest: &[String]) -> Result<Option<PathBuf>> {
                 .ok_or_else(|| anyhow::anyhow!("`{arg}` requires a value"))?;
             out = Some(PathBuf::from(val));
             // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("--config=profile.{name}.panic=\"{value}\"")`; use a memory-mapped, reused-buffer, or borrowed alternative
             idx = idx.saturating_add(2);
         } else if let Some(val) = arg.strip_prefix("--output=") {
             out = Some(PathBuf::from(val));

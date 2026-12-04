@@ -21,6 +21,7 @@ use std::time::Duration;
 /// divisor would surface as an error instead of a silent wrap.
 #[inline]
 // TODO(lint/shared-error-types): error type `String` is returned by 26 functions; give each function its own error type and wrap shared causes as variants
+// TODO(lint/shared-error-types): error type `String` is returned by 26 functions; give each function its own error type and wrap shared causes as variants
 pub fn fmt_duration(dur: Duration) -> anyhow::Result<String> {
     let nanos = dur.as_nanos();
     let (unit, divisor) = if nanos >= 1_000_000_000_u128 {
@@ -29,6 +30,7 @@ pub fn fmt_duration(dur: Duration) -> anyhow::Result<String> {
         ("ms", 10_000_u128)
     } else if nanos >= 1_000_u128 {
         ("\u{b5}s", 10_u128)
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{nanos}.00ns")`; use a memory-mapped, reused-buffer, or borrowed alternative
     } else {
         // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{nanos}.00ns")`; use a memory-mapped, reused-buffer, or borrowed alternative
         return Ok(format!("{nanos}.00ns"));
@@ -40,6 +42,7 @@ pub fn fmt_duration(dur: Duration) -> anyhow::Result<String> {
         .checked_div(100_u128)
         .ok_or_else(|| anyhow::anyhow!("duration division by 100"))?;
     let frac_part = centi
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{int_part}.{frac_part:02}{unit}")`; use a memory-mapped, reused-buffer, or borrowed alternative
         .checked_rem(100_u128)
         .ok_or_else(|| anyhow::anyhow!("duration remainder by 100"))?;
     // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{int_part}.{frac_part:02}{unit}")`; use a memory-mapped, reused-buffer, or borrowed alternative

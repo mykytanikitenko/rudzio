@@ -129,6 +129,7 @@ struct RegisterTestInput {
 
 impl Parse for RegisterTestInput {
     // TODO(lint/shared-error-types): error type `Self` is returned by 17 functions; give each function its own error type and wrap shared causes as variants
+    // TODO(lint/shared-error-types): error type `Self` is returned by 17 functions; give each function its own error type and wrap shared causes as variants
     fn parse(input: ParseStream<'_>) -> syn::Result<Self> {
         let mod_name = parse_named_ident(input, "mod_name")?;
         let source_line = parse_named_u32(input, "source_line")?;
@@ -164,6 +165,7 @@ struct MacroRegistrationSupport {
 /// resolver then computes
 /// `override.map(Duration::from_secs).or(config.<phase>_timeout)`.
 fn attr_timeout_overrides(attr_args: &TestAttrArgs) -> (TokenStream, TokenStream, TokenStream) {
+    // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
     let to_quote = |secs: Option<u64>| -> TokenStream {
         // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         secs.map_or_else(
@@ -300,6 +302,7 @@ fn dispatch_call_quotes(
 ///
 /// - `args` does not parse as a [`MainArgs`].
 /// - `input` does not parse as an [`ItemMod`].
+// TODO(lint/shared-error-types): error type `TokenStream` is returned by 6 functions; give each function its own error type and wrap shared causes as variants
 /// - [`expand_suite`] returns an error.
 #[inline]
 // TODO(lint/shared-error-types): error type `TokenStream` is returned by 6 functions; give each function its own error type and wrap shared causes as variants
@@ -319,8 +322,10 @@ pub fn expand_entry(args: TokenStream, input: TokenStream) -> syn::Result<TokenS
 /// - the input module has no body (the user wrote `mod foo;` instead
 ///   of `mod foo { ... }`),
 /// - the module body contains no `#[rudzio::test]`-annotated functions,
+// TODO(lint/shared-error-types): error type `TokenStream` is returned by 6 functions; give each function its own error type and wrap shared causes as variants
 /// - or any per-test attribute body fails to parse (propagated from
 ///   [`crate::codegen::extract_test_attr_args`]).
+// TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
 #[inline]
 // TODO(lint/shared-error-types): error type `TokenStream` is returned by 6 functions; give each function its own error type and wrap shared causes as variants
 pub fn expand_suite(args: &MainArgs, input_mod: ItemMod) -> syn::Result<TokenStream> {
@@ -346,17 +351,20 @@ pub fn expand_suite(args: &MainArgs, input_mod: ItemMod) -> syn::Result<TokenStr
     // bind to the mod contents the user wrote them against.
     let (mod_outer_attrs, mod_inner_attrs): (Vec<&Attribute>, Vec<&Attribute>) = input_mod
         .attrs
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `items .iter()
         .iter()
         .partition(|attr| matches!(attr.style, AttrStyle::Outer));
     let mod_vis = &input_mod.vis;
     let mod_name = &input_mod.ident;
 
     // TODO(lint/no-implicit-alloc): implicit heap allocation via `items .iter()
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     let processed_items: Vec<_> = items
         .iter()
         .map(|item| {
             if let Item::Fn(func) = item
                 && has_test_attr(func)
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `Box::new(Path::from(syn::PathSegment::from(Ident::new( "super",
             {
                 // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 let mut modified = func.clone();
@@ -366,16 +374,19 @@ pub fn expand_suite(args: &MainArgs, input_mod: ItemMod) -> syn::Result<TokenStr
                     in_token: None,
                     // TODO(lint/no-implicit-alloc): implicit heap allocation via `Box::new(Path::from(syn::PathSegment::from(Ident::new( "super",
                     path: Box::new(Path::from(syn::PathSegment::from(Ident::new(
+                        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                         "super",
                         Span::call_site(),
                     )))),
                 });
+                // TODO(lint/no-implicit-alloc): implicit heap allocation via `items .iter()
                 modified.attrs.retain(|attr| !is_test_attr(attr));
                 modified = apply_runtime_generics(modified);
                 return Item::Fn(modified);
             }
             // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             item.clone()
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         })
         .collect();
 
@@ -401,7 +412,9 @@ pub fn expand_suite(args: &MainArgs, input_mod: ItemMod) -> syn::Result<TokenStr
     // `#[rudzio::test]` attribute.
     let has_macro_items = items.iter().any(|item| matches!(item, Item::Macro(_)));
     // This "no test functions found" check runs BEFORE cfg evaluation: a suite
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `vec![]`; use a memory-mapped, reused-buffer, or borrowed alternative
     // whose every direct test is `#[cfg]`-gated off (down to zero active
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `vec![]`; use a memory-mapped, reused-buffer, or borrowed alternative
     // tests) is still valid, since the runtime short-circuits on an empty
     // `active` list (see `owner_runtime_init_quote`). It is therefore not a
     // macro-time error.
@@ -449,6 +462,7 @@ pub fn expand_suite(args: &MainArgs, input_mod: ItemMod) -> syn::Result<TokenStr
 
         #outer_items
 
+        // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
         #(#helper_items)*
 
         #(#token_statics)*
@@ -471,6 +485,8 @@ fn generate_per_config(
     helper_items: &mut Vec<TokenStream>,
     token_statics: &mut Vec<TokenStream>,
 ) -> syn::Result<()> {
+    // TODO(lint/no-to-string): owned-string conversion via `mod_name.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     let cfg_attrs = cfg.attrs.as_slice();
     let runtime_ctor = &cfg.runtime;
     let runtime_type = cfg.runtime_type()?;
@@ -519,6 +535,7 @@ fn generate_per_config(
             test,
         })?;
         helper_items.push(helper);
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `test.attrs .iter()
         token_statics.push(token_static);
     }
 
@@ -543,12 +560,15 @@ fn test_cfg_attrs(test: &ItemFn) -> Vec<Attribute> {
         .collect()
 }
 
+// TODO(lint/no-to-string): owned-string conversion via `test_name.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+// TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
 /// Emit the `(helper_item, token_static)` pair for a single
 /// `#[rudzio::test]` fn. Pulled out of [`generate_per_config`]'s loop body
 /// to keep that fn readable and within clippy's per-fn line budget.
 fn generate_per_test(args: &GeneratePerTestArgs<'_>) -> syn::Result<(TokenStream, TokenStream)> {
     let &GeneratePerTestArgs {
         cfg_attrs,
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `cfg_attrs .iter()
         cfg_idx,
         mod_name,
         owner_static,
@@ -595,6 +615,7 @@ fn generate_per_test(args: &GeneratePerTestArgs<'_>) -> syn::Result<(TokenStream
             test,
             "`#[rudzio::test(benchmark = ...)]` requires a `&Ctx` or no-ctx \
              signature; benchmarks call the body repeatedly and `&mut Ctx` \
+             // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
              would force exclusive access across iterations",
         ));
     }
@@ -1420,61 +1441,67 @@ fn runtime_group_owner_impl(args: &RuntimeGroupOwnerImplArgs<'_>) -> TokenStream
     let dispatch_loop = owner_dispatch_loop_quote(suite_base, runtime_type);
     let suite_teardown = owner_suite_teardown_quote(runtime_type);
     quote! {
-        #(#cfg_attrs)*
-        #[doc(hidden)]
-        struct #owner_struct;
+            #(#cfg_attrs)*
+            #[doc(hidden)]
+            struct #owner_struct;
 
-        #(#cfg_attrs)*
-        #[doc(hidden)]
-        static #owner_static: #owner_struct = #owner_struct;
+            #(#cfg_attrs)*
+            #[doc(hidden)]
+            static #owner_static: #owner_struct = #owner_struct;
 
-        #(#cfg_attrs)*
-        impl ::rudzio::suite::RuntimeGroupOwner for #owner_struct {
-            #[inline]
-            fn group_key(&self) -> ::rudzio::suite::RuntimeGroupKey {
-                ::rudzio::suite::RuntimeGroupKey::of::<
-                    #runtime_type,
-                    #suite_base::<'static, #runtime_type>,
-                >()
-            }
+            #(#cfg_attrs)*
+            impl ::rudzio::suite::RuntimeGroupOwner for #owner_struct {
+                #[inline]
+                fn group_key(&self) -> ::rudzio::suite::RuntimeGroupKey {
+                    ::rudzio::suite::RuntimeGroupKey::of::<
+                        #runtime_type,
+                        #suite_base::<'static, #runtime_type>,
+                    >()
+                }
 
-            fn run_group(
-                &self,
-                req: ::rudzio::suite::RunRequest<'_>,
-                reporter: &dyn ::rudzio::suite::Reporter,
-            ) -> ::rudzio::anyhow::Result<::rudzio::suite::Summary> {
-                use ::rudzio::context::Suite as _;
-                use ::rudzio::context::Test as _;
-                use ::rudzio::runtime::Runtime as _;
-                use ::rudzio::futures_util::FutureExt as _;
-                use ::rudzio::futures_util::StreamExt as _;
-                use ::rudzio::futures_util::stream::FuturesUnordered;
+                fn run_group(
+                    &self,
+                    req: ::rudzio::suite::RunRequest<'_>,
+                    reporter: &dyn ::rudzio::suite::Reporter,
+                ) -> ::rudzio::anyhow::Result<::rudzio::suite::Summary> {
+                    use ::rudzio::context::Suite as _;
+                    use ::rudzio::context::Test as _;
+                    use ::rudzio::runtime::Runtime as _;
+                    use ::rudzio::futures_util::FutureExt as _;
+                    use ::rudzio::futures_util::StreamExt as _;
+                    use ::rudzio::futures_util::stream::FuturesUnordered;
 
-                #runtime_init
+                    #runtime_init
 
-                // Step 3: drive the suite under the runtime's own block_on.
-                // Borrows of `&rt` and `&suite` are scoped to this call;
-                // every lifetime here is tied to the local stack frame.
-                let async_summary: ::rudzio::anyhow::Result<::rudzio::suite::Summary> = ::rudzio::runtime::Runtime::block_on(&rt, async {
-                    let mut summary = summary;
+                    // Step 3: drive the suite under the runtime's own block_on.
+                    // Borrows of `&rt` and `&suite` are scoped to this call;
+                    // every lifetime here is tied to the local stack frame.
+                    let async_summary: ::rudzio::anyhow::Result<::rudzio::suite::Summary> = ::rudzio::runtime::Runtime::block_on(&rt, async {
+                        let mut summary = summary;
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::with_capacity(name.len())`; use a memory-mapped, reused-buffer, or borrowed alternative
 
-                    #suite_setup
+                        #suite_setup
 
-                    #dispatch_loop
+                        #dispatch_loop
 
-                    #suite_teardown
+                        #suite_teardown
 
-                    Ok(summary)
-                });
+                        Ok(summary)
+                    });
 
-                drop(rt);
-                async_summary
+                    drop(rt);
+                    async_summary
+                }
             }
         }
-    }
+    // TODO(lint/no-to-string): owned-string conversion via `ident .to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
+    // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
 }
 
 /// Convert a `snake_case` identifier to `UpperCamelCase`. Splits on `_`,
+// TODO(lint/no-to-string): owned-string conversion via `ident.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+// TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
 /// uppercases the first char of each segment, and drops the underscores
 /// so the result conforms to Rust's type-name convention.
 fn to_upper_camel(name: &str) -> String {
@@ -1515,10 +1542,12 @@ fn per_test_idents(mod_name: &Ident, test_name: &Ident, cfg_idx: usize) -> (Iden
         "__RUDZIO_TOKEN_{}_{}_{}",
         mod_name.to_string().to_ascii_uppercase(),
         test_fragment.to_ascii_uppercase(),
+        // TODO(lint/shared-error-types): error type `u32` is returned by 2 functions; give each function its own error type and wrap shared causes as variants
         cfg_idx,
     );
     let run_test_fn = format_ident!(
         "__rudzio_run_test_{}_{}_{}",
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("source line exceeds u32::MAX: {err}")`; use a memory-mapped, reused-buffer, or borrowed alternative
         mod_name,
         test_fragment,
         cfg_idx
@@ -1554,46 +1583,61 @@ fn source_line_of(test: &ItemFn) -> syn::Result<u32> {
 }
 
 /// Site-dependent naming triple for a test fn: how the dispatch call reaches
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("expected `{name}`")`; use a memory-mapped, reused-buffer, or borrowed alternative
 /// the fn, how the token static references the owner, and how it derives the
 /// module path for display.
+// TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
 fn registration_paths(
     site: RegistrationSite,
+    // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
     mod_name: &Ident,
     test_name: &Ident,
     owner_static: &Ident,
 ) -> (TokenStream, TokenStream, TokenStream) {
     match site {
+        // TODO(lint/shared-error-types): error type `u32` is returned by 2 functions; give each function its own error type and wrap shared causes as variants
         RegistrationSite::Inner => {
             let suite_path_const = suite_module_path_const(mod_name);
             (
+                // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("expected `{name}`")`; use a memory-mapped, reused-buffer, or borrowed alternative
                 quote! { #test_name },
                 quote! { super::#owner_static },
+                // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
                 quote! { super::#suite_path_const },
             )
+            // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
         }
         RegistrationSite::Outer => (
             quote! { #mod_name::#test_name },
             quote! { #owner_static },
             quote! { ::core::module_path!() },
+            // TODO(lint/shared-error-types): error type `usize` is returned by 4 functions; give each function its own error type and wrap shared causes as variants
         ),
     }
 }
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("expected `{name}`")`; use a memory-mapped, reused-buffer, or borrowed alternative
 
 /// Parse a `name = <ident>,` field and return the identifier.
+// TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
 fn parse_named_ident(input: ParseStream<'_>, name: &str) -> syn::Result<Ident> {
     let key: Ident = input.parse()?;
+    // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
     if key != name {
         // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("expected `{name}`")`; use a memory-mapped, reused-buffer, or borrowed alternative
         return Err(syn::Error::new_spanned(key, format!("expected `{name}`")));
     }
     // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
+    // TODO(lint/shared-error-types): error type `Path` is returned by 2 functions; give each function its own error type and wrap shared causes as variants
     let _: Token![=] = input.parse()?;
     let value: Ident = input.parse()?;
     // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("expected `{name}`")`; use a memory-mapped, reused-buffer, or borrowed alternative
     let _: Token![,] = input.parse()?;
     Ok(value)
+    // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
 }
 
+// TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
 /// Parse a `name = <integer>,` field and return the `u32` value.
 // TODO(lint/shared-error-types): error type `u32` is returned by 2 functions; give each function its own error type and wrap shared causes as variants
 fn parse_named_u32(input: ParseStream<'_>, name: &str) -> syn::Result<u32> {
@@ -1603,10 +1647,13 @@ fn parse_named_u32(input: ParseStream<'_>, name: &str) -> syn::Result<u32> {
         return Err(syn::Error::new_spanned(key, format!("expected `{name}`")));
     }
     // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("expected `{name}`")`; use a memory-mapped, reused-buffer, or borrowed alternative
     let _: Token![=] = input.parse()?;
     let value: LitInt = input.parse()?;
     // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
+    // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
     let _: Token![,] = input.parse()?;
+    // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
     value.base10_parse()
 }
 
@@ -1626,6 +1673,7 @@ fn parse_named_usize(input: ParseStream<'_>, name: &str) -> syn::Result<usize> {
     value.base10_parse()
 }
 
+// TODO(lint/shared-error-types): error type `TokenStream` is returned by 6 functions; give each function its own error type and wrap shared causes as variants
 /// Parse a `name = <path>,` field and return the path.
 // TODO(lint/shared-error-types): error type `Path` is returned by 2 functions; give each function its own error type and wrap shared causes as variants
 fn parse_named_path(input: ParseStream<'_>, name: &str) -> syn::Result<Path> {
@@ -1639,6 +1687,7 @@ fn parse_named_path(input: ParseStream<'_>, name: &str) -> syn::Result<Path> {
     let value: Path = input.parse()?;
     // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
     let _: Token![,] = input.parse()?;
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     Ok(value)
 }
 
@@ -1655,6 +1704,7 @@ fn parse_named_item_fn(input: ParseStream<'_>, name: &str) -> syn::Result<ItemFn
     let value: ItemFn = input.parse()?;
     // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
     let _: Token![,] = input.parse()?;
+    // TODO(lint/shared-error-types): error type `TokenStream` is returned by 6 functions; give each function its own error type and wrap shared causes as variants
     Ok(value)
 }
 
@@ -1686,7 +1736,9 @@ pub fn expand_test_attr(args: &TokenStream, input: TokenStream) -> syn::Result<T
     } else {
         quote! { #[rudzio::test(#args)] }
     };
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
 
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     let mut emitted_fn = apply_runtime_generics(func.clone());
     strip_test_attrs(&mut emitted_fn);
@@ -1705,6 +1757,8 @@ pub fn expand_test_attr(args: &TokenStream, input: TokenStream) -> syn::Result<T
 /// is emitted once by `#[rudzio::test]`, so it never duplicates across configs.
 #[inline]
 // TODO(lint/shared-error-types): error type `TokenStream` is returned by 6 functions; give each function its own error type and wrap shared causes as variants
+// TODO(lint/no-to-string): owned-string conversion via `mod_name.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+// TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
 pub fn expand_register_test(input: TokenStream) -> syn::Result<TokenStream> {
     let reg: RegisterTestInput = syn::parse2(input)?;
 

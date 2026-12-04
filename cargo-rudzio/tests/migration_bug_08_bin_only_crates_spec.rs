@@ -31,6 +31,8 @@ mod tests {\n\
 fn rudzio_dep() -> DevDepSpec {
     // TODO(lint/no-to-string): owned-string conversion via `"rudzio".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
     // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
+    // TODO(lint/no-to-string): owned-string conversion via `"rudzio".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     let mut dep = DevDepSpec::new("rudzio".to_owned());
     "=0.1.2".clone_into(&mut dep.version_req);
     dep.features = vec!["runtime-futures".to_owned(), "common".to_owned()];
@@ -62,6 +64,7 @@ fn plan_with_members(members: Vec<MemberPlan>, workspace_root: &Path) -> anyhow:
     (runtime = FuturesThreadPool::new, suite = Suite, test = Test),
 ])]
 mod tests {
+    // TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
     use super::{INTEGRATION_TEST_SRC, plan_with_members, rudzio_dep};
     use cargo_rudzio::generate::{MemberBin, MemberPlan, write_runner};
     // TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
@@ -77,6 +80,8 @@ mod tests {
         let mybin = tmp.path().join("mybin");
         fs::create_dir_all(mybin.join("src"))?;
         fs::create_dir_all(mybin.join("tests"))?;
+        // TODO(lint/no-to-string): owned-string conversion via `"mybin".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         fs::write(mybin.join("src").join("main.rs"), "fn main() {}\n")?;
         fs::write(mybin.join("tests").join("x.rs"), INTEGRATION_TEST_SRC)?;
 

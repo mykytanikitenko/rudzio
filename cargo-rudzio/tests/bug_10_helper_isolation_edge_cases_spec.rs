@@ -22,12 +22,15 @@
 //!   against different files.
 
 // TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::fs;
 // TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
 use std::path::{Path, PathBuf};
 
 use cargo_rudzio::generate::{plan_from_manifest, write_runner};
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use cargo_rudzio_test_helpers::CARGO_NET_OFFLINE_ENV;
 use rudzio::common::context::Suite;
 // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
@@ -37,6 +40,7 @@ use rudzio::runtime::tokio::Multithread as TokioMultithread;
 fn rudzio_source_root() -> PathBuf {
     rudzio::manifest_dir!().join("..")
 }
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 
 /// Workspace `Cargo.toml` + consumer `Cargo.toml` boilerplate.
 /// `test_bins` is the list of `[[test]]` table entries to embed.
@@ -81,6 +85,7 @@ fn write_workspace(root: &Path, rudzio_root: &Path, test_bins: &str) -> io::Resu
     )?;
     Ok(())
 }
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 
 /// Materialise one `[[test]]` binary at `consumer/tests/<name>/mod.rs`
 /// declaring the listed `mod_decls` (each must have a matching helper
@@ -130,6 +135,7 @@ mod tests {
                 consumer_tests.join(binary).join("common.rs"),
                 format!("pub const TOKEN_{}: () = ();\n", binary.to_uppercase()),
             )?;
+        // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
         }
         let manifest = temp.path().join("Cargo.toml");
         let plan = plan_from_manifest(&manifest, CARGO_NET_OFFLINE_ENV)?;
@@ -251,6 +257,7 @@ mod tests {
         let manifest = temp.path().join("Cargo.toml");
         let plan = plan_from_manifest(&manifest, CARGO_NET_OFFLINE_ENV)?;
         let out_dir = plan.default_output_dir();
+        // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
         // 4 distinct (binary, helper) pairs, each at its own file.
         // Per-binary scoping must produce 4 synth names without
         // collision. Pre-fix global dedup would silently collapse

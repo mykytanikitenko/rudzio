@@ -20,6 +20,8 @@
 
 use std::env;
 // TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::fs;
 // TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
@@ -29,6 +31,7 @@ use std::process::{Command, Output, Stdio};
 use cargo_rudzio_test_helpers::ANYHOW_VERSION;
 use cargo_rudzio_test_helpers::{
     IsolatedCargoSuite, IsolatedCargoTest, RunSummary, assert_exact_test_names,
+    // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
     assert_fresh_binary, assert_summary, combined_output, current_git_head, repo_root,
 };
 // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
@@ -106,6 +109,7 @@ fn write_workspace_manifest(root: &Path, git_rev: &str) -> anyhow::Result<()> {
 /// `[lib] name = lib_name` and a single flat `tests/integration/mod.rs`
 /// harness-false `[[test]]`.
 fn write_lib_member_manifest(
+    // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
     member_dir: &Path,
     package_name: &str,
     lib_name: &str,
@@ -138,6 +142,7 @@ fn write_lib_member_manifest(
              workspace = true\n",
         ),
     )
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 }
 
 /// Write a fixture integration test source: `SUITE_HEADER` + `body` +
@@ -149,6 +154,7 @@ fn write_test_source(test_dir: &Path, body: &str) -> io::Result<()> {
         test_dir.join("mod.rs"),
         format!("{SUITE_HEADER}{body}{SUITE_FOOTER}"),
     )
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 }
 
 /// Write a suite-only integration test source (no `#[rudzio::main]`), for
@@ -180,6 +186,7 @@ fn simple_body(import_line: &str, test_name: &str) -> String {
 /// with `lib_src` as `src/lib.rs`, `module_files` as extra `src/` files,
 /// and `test_body` as the integration test body.
 fn write_member(
+    // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
     workspace: &Path,
     package_name: &str,
     lib_name: &str,
@@ -216,6 +223,7 @@ fn run_cargo_rudzio(
     fixture_root: &Path,
     args: &[&str],
 ) -> anyhow::Result<Output> {
+    // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
     let binary = assert_fresh_binary(env!("CARGO_BIN_EXE_cargo-rudzio"))?;
     let output = Command::new(binary)
         .arg("test")
@@ -227,6 +235,7 @@ fn run_cargo_rudzio(
             env::var_os("CARGO").unwrap_or_else(|| "cargo".into()),
         )
         .env("CARGO_HOME", cargo_home)
+        // TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
         .env("CARGO_TARGET_DIR", cargo_target_dir)
         .env("CARGO_BUILD_BUILD_DIR", cargo_build_dir)
         .env("RUSTC_WRAPPER", "")

@@ -76,15 +76,19 @@ impl Sequential {
     /// times one after another.
     #[inline]
     // TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
+    // TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
     #[must_use]
+    // TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
     pub const fn new(iterations: usize) -> Self {
         Self(iterations)
     }
 }
 
+// TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
 impl Strategy for Sequential {
     // TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
     #[inline]
+    // TODO(lint/shared-error-types): error type `TypedError` is returned by 59 functions; give each function its own error type and wrap shared causes as variants
     async fn run<B, Fut, P>(&self, mut body: B, mut on_progress: P) -> Result<Report, TypedError>
     where
         B: FnMut() -> Fut,
@@ -96,12 +100,15 @@ impl Strategy for Sequential {
         // is a non-zero literal so `checked_div` cannot fail; `.max(1)` floors
         // the stride at one tick per iteration for tiny budgets.
         let stride = iterations
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::with_capacity(iterations)`; use a memory-mapped, reused-buffer, or borrowed alternative
             .checked_div(100)
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             .ok_or(TypedError::IterationCount)?
             // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::with_capacity(iterations)`; use a memory-mapped, reused-buffer, or borrowed alternative
             .max(1);
         // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         let mut samples = Vec::with_capacity(iterations);
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         let mut failures = Vec::new();
         let mut panics: usize = 0;
         let start = Instant::now();
@@ -109,6 +116,8 @@ impl Strategy for Sequential {
         on_progress(ProgressSnapshot::initial(iterations));
         for idx in 0..iterations {
             let fut = body();
+            // TODO(lint/no-to-string): owned-string conversion via `err.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             let iter_start = Instant::now();
             let result = AssertUnwindSafe(fut).catch_unwind().await;
             let iter_elapsed = iter_start.elapsed();
@@ -116,9 +125,12 @@ impl Strategy for Sequential {
                 // TODO(lint/no-to-string): owned-string conversion via `err.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
                 // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 Ok(Ok(())) => samples.push(iter_elapsed),
+                // TODO(lint/no-to-string): owned-string conversion via `err.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 Ok(Err(err)) => failures.push(err.to_string()),
                 Err(_payload) => panics = iteration_increment(panics)?,
             }
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("Sequential({iterations})")`; use a memory-mapped, reused-buffer, or borrowed alternative
             let done = iteration_increment(idx)?;
             if done.checked_rem(stride).is_some_and(|rem| rem == 0) || done == iterations {
                 let snapshot = snapshot_or_initial(&samples, done, iterations);
@@ -127,6 +139,7 @@ impl Strategy for Sequential {
         }
         // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("Sequential({iterations})")`; use a memory-mapped, reused-buffer, or borrowed alternative
         Ok(Report {
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("Sequential({iterations})")`; use a memory-mapped, reused-buffer, or borrowed alternative
             strategy: format!("Sequential({iterations})"),
             iterations,
             samples,
@@ -148,6 +161,7 @@ impl Strategy for Sequential {
 /// scheduler pressure stay bounded even for a large `M * K` budget.
 /// Per-iteration latency is measured from the moment each inner future is
 /// first polled, so samples capture time spent awaiting I/O / timers /
+// TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
 /// other iterations rather than the cost of setting up the fan-out.
 #[derive(Debug, Clone, Copy)]
 #[non_exhaustive]
@@ -155,6 +169,7 @@ pub struct Concurrent {
     /// Bodies in flight at once (`M`).
     pub concurrency: usize,
     /// Iterations per body-in-flight (`K`).
+    // TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
     // TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
     pub per_looper: usize,
 }
@@ -166,6 +181,7 @@ impl Concurrent {
     // TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
     #[inline]
     #[must_use]
+    // TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
     pub const fn new(iterations: usize) -> Self {
         Self {
             concurrency: iterations,
@@ -176,6 +192,7 @@ impl Concurrent {
     /// Construct a `Concurrent` strategy that keeps `concurrency` bodies in
     /// flight at once, running each `per_looper` times, for
     /// `concurrency * per_looper` total samples.
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `iter::repeat_with(|| {
     #[inline]
     #[must_use]
     pub const fn with_concurrency(concurrency: usize, per_looper: usize) -> Self {
@@ -187,14 +204,19 @@ impl Concurrent {
 }
 // TODO(lint/no-implicit-alloc): implicit heap allocation via `iter::repeat_with(|| {
 
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::with_capacity(iterations)`; use a memory-mapped, reused-buffer, or borrowed alternative
 impl Strategy for Concurrent {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     #[inline]
+    // TODO(lint/shared-error-types): error type `TypedError` is returned by 59 functions; give each function its own error type and wrap shared causes as variants
     async fn run<B, Fut, P>(&self, mut body: B, mut on_progress: P) -> Result<Report, TypedError>
     where
         B: FnMut() -> Fut,
         Fut: Future<Output = Result<(), BoxError>>,
         P: FnMut(ProgressSnapshot),
     {
+        // TODO(lint/no-to-string): owned-string conversion via `err.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         let concurrency = self.concurrency;
         let per_looper = self.per_looper;
         // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::with_capacity(iterations)`; use a memory-mapped, reused-buffer, or borrowed alternative
@@ -205,6 +227,7 @@ impl Strategy for Concurrent {
         // Progress granularity: report every ~1% of iterations. The divisor
         // is a non-zero literal so `checked_div` cannot fail; `.max(1)` floors
         // the stride at one tick per iteration for tiny budgets.
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("Concurrent({iterations})")`; use a memory-mapped, reused-buffer, or borrowed alternative
         let stride = total
             .checked_div(100)
             // TODO(lint/no-to-string): owned-string conversion via `err.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
@@ -219,6 +242,7 @@ impl Strategy for Concurrent {
         // polling time, not the fan-out overhead.
         let mut make_iter = || {
             let fut = body();
+            // TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
             // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("Concurrent({iterations})")`; use a memory-mapped, reused-buffer, or borrowed alternative
             async move {
                 let iter_start = Instant::now();
@@ -227,9 +251,12 @@ impl Strategy for Concurrent {
             }
         };
 
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::with_capacity(total)`; use a memory-mapped, reused-buffer, or borrowed alternative
         let mut samples = Vec::with_capacity(total);
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         let mut failures = Vec::new();
         let mut panics: usize = 0;
+        // TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
         let mut done: usize = 0;
 
         // Seed the window with `concurrency` bodies (capped at `total` for
@@ -237,12 +264,16 @@ impl Strategy for Concurrent {
         // TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
         // until all `total` iterations have been launched.
         let mut in_flight: FuturesUnordered<_> =
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `(0..concurrency.min(total)).map(|_| make_iter()).collect`; use a memory-mapped, reused-buffer, or borrowed alternative
+            // TODO(lint/clippy::map_with_unused_argument_over_ranges): map of a closure that does not depend on its parameter over a range
             (0..concurrency.min(total)).map(|_| make_iter()).collect();
         let mut launched = concurrency.min(total);
         on_progress(ProgressSnapshot::initial(total));
         while let Some((iter_elapsed, result)) = in_flight.next().await {
             match result {
                 Ok(Ok(())) => samples.push(iter_elapsed),
+                // TODO(lint/no-to-string): owned-string conversion via `err.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 Ok(Err(err)) => failures.push(err.to_string()),
                 Err(_payload) => panics = iteration_increment(panics)?,
             }
@@ -259,8 +290,10 @@ impl Strategy for Concurrent {
         }
         Ok(Report {
             strategy: if per_looper == 1 {
+                // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("Concurrent({concurrency})")`; use a memory-mapped, reused-buffer, or borrowed alternative
                 format!("Concurrent({concurrency})")
             } else {
+                // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("Concurrent({concurrency}x{per_looper})")`; use a memory-mapped, reused-buffer, or borrowed alternative
                 format!("Concurrent({concurrency}x{per_looper})")
             },
             iterations: total,
@@ -276,6 +309,7 @@ impl Strategy for Concurrent {
 /// falling back to the initial (zero-filled) snapshot when the sample
 /// set is too small or inconsistent to produce a real one.
 fn snapshot_or_initial(samples: &[Duration], done: usize, iterations: usize) -> ProgressSnapshot {
+    // TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
     if let Ok(snapshot) = ProgressSnapshot::from_samples(samples, done, iterations) {
         return snapshot;
     }
@@ -287,6 +321,7 @@ fn snapshot_or_initial(samples: &[Duration], done: usize, iterations: usize) -> 
 /// boundary input such as `usize::MAX`.
 #[doc(hidden)]
 #[inline]
+// TODO(lint/shared-error-types): error type `TypedError` is returned by 59 functions; give each function its own error type and wrap shared causes as variants
 pub fn iteration_increment(n: usize) -> Result<usize, TypedError> {
     n.checked_add(1).ok_or(TypedError::IterationCount)
 }

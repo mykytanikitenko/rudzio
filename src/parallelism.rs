@@ -69,6 +69,7 @@ pub struct HardLimitGuard<'gate> {
 }
 
 // TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
+// TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
 impl fmt::Debug for HardLimitGuard<'_> {
     #[inline]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -102,6 +103,7 @@ impl HardLimit {
         let parked_at = Instant::now();
         let releaser = inner.sem.acquire(1).await;
         let parked = parked_at.elapsed();
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "rudzio: parked {parked:?} on parallel-hardlimit ({max} max); \
 
         // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "rudzio: parked {parked:?} on parallel-hardlimit ({max} max); \
         (self.sink)(&format!(
@@ -118,9 +120,12 @@ impl HardLimit {
     /// `None` = gate disabled, acquire is a no-op. `Some(n)` = at most
     /// `n` concurrent permits; additional acquirers `.await` until one
     /// is released.
+    // TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
     #[must_use]
     #[inline]
     // TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{msg}\n")`; use a memory-mapped, reused-buffer, or borrowed alternative
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Box::new(|msg| write_stdout(&format!("{msg}\n")))`; use a memory-mapped, reused-buffer, or borrowed alternative
     pub fn new(limit: Option<NonZeroUsize>) -> Self {
         Self {
             inner: limit.map(Inner::with_max),
@@ -135,10 +140,12 @@ impl HardLimit {
     /// in `tests/parallelism_tests.rs` to capture what was emitted.
     /// Hidden from the rendered docs because the production
     /// constructor [`HardLimit::new`] is the only stable surface for
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     /// downstream users.
     #[doc(hidden)]
     #[inline]
     pub fn with_sink<S>(limit: Option<NonZeroUsize>, sink: S) -> Self
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Box::new(sink)`; use a memory-mapped, reused-buffer, or borrowed alternative
     where
         // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         S: Fn(&str) + Send + Sync + 'static,
@@ -156,10 +163,12 @@ impl Inner {
     /// `max` permits.
     #[inline]
     fn with_max(max: NonZeroUsize) -> Self {
+        // TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
         Self {
             max,
             sem: Semaphore::new(true, max.get()),
         }
+        // TODO(lint/hand-written-fallback): hand-rolled `None` fallback silently substitutes a value where the missing case must propagate as a typed error (return `Err`, `bail!`, or use `?`)
     }
 }
 

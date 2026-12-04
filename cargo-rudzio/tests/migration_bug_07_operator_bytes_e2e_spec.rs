@@ -17,6 +17,8 @@
 
 use std::env;
 // TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::fs;
 // TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
@@ -64,13 +66,16 @@ mod tests {\n\
 }\n";
 
 /// Repo root = parent of `cargo-rudzio/`; the fixture's `rudzio` path
+// TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
 /// dependency so the synthetic workspace builds against the rudzio code
 /// under test rather than a published version.
 // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
 fn rudzio_source_root() -> Option<&'static Path> {
     Path::new(env!("CARGO_MANIFEST_DIR")).parent()
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 }
 
+// TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 /// Lay the operator's two-member workspace down under `root`.
 // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn write_fixture(root: &Path) -> io::Result<()> {
@@ -109,6 +114,7 @@ fn write_fixture(root: &Path) -> io::Result<()> {
 /// module); `lib_rs` is the exact `src/lib.rs`; `smoke_rs` is the exact
 /// `tests/smoke.rs`.
 fn write_lib_member(
+    // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
     root: &Path,
     name: &str,
     lib_rs: &str,
@@ -140,9 +146,11 @@ fn write_lib_member(
     Ok(())
 }
 
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 /// Spawn `cargo rudzio test` against `root` with the isolated cargo env.
 fn run_cargo_rudzio(
     root: &Path,
+    // TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
     cargo_home: &Path,
     cargo_target_dir: &Path,
     args: &[&str],
@@ -150,6 +158,7 @@ fn run_cargo_rudzio(
 ) -> io::Result<Output> {
     Command::new(
         cargo_rudzio_test_helpers::assert_fresh_binary(env!("CARGO_BIN_EXE_cargo-rudzio"))
+            // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
             // TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
             .map_err(io::Error::other)?,
     )
@@ -181,6 +190,7 @@ fn find_aggregator_dir(target_dir: &Path) -> anyhow::Result<PathBuf> {
     {
         let entry = raw_entry
             .map_err(|err| anyhow::anyhow!("reading target dir {}: {err}", target_dir.display()))?;
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         if entry
             .file_name()
             .to_str()

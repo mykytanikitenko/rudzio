@@ -13,6 +13,8 @@ use rudzio_macro_internals::{main_codegen, proc_macro_env_codegen, suite_codegen
 #[proc_macro_attribute]
 // TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
+// TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 pub fn main(args: TokenStream, input: TokenStream) -> TokenStream {
     match main_codegen::expand(args.into(), input.into()) {
         Ok(ts) => ts.into(),
@@ -20,6 +22,8 @@ pub fn main(args: TokenStream, input: TokenStream) -> TokenStream {
     }
 }
 
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
+// TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 #[inline]
 #[proc_macro_attribute]
 // TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
@@ -29,6 +33,8 @@ pub fn suite(args: TokenStream, input: TokenStream) -> TokenStream {
         Ok(ts) => ts.into(),
         Err(error) => error.into_compile_error().into(),
     }
+    // TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 }
 
 #[inline]
@@ -49,6 +55,8 @@ pub fn test(args: TokenStream, input: TokenStream) -> TokenStream {
 /// `cargo:rustc-env=CARGO_MANIFEST_DIR=<override>` directives in a
 /// bridge `build.rs` reach proc-macros (which read env via
 /// `std::env::var` rather than the `env!` mechanism that bakes values
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
+// TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 /// in at rustc compile time).
 ///
 /// Not a stability guarantee — `#[doc(hidden)]` and underscore-prefixed.
@@ -64,6 +72,8 @@ pub fn __proc_macro_env(input: TokenStream) -> TokenStream {
     }
 }
 
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
+// TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 /// Internal function-like macro invoked by the hidden
 /// `__rudzio_register_test!` macro that `#[rudzio::suite]` emits inside a
 /// module with `macro_rules!`-generated tests. Registers one concrete

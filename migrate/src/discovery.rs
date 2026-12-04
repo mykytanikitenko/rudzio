@@ -8,6 +8,7 @@
 //! `.gitignore` / `.ignore` rules.
 
 // TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::result::Result as StdResult;
@@ -87,10 +88,12 @@ pub fn discover(repo_root: &Path) -> Result<Vec<Package>> {
     let metadata = cargo_metadata::MetadataCommand::new()
         .current_dir(repo_root)
         .no_deps()
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("running cargo metadata in {}", repo_root.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
         .exec()
         // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("running cargo metadata in {}", repo_root.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
         .with_context(|| format!("running cargo metadata in {}", repo_root.display()))?;
 
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut packages = Vec::new();
     for pkg in &metadata.packages {
@@ -104,6 +107,7 @@ pub fn discover(repo_root: &Path) -> Result<Vec<Package>> {
         // `[[test]] path = "tests/<suite>/mod.rs"` layouts keep
         // source files in deeper subdirs like
         // tests/integration/db/repository/files/create.rs, and a
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `pkg .targets
         // non-recursive scan would miss them and silently no-op.
         let tests_files = collect_rs(&root.join("tests"));
         let lib_modules = collect_lib_modules(&root);
@@ -113,6 +117,7 @@ pub fn discover(repo_root: &Path) -> Result<Vec<Package>> {
             .targets
             .iter()
             .filter(|target| {
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 target
                     .kind
                     .iter()
@@ -121,6 +126,8 @@ pub fn discover(repo_root: &Path) -> Result<Vec<Package>> {
             // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             .map(|target| target.name.clone())
             .collect();
+        // TODO(lint/no-to-string): owned-string conversion via `pkg.name.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         bin_names.sort();
         bin_names.dedup();
         packages.push(Package {
@@ -137,6 +144,7 @@ pub fn discover(repo_root: &Path) -> Result<Vec<Package>> {
         });
     }
     packages.sort_by(|left, right| left.name.cmp(&right.name));
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     Ok(packages)
 }
 
@@ -147,6 +155,7 @@ fn collect_rs(dir: &Path) -> Vec<PathBuf> {
     if !dir.exists() {
         // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         return Vec::new();
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `walker .filter_map(StdResult::ok)
     }
     let walker = WalkBuilder::new(dir)
         .standard_filters(true)
@@ -164,14 +173,18 @@ fn collect_rs(dir: &Path) -> Vec<PathBuf> {
         .filter(|path| path.extension().is_some_and(|ext| ext == "rs") && !is_backup_file(path))
         .collect();
     files.sort();
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     files
 }
 
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
 /// Parse `src/lib.rs` if it exists and collect every top-level
 /// declaration-only `mod X;` item along with its file location
 /// (respecting any `#[path = "..."]` attribute) and its other
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
 /// outer attributes.
 fn collect_lib_modules(pkg_root: &Path) -> Vec<LibModuleDecl> {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let lib_rs = pkg_root.join("src/lib.rs");
     if !lib_rs.exists() {
         // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
@@ -179,17 +192,23 @@ fn collect_lib_modules(pkg_root: &Path) -> Vec<LibModuleDecl> {
     }
     let Ok(source) = fs::read_to_string(&lib_rs) else {
         // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
+        // TODO(lint/no-to-string): owned-string conversion via `decl.ident.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         return Vec::new();
     };
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("src/{custom}")`; use a memory-mapped, reused-buffer, or borrowed alternative
     let Ok(tree) = syn::parse_file(&source) else {
         // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         return Vec::new();
     };
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("src/{ident}.rs")`; use a memory-mapped, reused-buffer, or borrowed alternative
     // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut out = Vec::new();
     for item in &tree.items {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("src/{ident}.rs")`; use a memory-mapped, reused-buffer, or borrowed alternative
         let syn::Item::Mod(decl) = item else { continue };
         if decl.content.is_some() {
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("src/{ident}/mod.rs")`; use a memory-mapped, reused-buffer, or borrowed alternative
             // Inline-body module — can't be targeted by `#[path]`.
             continue;
         }
@@ -197,10 +216,13 @@ fn collect_lib_modules(pkg_root: &Path) -> Vec<LibModuleDecl> {
         // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         let ident = decl.ident.to_string();
         let rel_path = if let Some(custom) = extract_path_attr(&decl.attrs) {
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `decl .attrs
             // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("src/{custom}")`; use a memory-mapped, reused-buffer, or borrowed alternative
             format!("src/{custom}")
         } else {
             // Rustc's default resolution: `src/<name>.rs` before
+            // TODO(lint/no-to-string): owned-string conversion via `quote::ToTokens::to_token_stream(attr).to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             // `src/<name>/mod.rs`.
             // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("src/{ident}.rs")`; use a memory-mapped, reused-buffer, or borrowed alternative
             let leaf = pkg_root.join(format!("src/{ident}.rs"));
@@ -230,6 +252,7 @@ fn collect_lib_modules(pkg_root: &Path) -> Vec<LibModuleDecl> {
         out.push(LibModuleDecl {
             attrs,
             ident,
+            // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
             rel_path,
         });
     }
@@ -296,6 +319,7 @@ fn needs_lib_aggregation(pkg_root: &Path, lib_modules: &[LibModuleDecl]) -> bool
             // Anything with body content at lib-root scope lives
             // outside per-submodule `#[path]` reach — flip to
             // whole-lib aggregation. syn::Item is non_exhaustive, so
+            // TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
             // the wildcard preserves the same answer for future
             // variants.
             _other @ (syn::Item::Const(_)

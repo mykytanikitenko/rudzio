@@ -38,16 +38,21 @@
 
 use std::env;
 // TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::fs;
 // TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use cargo_rudzio_test_helpers::ANYHOW_VERSION;
 use cargo_rudzio_test_helpers::{IsolatedCargoSuite, IsolatedCargoTest};
 // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
+// TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
 use rudzio::runtime::tokio::Multithread;
+// TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
 
 /// Repo root = parent of `cargo-rudzio/` (the rudzio workspace).
 // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
@@ -59,6 +64,7 @@ fn repo_root() -> &'static Path {
 }
 
 /// Resolve the cargo home that already holds cargo-rudzio's own dependency
+// TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
 /// set (`toml_edit`, `cargo_metadata`, clap, …). The per-test hardlinked home
 /// (`IsolatedCargoTest::cargo_home`) only pre-warms anyhow/tokio/rudzio, so
 /// it cannot build cargo-rudzio itself. `cargo run -p cargo-rudzio` must run
@@ -75,7 +81,9 @@ fn cargo_home_with_full_graph() -> PathBuf {
 /// FRESH build: empty `RUSTC_WRAPPER`, `SCCACHE_DISABLE=1`, and task-local
 /// `CARGO_TARGET_DIR` / `CARGO_BUILD_BUILD_DIR`. `cargo run` rebuilds the
 /// cargo-rudzio binary from source, so a stale shared-target binary can never
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 /// satisfy the assertion.
+// TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
 fn run_cargo_rudzio_fresh(
     cargo_home: &Path,
     cargo_target_dir: &Path,
@@ -106,6 +114,7 @@ fn run_cargo_rudzio_fresh(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .output()
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 }
 
 /// Materialise a STANDALONE bin-only crate at `crate_dir`: `src/main.rs`

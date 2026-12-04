@@ -35,6 +35,8 @@
 
 use std::collections::BTreeMap;
 // TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::fs;
 // TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
@@ -48,6 +50,7 @@ use rudzio::common::context::Suite;
 use rudzio::runtime::async_std::Runtime as AsyncStdRuntime;
 use rudzio::runtime::compio::Runtime as CompioRuntime;
 use rudzio::runtime::embassy::Runtime as EmbassyRuntime;
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::futures::ThreadPool as FuturesThreadPool;
 use rudzio::runtime::smol::Runtime as SmolRuntime;
 // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
@@ -78,6 +81,7 @@ fn rudzio_source_root() -> PathBuf {
 ///
 /// The consumer crate is a `lib + #[rudzio::test]` so cargo-rudzio
 /// recognises it as a bridge-eligible member; `rudzio` itself is
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 /// pulled in via `path = <rudzio_root>` rather than from `fthm` so the
 /// generator can resolve the in-tree code while the registry-tagged
 /// deps remain unresolved (cargo metadata `--no-deps` is enough).
@@ -159,6 +163,7 @@ fn write_fixture(root: &Path, rudzio_root: &Path) -> io::Result<()> {
 /// Same as [`write_fixture`] but rudzio itself is declared with
 /// `version = "..." + registry = "fthm"` instead of `path = ...`.
 /// Exercises the `RudzioLocation::Version` emit path with a registry.
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 ///
 /// Cargo metadata `--no-deps` accepts the unresolved rudzio dep
 /// (it parses the manifest but does not resolve sources), so the
@@ -228,10 +233,15 @@ fn read_dependencies_section(path: &Path) -> anyhow::Result<BTreeMap<String, Str
         }
         if !in_deps {
             continue;
+        // TODO(lint/no-to-string): owned-string conversion via `raw_name.trim().to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         }
+        // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
         if let Some(eq_idx) = trimmed.find('=') {
             let Some(raw_name) = trimmed.get(..eq_idx) else {
                 continue;
+            // TODO(lint/no-to-string): owned-string conversion via `rest.trim().to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             };
             // TODO(lint/no-to-string): owned-string conversion via `raw_name.trim().to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
             // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.

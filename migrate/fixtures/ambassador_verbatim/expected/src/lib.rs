@@ -7,7 +7,10 @@
 //! that into a specific warning and leave this file untouched
 //! (post-migration content byte-identical to pre-migration).
 // TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
+// TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
 pub struct MockGenerator;
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
 #[allow(dead_code)]
 // TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
@@ -20,6 +23,7 @@ impl std::sync::Arc<MockGenerator> {
         runtime = ::rudzio::runtime::tokio::Multithread::new,
         suite = ::rudzio::common::context::Suite,
         test = ::rudzio::common::context::Test,
+    // TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
     ),
     ]
 )]
@@ -29,11 +33,13 @@ mod tests {
     #[test]
     fn trivial() {
         assert!(true);
+    // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
     }
     */
     #[::rudzio::test]
     async fn trivial() {
         // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
+        // TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
         assert!(true);
     }
 }

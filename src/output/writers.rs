@@ -2,6 +2,7 @@
 //! so the workspace's `print_stdout` / `print_stderr` lints stay green.
 
 // TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
 
 /// Write `text` to stderr, ignoring any I/O error.
@@ -11,7 +12,9 @@ use std::io;
 /// lint doesn't fire. Stderr write failure is unrecoverable for these
 /// sites; matching `eprintln!` behavior is the right answer.
 #[inline]
+// TODO(lint/no-std-io): forbidden `use std::io::Write as _;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 pub fn write_stderr(text: &str) {
+    // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
     // TODO(lint/no-std-io): forbidden `use std::io::Write as _;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
     use std::io::Write as _;
     // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
@@ -24,7 +27,9 @@ pub fn write_stderr(text: &str) {
 /// errors), but goes through `Write::write_all` so the `print_stdout`
 /// lint doesn't fire. Stdout write failure (broken pipe, etc.) is
 /// unrecoverable for these sites; matching `println!` behavior is the
+// TODO(lint/no-std-io): forbidden `use std::io::Write as _;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 /// right answer.
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 #[inline]
 pub fn write_stdout(text: &str) {
     // TODO(lint/no-std-io): forbidden `use std::io::Write as _;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted

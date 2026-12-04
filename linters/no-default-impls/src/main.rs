@@ -33,6 +33,7 @@
 
 use std::env;
 // TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -59,7 +60,9 @@ struct Visitor<'a> {
     hits: Vec<Hit>,
 }
 
+// TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
 impl<'a> Visitor<'a> {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     // TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
     fn new(path: &'a Path) -> Self {
         // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
@@ -69,9 +72,12 @@ impl<'a> Visitor<'a> {
 
 impl<'ast> Visit<'ast> for Visitor<'_> {
     fn visit_item_impl(&mut self, item: &'ast ItemImpl) {
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         if let Some((_, trait_path, _)) = &item.trait_ {
             // Match the trait's last segment so both `Default` and
             // `core::default::Default` (etc.) get flagged.
+            // TODO(lint/no-to-string): owned-string conversion via `seg.ident.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
             let last_segment = trait_path
                 .segments
@@ -94,11 +100,16 @@ impl<'ast> Visit<'ast> for Visitor<'_> {
 
     fn visit_attribute(&mut self, attr: &'ast Attribute) {
         if !attr.path().is_ident("derive") {
+            // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
+            // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
             syn::visit::visit_attribute(self, attr);
+            // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
             return;
         }
         // Iterate the comma-separated list of trait names inside
         // `derive(...)`. Each token's identity is the trait's last
+        // TODO(lint/no-to-string): owned-string conversion via `seg.ident.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         // segment for the same reason `visit_item_impl` does.
         // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
         // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
@@ -115,13 +126,18 @@ impl<'ast> Visit<'ast> for Visitor<'_> {
             if last_segment == "Default" {
                 self.hits.push(Hit {
                     path: self.path.to_path_buf(),
+                    // TODO(lint/no-implicit-alloc): implicit heap allocation via `tp .path
                     line: attr.span().start().line,
                     kind: HitKind::Derive,
                 });
             }
+            // TODO(lint/no-to-string): owned-string conversion via `seg.ident.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             Ok(())
         });
     }
+// TODO(lint/no-to-string): owned-string conversion via `"<complex type>".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+// TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
 }
 
 fn render_self_type(ty: &syn::Type) -> String {
@@ -130,11 +146,14 @@ fn render_self_type(ty: &syn::Type) -> String {
         syn::Type::Path(tp) => tp
             .path
             .segments
+            // TODO(lint/shared-error-types): error type `Vec<Hit>` is returned by 2 functions; give each function its own error type and wrap shared causes as variants
             .iter()
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             // TODO(lint/no-to-string): owned-string conversion via `seg.ident.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
             // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             .map(|seg| seg.ident.to_string())
             .collect::<Vec<_>>()
+            // TODO(lint/log-and-swallow): an `Err` arm logs the error (eprintln!/write_stderr/print!/dbg!/log::/tracing::) but does not propagate it — the error is swallowed; return `Err(..)`, `bail!`, or use `?`
             .join("::"),
         // TODO(lint/no-to-string): owned-string conversion via `"<complex type>".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
         // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
@@ -150,12 +169,14 @@ fn is_skipped(relative: &Path) -> bool {
 fn collect_hits(repo_root: &Path) -> anyhow::Result<Vec<Hit>> {
     // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut hits: Vec<Hit> = Vec::new();
+    // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
     for entry in WalkDir::new(repo_root).into_iter() {
         let entry = match entry {
             Ok(entry) => entry,
             // TODO(lint/log-and-swallow): an `Err` arm logs the error (eprintln!/write_stderr/print!/dbg!/log::/tracing::) but does not propagate it — the error is swallowed; return `Err(..)`, `bail!`, or use `?`
             Err(err) => {
                 eprintln!("no-default-impls: walkdir error: {err}");
+                // TODO(lint/log-and-swallow): an `Err` arm logs the error (eprintln!/write_stderr/print!/dbg!/log::/tracing::) but does not propagate it — the error is swallowed; return `Err(..)`, `bail!`, or use `?`
                 continue;
             }
         };
@@ -163,6 +184,7 @@ fn collect_hits(repo_root: &Path) -> anyhow::Result<Vec<Hit>> {
             continue;
         }
         let path = entry.path();
+        // TODO(lint/log-and-swallow): an `Err` arm logs the error (eprintln!/write_stderr/print!/dbg!/log::/tracing::) but does not propagate it — the error is swallowed; return `Err(..)`, `bail!`, or use `?`
         let Some(ext) = path.extension() else {
             continue;
         };
@@ -175,13 +197,16 @@ fn collect_hits(repo_root: &Path) -> anyhow::Result<Vec<Hit>> {
             continue;
         }
         let source = match fs::read_to_string(path) {
+            // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
             Ok(text) => text,
             // TODO(lint/log-and-swallow): an `Err` arm logs the error (eprintln!/write_stderr/print!/dbg!/log::/tracing::) but does not propagate it — the error is swallowed; return `Err(..)`, `bail!`, or use `?`
             Err(err) => {
                 eprintln!("no-default-impls: reading {}: {err}", path.display());
                 continue;
             }
+        // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
         };
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `env::args().skip(1).collect`; use a memory-mapped, reused-buffer, or borrowed alternative
         let parsed = match syn::parse_file(&source) {
             Ok(file) => file,
             // TODO(lint/log-and-swallow): an `Err` arm logs the error (eprintln!/write_stderr/print!/dbg!/log::/tracing::) but does not propagate it — the error is swallowed; return `Err(..)`, `bail!`, or use `?`
@@ -194,6 +219,7 @@ fn collect_hits(repo_root: &Path) -> anyhow::Result<Vec<Hit>> {
         visitor.visit_file(&parsed);
         hits.extend(visitor.hits);
     }
+    // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
     Ok(hits)
 }
 

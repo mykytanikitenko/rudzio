@@ -15,6 +15,7 @@ use rudzio::Config;
 use rudzio::context;
 use rudzio::runtime::Runtime;
 // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::CurrentThread;
 // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::Multithread;
@@ -31,6 +32,7 @@ static SETUP_CALLS: AtomicUsize = AtomicUsize::new(0);
 /// `SetupError`/`TeardownError`/`ContextError` for `BaseSuite`/`BaseTest`
 /// since this fixture's lifecycle calls always succeed.
 #[derive(Debug)]
+// TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
 struct NeverFails;
 
 // TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
@@ -69,6 +71,7 @@ where
     /// Borrow of the async runtime driving this test.
     rt: &'test_context R,
     /// Suite-level tracker shared from `BaseSuite::tracker`.
+    // TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
     tracker: TaskTracker,
 }
 
@@ -78,6 +81,7 @@ where
     R: Runtime<'suite_context> + Sync,
 {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        // TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
         f.debug_struct("BaseSuite").finish_non_exhaustive()
     }
 }
@@ -103,6 +107,7 @@ where
         = BaseTest<'test_context, R>
     where
         Self: 'test_context;
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 
     fn cancel_token(&self) -> &CancellationToken {
         &self.cancel
@@ -121,6 +126,7 @@ where
             rt: self.rt,
             tracker: self.tracker.clone(),
         }))
+        // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     }
 
     fn rt(&self) -> &'suite_context R {
@@ -164,6 +170,7 @@ where
     }
 
     fn config(&self) -> &Config {
+        // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
         self.config
     }
 

@@ -23,12 +23,15 @@
 
 use std::fmt::{Result as FmtResult, Write as _};
 // TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::fs;
 // TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
 use std::path::{Path, PathBuf};
 
 use cargo_rudzio::generate::{plan_from_manifest, write_runner};
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use cargo_rudzio_test_helpers::CARGO_NET_OFFLINE_ENV;
 use rudzio::common::context::Suite;
 // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
@@ -38,6 +41,7 @@ use rudzio::runtime::tokio::Multithread as TokioMultithread;
 fn rudzio_source_root() -> PathBuf {
     rudzio::manifest_dir!().join("..")
 }
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 
 /// Workspace + consumer skeleton with one `[[test]]` entry. Returns
 /// the test-root directory so the caller writes whatever shape it needs.
@@ -84,6 +88,7 @@ fn write_single_binary_workspace(root: &Path, rudzio_root: &Path) -> io::Result<
         consumer.join("src").join("lib.rs"),
         "// rudzio_test marker\n",
     )?;
+    // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
     Ok(test_root_dir)
 }
 
@@ -153,11 +158,15 @@ fn write_two_binary_workspace(root: &Path, rudzio_root: &Path) -> io::Result<(Pa
 fn emit_combined(temp: &Path) -> anyhow::Result<String> {
     let manifest = temp.join("Cargo.toml");
     let plan = plan_from_manifest(&manifest, CARGO_NET_OFFLINE_ENV)?;
+    // TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
     let out_dir = plan.default_output_dir();
+    // TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
     write_runner(&plan, &out_dir)?;
     let main_rs = fs::read_to_string(out_dir.join("src").join("main.rs"))?;
     let mut combined = format!("--- main.rs ---\n{main_rs}");
+    // TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
     let members_dir = out_dir.join("members");
+    // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
     // TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
     if let Ok(entries) = fs::read_dir(&members_dir) {
         // TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it

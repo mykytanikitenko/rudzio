@@ -72,11 +72,14 @@
 //! confused for the regression assertion).
 
 // TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::fs;
 // TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 
 use cargo_rudzio_test_helpers::{IsolatedCargoSuite, IsolatedCargoTest};
 // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
@@ -84,6 +87,7 @@ use rudzio::runtime::tokio::Multithread;
 
 /// A trivial `src/lib.rs` carrying exactly ONE `#[rudzio::test]`.
 /// The lib test is the visibility baseline: every fixture asserts
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 /// it ran (catching the failure mode "the WHOLE run silently
 /// produced zero tests", which would otherwise pass a count check
 /// against just the regression test).
@@ -134,6 +138,7 @@ fn rudzio_test_block(marker_name: &str) -> String {
 /// inside an `#[cfg(any(test, rudzio_test))]` block alongside the
 /// bin's `fn main()`. The variant Bug #16 covers
 /// (`src/bin/server/ops.rs` — a submodule of the bin) is treated
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 /// by the rudzio toolchain identically as far as the lib-vs-bin
 /// compile-unit split goes; this variant pins the entry file
 /// specifically because some structural fixes might handle
@@ -183,6 +188,7 @@ fn customize_bin_main_test(workspace: &Path) -> io::Result<()> {
 }
 
 /// Fixture: `examples/sample.rs` contains a `#[rudzio::test]`
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 /// alongside a trivial `fn main()`. `examples/` is one of cargo's
 /// standard target kinds; cargo can build them under `cargo build
 /// --examples`. Rudzio's CLI consumes `--examples` but doesn't
@@ -230,6 +236,7 @@ fn customize_example_test(workspace: &Path) -> io::Result<()> {
 }
 
 /// Fixture: `benches/sample.rs` contains a `#[rudzio::test]`. Same
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 /// shape as the examples fixture but under `benches/`. Cargo's
 /// bench target kind has stricter compile rules (the `test` crate
 /// harness is involved), but a `#[rudzio::test]` declaration
@@ -285,6 +292,7 @@ fn customize_bench_test(workspace: &Path) -> io::Result<()> {
 /// Fixture: `tests/foo.rs` declares `mod helper;`; cargo resolves
 /// the helper at `tests/foo/helper.rs`; the helper file contains
 /// the `#[rudzio::test]`. The audit (#6) flagged
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 /// `discover_test_root_helpers` as gating subdirectory walks on
 /// the entry file being named `mod.rs` / `main.rs` / `lib.rs` —
 /// a flat `tests/foo.rs` entry skips its `<sub>/` mod sources.
@@ -355,6 +363,7 @@ fn customize_tests_subdir_helper(workspace: &Path) -> io::Result<()> {
     )?;
 
     Ok(())
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 }
 
 /// Fixture: `src/lib.rs` uses `#[path = "../shared/escaped.rs"]`
@@ -422,6 +431,7 @@ fn customize_path_attr_escape(workspace: &Path) -> io::Result<()> {
         shared.join("escaped.rs"),
         rudzio_test_block("path_attr_escape_test"),
     )?;
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 
     Ok(())
 }
@@ -543,9 +553,11 @@ mod tests {
         }
         InvariantOutcome::SilentlyDisappeared
     }
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 
     /// Spawn `cargo-rudzio test` against the fixture with per-test
     /// isolated cargo state (hardlinked registry, fresh target
+    // TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
     /// dir). `CARGO_NET_OFFLINE=true` keeps the spawned cargo away
     /// from the network; the pre-warmed registry covers every
     /// crate the fixture pulls in.
