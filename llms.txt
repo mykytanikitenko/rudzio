@@ -160,6 +160,13 @@ short warning list; review via `git diff`.
   `scan_unbroadened_cfg_test_mods` for the diagnostic warning pass
   that spots bare `#[cfg(test)] mod` in src that would be invisible
   under `cargo rudzio test`.
+- `[package.metadata.rudzio]` in a member's `Cargo.toml` is load-bearing
+  for the aggregator. `features = ["..."]` lists the member's own feature
+  names that cargo-rudzio folds into the generated bridge crate's
+  `default` set, so `#[cfg(feature = ...)]`-gated integration tests
+  compile under `cargo rudzio test`. Any feature a member's tests are
+  gated behind MUST be listed here or those tests silently vanish from
+  the aggregated run.
 
 ## Optional
 
