@@ -4,8 +4,8 @@
 //! produces N futures and drives them via `futures::join_all` on the same
 //! task (cooperative concurrency, not thread-parallelism). Both are
 //! stateless — holding them behind `&self` in `run` is zero-cost and
-//! allows their literals (`Sequential(1000)`) to be evaluated directly at
-//! the `benchmark = ...` attribute site.
+//! allows their constructors (`Sequential::new(1000)`) to be evaluated
+//! directly at the `benchmark = ...` attribute site.
 
 use std::iter;
 use std::panic::AssertUnwindSafe;
