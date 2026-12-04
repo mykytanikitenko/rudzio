@@ -1,4 +1,5 @@
 # TODO(lint/no-non-fish-script): shebang interpreter is 'bash', not fish
+# TODO(lint/test-rule): real finding at line 2
 #!/usr/bin/env bash
 # rudzio CLI demo script. Recorded by asciinema, converted to gif by agg.
 # Drive via `just demo`.
