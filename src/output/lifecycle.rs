@@ -1,7 +1,7 @@
 //! Process-wide lifecycle event channel.
 //!
 //! Populated by [`crate::output::init::init`] at startup and read by
-//! [`send_lifecycle`]. Kept in a [`OnceLock`] so the
+//! [`send`]. Kept in a [`OnceLock`] so the
 //! [`crate::output::first_poll::FirstPoll`] wrapper doesn't need the
 //! sender threaded through every dispatch signature.
 

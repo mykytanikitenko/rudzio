@@ -1,6 +1,6 @@
 //! Live-region test output with per-test stdio capture.
 //!
-//! The runner calls [`init`] once at startup with the resolved
+//! The runner calls [`init::init`] once at startup with the resolved
 //! [`crate::config::Config`]. On Unix terminals this returns a
 //! [`CaptureGuard`] that owns:
 //!

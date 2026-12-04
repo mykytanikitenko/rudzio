@@ -163,7 +163,7 @@ pub struct TestSummary {
     /// Tests cancelled before completion.
     pub cancelled: usize,
     /// Tests whose elapsed time reached the `--ensure-time` critical
-    /// threshold. Counted as failures for [`is_success`] so the run
+    /// threshold. Counted as failures for [`TestSummary::is_success`] so the run
     /// exits non-zero whenever any test was slower than the configured
     /// hard limit.
     pub ensure_time_exceeded: usize,
@@ -180,7 +180,7 @@ pub struct TestSummary {
     /// Tests that passed.
     pub passed: usize,
     /// Combined count of suite-level + per-test teardown failures
-    /// (Err *or* panic *or* Hung). Drives [`is_success`] so a botched
+    /// (Err *or* panic *or* Hung). Drives [`TestSummary::is_success`] so a botched
     /// cleanup fails the run even when every test body passed.
     pub teardown_failures: usize,
     /// Tests that exceeded their timeout but did not escalate to hang.

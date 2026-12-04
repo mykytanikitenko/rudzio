@@ -5,11 +5,11 @@
 //! originals wrapped in a [`Capture`] bundle. The read ends are handed
 //! to [`crate::output::reader`]; the saved originals are held by the
 //! [`crate::output::CaptureGuard`] and restored on drop via
-//! [`restore`].
+//! [`SavedFds::restore`].
 //!
 //! The whole module is Unix-only — the live-output feature falls back
 //! to plain mode with no capture on Windows (see
-//! [`crate::output::init`]). `libc` FFI requires a module-level
+//! [`crate::output::init::init`]). `libc` FFI requires a module-level
 //! `#![expect(unsafe_code, …)]`; the pattern mirrors the runtime-local
 //! allow in `src/runtime/embassy.rs`.
 
@@ -130,7 +130,7 @@ impl SavedFds {
 /// Save FDs 1 and 2 and install anonymous pipes in their place.
 ///
 /// Hands back the read ends plus the saved originals. Best-effort
-/// enlargement of the pipe buffers to [`PIPE_SIZE`] — ignored silently
+/// enlargement of the pipe buffers to `PIPE_SIZE` — ignored silently
 /// if the platform or system policy refuses.
 ///
 /// # Errors

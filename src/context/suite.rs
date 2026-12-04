@@ -114,7 +114,7 @@ where
     /// inherit the cancellation.
     ///
     /// `config` is the resolved run configuration (CLI flags + env snapshot),
-    /// mirroring [`Runtime::config`](crate::runtime::Runtime::config). Passed
+    /// mirroring [`Runtime::config`]. Passed
     /// directly so `setup` bodies don't need to reach through `rt` for it.
     fn setup(
         rt: &'suite_context R,

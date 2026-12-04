@@ -8,7 +8,7 @@
 //!    stderr pipe into a drawer that is probably also unwinding, so
 //!    the user would see a frozen terminal with no backtrace. The
 //!    hook detects the "no current test" case via the thread-local
-//!    [`CURRENT_TEST_ID`] and restores FDs 1 and 2 before chaining
+//!    `CURRENT_TEST_ID` and restores FDs 1 and 2 before chaining
 //!    to the previous hook — so the backtrace lands on the real
 //!    terminal.
 //! 2. **Carry the previous panic hook behaviour for test panics**,

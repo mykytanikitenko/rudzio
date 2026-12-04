@@ -6238,7 +6238,7 @@ fn build_cargo_toml(plan: &Plan) -> Result<String> {
     // (already injected above as `rudzio = { path = ..., features = [...] }`),
     // and skip non-bridged bin-only members (cargo rejects libless path
     // deps; they participate via the aggregator's `[workspace.members]`
-    // list so `expose_bins` can see them in cargo-metadata output).
+    // list so they appear in cargo-metadata output).
     //
     // Members that carry src-embedded rudzio suites go through a
     // generated bridge crate (see `bridge_applies_to`): instead of the
@@ -6351,9 +6351,9 @@ fn build_cargo_toml(plan: &Plan) -> Result<String> {
     doc.insert("dependencies", Item::Table(deps));
 
     // No `[build-dependencies]` needed — the aggregator's `build.rs`
-    // shells out to `cargo build --bins` directly (std-only) rather than
-    // going through `rudzio::build::expose_bins`, which can't reach
-    // bin-only workspace members when the aggregator is its own workspace.
+    // shells out to `cargo build --bins` directly (std-only), which can
+    // reach bin-only workspace members even when the aggregator is its own
+    // workspace.
 
     emit_features_table(&mut doc, plan);
 
