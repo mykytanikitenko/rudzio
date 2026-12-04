@@ -834,7 +834,7 @@ the runner dispatches through the strategy, collects per-iteration
 timings, and prints a distribution.
 
 ```rust
-#[rudzio::test(benchmark = rudzio::bench::strategy::Sequential(1000))]
+#[rudzio::test(benchmark = rudzio::bench::strategy::Sequential::new(1000))]
 async fn query_latency(ctx: &Test) -> anyhow::Result<()> {
     ctx.yield_now().await;
     Ok(())
@@ -848,7 +848,7 @@ async fn under_load(_ctx: &Test) -> anyhow::Result<()> {
 
 Stock strategies (`rudzio::bench::strategy`):
 
-- `Sequential(N)` — run the body `N` times one after another.
+- `Sequential::new(N)` — run the body `N` times one after another.
 - `Concurrent(N)` — drive `N` copies of the body concurrently on the
   same task via `futures::join_all` (no spawn, works under `!Send`
   runtimes like compio / embassy / tokio `Local`).
@@ -894,10 +894,10 @@ rejection, no CPU pinning, no `std::hint::black_box`.
 The numbers are useful when the signal sits comfortably above the
 measurement floor:
 
-- **Regression tracking.** Yesterday's `Sequential(1000)` p50 was 45 µs;
+- **Regression tracking.** Yesterday's `Sequential::new(1000)` p50 was 45 µs;
   today it's 70 µs — real signal.
 - **Distribution-shape comparison.** Run the same body under
-  `Sequential(N)` and `Concurrent(N)` and compare how p99 and the
+  `Sequential::new(N)` and `Concurrent(N)` and compare how p99 and the
   coefficient of variation diverge.
 - **Integration-level work.** End-to-end flows involving IO, allocation,
   or cross-thread coordination, where per-iteration cost is orders of
