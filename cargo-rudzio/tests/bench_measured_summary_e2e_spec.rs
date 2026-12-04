@@ -32,8 +32,8 @@ use std::process::{Command, Output};
 
 use cargo_rudzio_test_helpers::ANYHOW_VERSION;
 use cargo_rudzio_test_helpers::{
-    IsolatedCargoSuite, IsolatedCargoTest, RunSummary, assert_exact_test_names, assert_fresh_binary,
-    assert_summary, combined_output,
+    IsolatedCargoSuite, IsolatedCargoTest, RunSummary, assert_exact_test_names,
+    assert_fresh_binary, assert_summary, combined_output,
 };
 use rudzio::runtime::tokio::Multithread;
 
@@ -112,24 +112,22 @@ anyhow = { workspace = true }
 /// isolated cargo env, injecting `RUDZIO_RUNNER_ARGS=--bench` so the
 /// runner dispatches bench-annotated tests through their strategy.
 fn run_cargo_rudzio(root: &Path, cargo_home: &Path, cargo_target_dir: &Path) -> io::Result<Output> {
-    Command::new(
-        assert_fresh_binary(env!("CARGO_BIN_EXE_cargo-rudzio")).map_err(io::Error::other)?,
-    )
-    .arg("test")
-    .current_dir(root)
-    .env(
-        "CARGO",
-        env::var_os("CARGO").unwrap_or_else(|| "cargo".into()),
-    )
-    .env("CARGO_HOME", cargo_home)
-    .env("CARGO_TARGET_DIR", cargo_target_dir)
-    .env(
-        "CARGO_NET_OFFLINE",
-        cargo_rudzio_test_helpers::CARGO_NET_OFFLINE,
-    )
-    .env("NO_COLOR", "1")
-    .env(rudzio::RUNNER_ARGS_ENV, "--bench")
-    .output()
+    Command::new(assert_fresh_binary(env!("CARGO_BIN_EXE_cargo-rudzio")).map_err(io::Error::other)?)
+        .arg("test")
+        .current_dir(root)
+        .env(
+            "CARGO",
+            env::var_os("CARGO").unwrap_or_else(|| "cargo".into()),
+        )
+        .env("CARGO_HOME", cargo_home)
+        .env("CARGO_TARGET_DIR", cargo_target_dir)
+        .env(
+            "CARGO_NET_OFFLINE",
+            cargo_rudzio_test_helpers::CARGO_NET_OFFLINE,
+        )
+        .env("NO_COLOR", "1")
+        .env(rudzio::RUNNER_ARGS_ENV, "--bench")
+        .output()
 }
 
 #[rudzio::suite([(
@@ -140,7 +138,7 @@ fn run_cargo_rudzio(root: &Path, cargo_home: &Path, cargo_target_dir: &Path) -> 
 mod tests {
     use super::{
         IsolatedCargoTest, Path, RunSummary, assert_exact_test_names, assert_summary,
-        combined_output, fs, run_cargo_rudzio, rudzio_source_root, write_fixture,
+        combined_output, fs, rudzio_source_root, run_cargo_rudzio, write_fixture,
     };
 
     /// Repo root of the rudzio workspace under test (parent of `cargo-rudzio/`).
