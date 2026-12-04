@@ -37,3 +37,4 @@ tmp
 # without touching this file each time a new linter lands.
 linters/*-report.txt
 linters/target/
+.env
