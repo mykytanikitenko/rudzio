@@ -96,7 +96,10 @@ pub fn resolve(workspace_root: &Path, cli_config: &[String]) -> Result<BTreeMap<
     if let Some(home) = cargo_home()
         && let Some(config) = discover_config_file(&home)
     {
-        let base = home.parent().map_or_default(Path::to_path_buf);
+        let base = home
+            .parent()
+            .ok_or_else(|| anyhow::anyhow!("`{}` has no parent directory", home.display()))?
+            .to_path_buf();
         merge_file(&mut merged, &config, &base)?;
     }
 
@@ -253,7 +256,10 @@ fn merge_cli_config(
             let base = abs
                 .parent()
                 .and_then(Path::parent)
-                .map_or_default(Path::to_path_buf);
+                .ok_or_else(|| {
+                    anyhow::anyhow!("`{}` has no parent directory two levels up", abs.display())
+                })?
+                .to_path_buf();
             merge_file(merged, &abs, &base)
                 // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("loading `--config` file {value}")`; use a memory-mapped, reused-buffer, or borrowed alternative
                 .with_context(|| format!("loading `--config` file {value}"))?;

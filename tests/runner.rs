@@ -449,7 +449,8 @@ mod config_parser {
             process::id(),
             SystemTime::now()
                 .duration_since(UNIX_EPOCH)
-                .map_or_default(|elapsed| elapsed.as_nanos()),
+                .expect("system clock is before the Unix epoch")
+                .as_nanos(),
         ));
         let writer = LogfileWriter::open(Some(&path))?;
         anyhow::ensure!(
@@ -935,7 +936,8 @@ mod config_parser {
             process::id(),
             SystemTime::now()
                 .duration_since(UNIX_EPOCH)
-                .map_or_default(|elapsed| elapsed.as_nanos()),
+                .expect("system clock is before the Unix epoch")
+                .as_nanos(),
         ));
         fs::write(&path, "stale content from a previous run\n")?;
         let writer = LogfileWriter::open(Some(&path))?;

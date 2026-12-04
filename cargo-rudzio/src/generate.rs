@@ -2416,15 +2416,24 @@ pub fn collect_rudzio_spec(
     let path_holder = resolved.iter().find(|entry| entry.path.is_some());
     let git_holder = resolved.iter().find(|entry| entry.git.is_some());
     if let (Some(path_entry), Some(git_entry)) = (path_holder, git_holder) {
+        let path = path_entry.path.as_ref().ok_or_else(|| {
+            anyhow!(
+                "path-holding member `{}` has an empty `path`",
+                path_entry.member
+            )
+        })?;
+        let git = git_entry.git.as_ref().ok_or_else(|| {
+            anyhow!(
+                "git-holding member `{}` has an empty `git`",
+                git_entry.member
+            )
+        })?;
         bail!(
             "rudzio is declared inconsistently across workspace members: `{}` uses path={}, `{}` uses git={} — aggregator can't unify these",
             path_entry.member,
-            path_entry
-                .path
-                .as_ref()
-                .map_or_default(|displayable| displayable.display().to_string()),
+            path.display(),
             git_entry.member,
-            git_entry.git.clone().unwrap_or_default(),
+            git,
         );
     }
 
