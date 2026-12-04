@@ -1808,7 +1808,10 @@ mod config_parser {
     (runtime = monoio::Runtime::new, suite = Suite, test = Test),
 ])]
 mod bench_strategies {
+    use std::sync::Arc;
+
     use rudzio::bench::Strategy as _;
+    use rudzio::context::Test as _;
 
     use super::{AtomicUsize, BoxError, Concurrent, Ordering, Report, Sequential, Test, box_error};
 
@@ -1850,6 +1853,89 @@ mod bench_strategies {
         anyhow::ensure!(report.iterations == 5);
         anyhow::ensure!(report.samples.len() == 5);
         anyhow::ensure!(report.is_success());
+        anyhow::ensure!(report.strategy == "Concurrent(5)");
+        Ok(())
+    }
+
+    #[rudzio::test]
+    async fn concurrent_with_concurrency_runs_looped_body(_ctx: &Test) -> anyhow::Result<()> {
+        let count = AtomicUsize::new(0);
+        let report: Report = Concurrent::with_concurrency(4, 100)
+            .run(
+                || async {
+                    let _prev = count.fetch_add(1, Ordering::SeqCst);
+                    Ok(())
+                },
+                |_| {},
+            )
+            .await?;
+        anyhow::ensure!(count.load(Ordering::SeqCst) == 400);
+        anyhow::ensure!(report.iterations == 400, "iterations = {}", report.iterations);
+        anyhow::ensure!(report.samples.len() == 400);
+        anyhow::ensure!(report.is_success());
+        anyhow::ensure!(report.strategy == "Concurrent(4x100)");
+        Ok(())
+    }
+
+    /// `with_concurrency(M, K)` keeps at most `M` bodies in flight while
+    /// still overlapping them (never degrading to serial): the driver's
+    /// refilling window must cap observed concurrency at `M` and also show
+    /// evidence of overlap across `M * K` total invocations.
+    #[rudzio::test]
+    async fn concurrent_with_concurrency_bounds_in_flight(ctx: &Test) -> anyhow::Result<()> {
+        let in_flight = Arc::new(AtomicUsize::new(0));
+        let max_seen = Arc::new(AtomicUsize::new(0));
+        let report: Report = Concurrent::with_concurrency(4, 200)
+            .run(
+                {
+                    let in_flight = Arc::clone(&in_flight);
+                    let max_seen = Arc::clone(&max_seen);
+                    move || {
+                        let in_flight = Arc::clone(&in_flight);
+                        let max_seen = Arc::clone(&max_seen);
+                        async move {
+                            let prev = in_flight.fetch_add(1, Ordering::SeqCst);
+                            max_seen.fetch_max(prev + 1, Ordering::SeqCst);
+                            ctx.yield_now().await;
+                            in_flight.fetch_sub(1, Ordering::SeqCst);
+                            Ok(())
+                        }
+                    }
+                },
+                |_| {},
+            )
+            .await?;
+        let max = max_seen.load(Ordering::SeqCst);
+        anyhow::ensure!(max <= 4, "max in-flight = {max}");
+        anyhow::ensure!(max >= 2, "expected overlap, max in-flight = {max}");
+        anyhow::ensure!(
+            in_flight.load(Ordering::SeqCst) == 0,
+            "in-flight leak: {}",
+            in_flight.load(Ordering::SeqCst)
+        );
+        anyhow::ensure!(report.iterations == 800, "iterations = {}", report.iterations);
+        anyhow::ensure!(report.samples.len() == 800);
+        anyhow::ensure!(report.is_success());
+        Ok(())
+    }
+
+    /// `Concurrent::new(N)` must preserve the historical single-shot
+    /// fan-out (N bodies in flight, N samples, `"Concurrent(N)"` label).
+    #[rudzio::test]
+    async fn concurrent_new_stays_single_shot(_ctx: &Test) -> anyhow::Result<()> {
+        let count = AtomicUsize::new(0);
+        let report: Report = Concurrent::new(5)
+            .run(
+                || async {
+                    let _prev = count.fetch_add(1, Ordering::SeqCst);
+                    Ok(())
+                },
+                |_| {},
+            )
+            .await?;
+        anyhow::ensure!(count.load(Ordering::SeqCst) == 5);
+        anyhow::ensure!(report.iterations == 5, "iterations = {}", report.iterations);
+        anyhow::ensure!(report.samples.len() == 5);
         anyhow::ensure!(report.strategy == "Concurrent(5)");
         Ok(())
     }
