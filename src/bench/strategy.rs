@@ -1,13 +1,14 @@
 //! Composable benchmark [`Strategy`] trait plus primitive implementations.
 //!
 //! [`Sequential`] runs the body N times one after another; [`Concurrent`]
-//! produces N futures and drives them via `futures::join_all` on the same
-//! task (cooperative concurrency, not thread-parallelism). Both are
-//! stateless — holding them behind `&self` in `run` is zero-cost and
-//! allows their constructors (`Sequential::new(1000)`) to be evaluated
-//! directly at the `benchmark = ...` attribute site.
+//! keeps `M` bodies in flight at once, running each `K` times, driven
+//! cooperatively on the same task (scheduler-level concurrency, not
+//! thread-parallelism). Both are stateless — holding them behind `&self`
+//! in `run` is zero-cost and allows their constructors
+//! (`Sequential::new(1000)`, `Concurrent::new(1000)`,
+//! `Concurrent::with_concurrency(M, K)`) to be evaluated directly at the
+//! `benchmark = ...` attribute site.
 
-use std::iter;
 use std::panic::AssertUnwindSafe;
 use std::time::{Duration, Instant};
 
@@ -129,27 +130,50 @@ impl Strategy for Sequential {
     }
 }
 
-/// Produce `N` futures up front and drive them concurrently on the same
-/// task via [`futures_util::future::join_all`].
+/// Keep `M` bodies in flight at once, running each `K` times, on the same
+/// task via a refilling [`futures_util::stream::FuturesUnordered`] window.
 ///
 /// The strategy is scheduler-level concurrency, not thread parallelism —
 /// every iteration shares one executor task. That's what makes it cheap
 /// (no spawn, no Send bound) and lets it work under `!Send` runtimes
-/// (compio, embassy, tokio `Local`, futures `LocalPool`). Per-iteration
-/// latency is measured from the moment each inner future is first polled,
-/// so samples capture time spent awaiting I/O / timers / other
-/// iterations rather than the cost of setting up the N-way fan-out.
+/// (compio, embassy, tokio `Local`, futures `LocalPool`). The window never
+/// holds more than `concurrency` bodies at once, so peak memory and
+/// scheduler pressure stay bounded even for a large `M * K` budget.
+/// Per-iteration latency is measured from the moment each inner future is
+/// first polled, so samples capture time spent awaiting I/O / timers /
+/// other iterations rather than the cost of setting up the fan-out.
 #[derive(Debug, Clone, Copy)]
 #[non_exhaustive]
-pub struct Concurrent(pub usize);
+pub struct Concurrent {
+    /// Bodies in flight at once (`M`).
+    pub concurrency: usize,
+    /// Iterations per body-in-flight (`K`).
+    pub per_looper: usize,
+}
 
 impl Concurrent {
     /// Construct a `Concurrent` strategy that drives `iterations` copies
-    /// of the body on the same task.
+    /// of the body on the same task, one iteration each — single-shot
+    /// fan-out, preserving the historical tuple constructor's behavior.
     #[inline]
     #[must_use]
     pub const fn new(iterations: usize) -> Self {
-        Self(iterations)
+        Self {
+            concurrency: iterations,
+            per_looper: 1,
+        }
+    }
+
+    /// Construct a `Concurrent` strategy that keeps `concurrency` bodies in
+    /// flight at once, running each `per_looper` times, for
+    /// `concurrency * per_looper` total samples.
+    #[inline]
+    #[must_use]
+    pub const fn with_concurrency(concurrency: usize, per_looper: usize) -> Self {
+        Self {
+            concurrency,
+            per_looper,
+        }
     }
 }
 
@@ -161,37 +185,45 @@ impl Strategy for Concurrent {
         Fut: Future<Output = Result<(), BoxError>>,
         P: FnMut(ProgressSnapshot),
     {
-        let iterations = self.0;
+        let concurrency = self.concurrency;
+        let per_looper = self.per_looper;
+        let total = concurrency
+            .checked_mul(per_looper)
+            .ok_or(TypedError::IterationCount)?;
         // Progress granularity: report every ~1% of iterations. The divisor
         // is a non-zero literal so `checked_div` cannot fail; `.max(1)` floors
         // the stride at one tick per iteration for tiny budgets.
-        let stride = iterations
+        let stride = total
             .checked_div(100)
             .ok_or(TypedError::IterationCount)?
             .max(1);
         let start = Instant::now();
-        // body() is `FnMut`; we call it sequentially up front, then
-        // drive the resulting futures via `FuturesUnordered` so we can
-        // emit progress per-completion rather than waiting for the full
-        // join. `iter_start` is captured inside each wrapped future so
-        // the sample measures the body's actual polling time, not the
-        // fan-out overhead.
-        let mut in_flight: FuturesUnordered<_> = iter::repeat_with(|| {
+        // `body` is `FnMut`; the driver calls it strictly sequentially and
+        // never shares it across tasks, so no `Arc`/`Mutex`/`Send` bound is
+        // needed. Each call yields a fresh future; `iter_start` is captured
+        // inside the wrapped future so the sample measures the body's actual
+        // polling time, not the fan-out overhead.
+        let mut make_iter = || {
             let fut = body();
             async move {
                 let iter_start = Instant::now();
                 let result = AssertUnwindSafe(fut).catch_unwind().await;
                 (iter_start.elapsed(), result)
             }
-        })
-        .take(iterations)
-        .collect();
+        };
 
-        let mut samples = Vec::with_capacity(iterations);
+        let mut samples = Vec::with_capacity(total);
         let mut failures = Vec::new();
         let mut panics: usize = 0;
         let mut done: usize = 0;
-        on_progress(ProgressSnapshot::initial(iterations));
+
+        // Seed the window with `concurrency` bodies (capped at `total` for
+        // degenerate zero budgets), then refill one slot per completion
+        // until all `total` iterations have been launched.
+        let mut in_flight: FuturesUnordered<_> =
+            (0..concurrency.min(total)).map(|_| make_iter()).collect();
+        let mut launched = concurrency.min(total);
+        on_progress(ProgressSnapshot::initial(total));
         while let Some((iter_elapsed, result)) = in_flight.next().await {
             match result {
                 Ok(Ok(())) => samples.push(iter_elapsed),
@@ -199,14 +231,22 @@ impl Strategy for Concurrent {
                 Err(_payload) => panics = iteration_increment(panics)?,
             }
             done = iteration_increment(done)?;
-            if done.is_multiple_of(stride) || done == iterations {
-                let snapshot = snapshot_or_initial(&samples, done, iterations);
+            if launched < total {
+                in_flight.push(make_iter());
+                launched = iteration_increment(launched)?;
+            }
+            if done.is_multiple_of(stride) || done == total {
+                let snapshot = snapshot_or_initial(&samples, done, total);
                 on_progress(snapshot);
             }
         }
         Ok(Report {
-            strategy: format!("Concurrent({iterations})"),
-            iterations,
+            strategy: if per_looper == 1 {
+                format!("Concurrent({concurrency})")
+            } else {
+                format!("Concurrent({concurrency}x{per_looper})")
+            },
+            iterations: total,
             samples,
             failures,
             panics,

@@ -807,7 +807,7 @@ async fn query_latency(ctx: &Test) -> anyhow::Result<()> {
     Ok(())
 }
 
-#[rudzio::test(benchmark = rudzio::bench::strategy::Concurrent(100))]
+#[rudzio::test(benchmark = rudzio::bench::strategy::Concurrent::new(100))]
 async fn under_load(_ctx: &Test) -> anyhow::Result<()> {
     Ok(())
 }
@@ -816,9 +816,16 @@ async fn under_load(_ctx: &Test) -> anyhow::Result<()> {
 Stock strategies (`rudzio::bench::strategy`):
 
 - `Sequential::new(N)` — run the body `N` times one after another.
-- `Concurrent(N)` — drive `N` copies of the body concurrently on the
-  same task via `futures::join_all` (no spawn, works under `!Send`
-  runtimes like compio / embassy / tokio `Local`).
+- `Concurrent::new(N)` — drive `N` copies of the body concurrently, one
+  iteration each, on the same task via a refilling `FuturesUnordered`
+  window (no spawn, works under `!Send` runtimes like compio / embassy /
+  tokio `Local`).
+- `Concurrent::with_concurrency(M, K)` — keep `M` bodies in flight at
+  once, running each `K` times, for `M * K` total samples. Decouples the
+  concurrency knob (bodies in flight) from the sample-count knob
+  (iterations), so a body can be driven under sustained load instead of a
+  single-shot fan-out. E.g. `Concurrent::with_concurrency(8, 12_500)`
+  keeps 8 bodies in flight continuously for 100_000 samples.
 
 The `Strategy` trait is one method; add your own (warm-up then measure,
 repeat-K-rounds, rate-limit-to-X-rps) by writing a new impl. The
@@ -864,7 +871,7 @@ measurement floor:
 - **Regression tracking.** Yesterday's `Sequential::new(1000)` p50 was 45 µs;
   today it's 70 µs — real signal.
 - **Distribution-shape comparison.** Run the same body under
-  `Sequential::new(N)` and `Concurrent(N)` and compare how p99 and the
+  `Sequential::new(N)` and `Concurrent::new(N)` and compare how p99 and the
   coefficient of variation diverge.
 - **Integration-level work.** End-to-end flows involving IO, allocation,
   or cross-thread coordination, where per-iteration cost is orders of
