@@ -3,6 +3,7 @@
 //! Aggregates the `generate_spec` and `spawn_env_spec` test modules under
 //! a single `#[rudzio::main]` per the workspace-wide one-binary rule.
 
+mod bench_measured_summary_e2e_spec;
 mod bug_10_helper_isolation_edge_cases_spec;
 mod bug_11_double_execution_edge_cases_spec;
 mod bug_12_bare_use_alias_spec;
@@ -11,7 +12,6 @@ mod bug_16_bin_source_tests_invisible_spec;
 mod bug_18_aggregator_cache_invalidation_spec;
 mod bug_19_bin_crate_root_resolution_spec;
 mod bug_8_helper_discovery_edge_cases_spec;
-mod bench_measured_summary_e2e_spec;
 mod build_freshness_spec;
 mod cfg_test_warning_narrowing_spec;
 mod cli_spec;

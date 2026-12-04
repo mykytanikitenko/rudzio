@@ -37,8 +37,8 @@ end
 set -l tracked (mktemp)
 git ls-files >"$tracked"
 # Findings lacking file:line cannot be located: report, never drop silently.
-jq -r 'select(.file == null or .line == null) | "BLOCKED: \(.ruleId // "?") — no file:line: \(.message // "")"' "$findings_raw" >&2
-set -l findings (jq -sc --rawfile tracked "$tracked" '($tracked | split("\n")) as $t | map(select(.file != null and .line != null)) | map(select(.file as $f | $t | index($f))) | map(select(.ruleId != "todo-comments")) | unique | sort_by(.file, -(.line), .ruleId) | .[]' "$findings_raw")
+jq -r 'select(.file == null or .line == null or .line == 0) | "BLOCKED: \(.ruleId // "?") — no file:line: \(.message // "")"' "$findings_raw" >&2
+set -l findings (jq -sc --rawfile tracked "$tracked" '($tracked | split("\n")) as $t | map(select(.file != null and .line != null and .line >= 1)) | map(select(.file as $f | $t | index($f))) | map(select(.ruleId != "todo-comments")) | unique | sort_by(.file, -(.line), .ruleId) | .[]' "$findings_raw")
 rm -f "$tracked"
 rm -f "$findings_raw"
 
@@ -138,7 +138,7 @@ function _flush_file --argument-names path
         set -g current_findings
         return 0
     end
-    # Read the file into a list of lines (0-indexed).
+    # Read the file into a list of lines (1-indexed, as are all fish arrays).
     set -l file_lines
     while read -l ln
         set -a file_lines $ln
@@ -177,7 +177,7 @@ function _flush_file --argument-names path
         # goes directly above it (insert at 1-based `line`).
         set -l target (math "$line")
         set -l indent ""
-        if test $target -le (count $file_lines)
+        if test $target -ge 1 -a $target -le (count $file_lines)
             set indent (string match -r '^\s*' -- "$file_lines[$target]")
         end
         set -l marker "$indent$cp TODO(lint/$rule): $msg"
