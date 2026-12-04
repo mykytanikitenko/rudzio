@@ -32,6 +32,7 @@ impl DistSummary {
     /// Pack the distribution-summary fields.
     #[inline]
     #[must_use]
+    // TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
     pub const fn new(
         cov_permille: Option<u16>,
         histogram: [u32; HISTOGRAM_BUCKETS],

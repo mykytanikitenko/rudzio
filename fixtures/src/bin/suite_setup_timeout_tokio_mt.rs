@@ -15,9 +15,11 @@ use std::time::Duration;
 use rudzio::Config;
 use rudzio::context;
 use rudzio::runtime::Runtime;
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::Multithread;
 use rudzio::tokio_util::sync::CancellationToken;
 use rudzio::tokio_util::task::TaskTracker;
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use tokio::time::sleep;
 
 /// Suite whose [`context::Suite::setup`] hangs past the configured
@@ -51,6 +53,7 @@ where
     tracker: TaskTracker,
 }
 
+// TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
 impl<'suite_context, R> fmt::Debug for HangingSetupSuite<'suite_context, R>
 where
     R: Runtime<'suite_context> + Sync,
@@ -60,6 +63,7 @@ where
     }
 }
 
+// TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
 impl<'test_context, R> fmt::Debug for NeverBuiltTest<'test_context, R>
 where
     R: Runtime<'test_context> + Sync,
@@ -85,6 +89,7 @@ where
         &self.cancel
     }
 
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     fn context<'test_context>(
         &'test_context self,
         cancel: CancellationToken,
@@ -103,6 +108,7 @@ where
         self.rt
     }
 
+    // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     #[expect(
         clippy::print_stdout,
         reason = "this fixture asserts the suite-setup-timeout phase wrapper drops the in-flight setup future before completion; the println! after the sleep is the unreached marker that the integration test greps for absence"
@@ -129,10 +135,12 @@ where
         })
     }
 
+    // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     #[expect(
         clippy::print_stdout,
         reason = "this fixture asserts Suite::teardown does not run when setup timed out; the println! is the unreached marker that the integration test greps for absence"
     )]
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     fn teardown(
         self,
         _cancel: CancellationToken,
@@ -164,6 +172,7 @@ where
         self.rt
     }
 
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     fn teardown(
         self,
         _cancel: CancellationToken,
@@ -176,6 +185,7 @@ where
     }
 }
 
+// TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
 #[expect(
     clippy::unnecessary_wraps,
     reason = "this fixture asserts queued tests are Cancelled when Suite::setup times out; the never_runs() body trivially returns Ok(()) so its anyhow::Result<()> wrapper is redundant, but the framework requires the test fn signature to return anyhow::Result<()>"

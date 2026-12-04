@@ -6,7 +6,9 @@
 //! convention the user's repo might already use, and to make the
 //! intent obvious at a glance in the file listing.
 
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
 use std::fs;
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -17,6 +19,7 @@ use rudzio::runtime::futures::ThreadPool;
 #[cfg(all(any(test, rudzio_test), any(target_os = "linux", target_os = "macos"),))]
 use rudzio::runtime::monoio;
 #[cfg(any(test, rudzio_test))]
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::{CurrentThread, Local, Multithread};
 #[cfg(any(test, rudzio_test))]
 use rudzio::runtime::{async_std, compio, embassy, smol};
@@ -52,6 +55,8 @@ impl Outcome {
 #[inline]
 #[must_use]
 pub fn path_for(original: &Path) -> PathBuf {
+    // TODO(lint/no-to-string): owned-string conversion via `original.as_os_str().to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     let mut bytes = original.as_os_str().to_owned();
     bytes.push(SUFFIX);
     PathBuf::from(bytes)
@@ -70,6 +75,7 @@ pub fn path_for(original: &Path) -> PathBuf {
 ///
 /// Returns the underlying `io::Error` if [`fs::copy`] fails.
 #[inline]
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 pub fn copy_before_write(original: &Path) -> io::Result<Outcome> {
     let dest = path_for(original);
     if dest.exists() {

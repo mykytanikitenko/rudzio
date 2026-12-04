@@ -40,12 +40,14 @@
 //! warnings` in a scratch crate and asserts exit 0.
 
 use std::env;
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use cargo_rudzio_test_helpers::ANYHOW_VERSION;
 use cargo_rudzio_test_helpers::{IsolatedCargoSuite, IsolatedCargoTest};
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::Multithread as TokioMultithread;
 use tempfile::TempDir;
 
@@ -69,6 +71,7 @@ fn run_clippy_all_targets(
     cargo_home: &Path,
     cargo_target_dir: &Path,
 ) -> anyhow::Result<()> {
+    // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
     let cargo_bin = env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
     let output = Command::new(cargo_bin)
         .arg("clippy")
@@ -396,6 +399,7 @@ fn run_clippy_all_targets_expect_failure(
     cargo_home: &Path,
     cargo_target_dir: &Path,
 ) -> anyhow::Result<String> {
+    // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
     let cargo_bin = env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
     let output = Command::new(cargo_bin)
         .arg("clippy")

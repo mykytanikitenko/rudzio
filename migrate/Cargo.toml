@@ -51,6 +51,7 @@ rudzio = { workspace = true, features = [
 ] }
 
 [dev-dependencies]
+# TODO(lint/workspace-deps): [dev-dependencies] tempfile: inline version string "=3.27.0" (must be workspace = true)
 tempfile = "=3.27.0"
 
 [lints]

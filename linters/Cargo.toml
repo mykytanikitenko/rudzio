@@ -25,12 +25,22 @@ edition = "2024"
 publish = false
 
 [workspace.dependencies]
+# TODO(lint/workspace-deps): [workspace.dependencies] anyhow: string form "=1.0.105" (must be a table with default-features = false and features = [...])
 anyhow = "=1.0.105"
+# TODO(lint/workspace-deps): [workspace.dependencies] proc-macro2: missing default-features = false (declare it so default features never leak into the build)
 proc-macro2 = { version = "=1.0.107", features = ["span-locations"] }
+# TODO(lint/workspace-deps): [workspace.dependencies] quote: string form "=1.0.47" (must be a table with default-features = false and features = [...])
 quote = "=1.0.47"
+# TODO(lint/workspace-deps): [workspace.dependencies] rudzio: missing features = [...] (list every feature used)
+# TODO(lint/workspace-deps): [workspace.dependencies] rudzio: missing default-features = false (declare it so default features never leak into the build)
 rudzio = { version = "=0.2.0", path = ".." }
+# TODO(lint/workspace-deps): [workspace.dependencies] serde: missing default-features = false (declare it so default features never leak into the build)
 serde = { version = "=1.0.229", features = ["derive"] }
+# TODO(lint/workspace-deps): [workspace.dependencies] serde_json: string form "=1.0.154" (must be a table with default-features = false and features = [...])
 serde_json = "=1.0.154"
+# TODO(lint/workspace-deps): [workspace.dependencies] syn: missing default-features = false (declare it so default features never leak into the build)
 syn = { version = "=2.0.119", features = ["full", "extra-traits", "visit"] }
+# TODO(lint/workspace-deps): [workspace.dependencies] toml: string form "=1.1.8" (must be a table with default-features = false and features = [...])
 toml = "=1.1.8"
+# TODO(lint/workspace-deps): [workspace.dependencies] walkdir: string form "=2.5.0" (must be a table with default-features = false and features = [...])
 walkdir = "=2.5.0"

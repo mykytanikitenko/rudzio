@@ -4,6 +4,7 @@
 //! Printed at the end of a run to stdout. Progress lines during the run
 //! go through [`progress`].
 
+// TODO(lint/no-std-io): forbidden `use std::io::{self, Write};`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io::{self, Write};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -80,10 +81,14 @@ impl Report {
     #[must_use]
     pub const fn empty() -> Self {
         Self {
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             backups_created: Vec::new(),
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             cargo_toml_edits: Vec::new(),
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             files_touched: Vec::new(),
             tests_converted: 0,
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             warnings: Vec::new(),
         }
     }
@@ -95,6 +100,8 @@ impl Report {
     /// Returns the underlying [`io::Error`] if any of the writes or the
     /// final flush fails.
     #[inline]
+    // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
+    // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
     pub fn print_summary<W>(&self, mut out: W) -> io::Result<()>
     where
         W: Write,
@@ -200,6 +207,8 @@ impl Report {
 ///
 /// Returns the underlying [`io::Error`] from the write or flush.
 #[inline]
+// TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 pub fn progress<W>(mut out: W, msg: &str) -> io::Result<()>
 where
     W: Write,
@@ -210,6 +219,8 @@ where
 
 /// Render a single warning entry: header line plus an optional
 /// snippet-with-caret block when a source span was captured.
+// TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn render_warning<W>(mut out: W, warning: &Warning) -> io::Result<()>
 where
     W: Write,
@@ -226,23 +237,32 @@ where
         None => writeln!(out, "  {}: {}", warning.file.display(), warning.message)?,
     }
     // Without a captured span + source, we're done.
+    // TODO(lint/let-else-fallback): let-else diverts to `return Ok(..)` — the missing/error case is silently converted to success; propagate instead (`?`, `return Err(..)`, `bail!`) or use `ok_or(..)?`
     let (Some((offset, raw_len)), Some(source)) = (warning.span, &warning.source) else {
         return Ok(());
     };
     let span_len = raw_len.max(1);
     let scan_end = offset.min(source.len());
+    // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
     let line_start = source
         .get(..scan_end)
         .and_then(|prefix| prefix.rfind('\n'))
+        // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
         .map_or(0, |idx| idx.saturating_add(1));
+    // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
     let tail = source.get(line_start..).unwrap_or("");
+    // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
     let line_end = tail
         .find('\n')
+        // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
         .map_or(source.len(), |idx| line_start.saturating_add(idx));
+    // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
     let snippet = source.get(line_start..line_end).unwrap_or("");
+    // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
     let col = offset.saturating_sub(line_start);
     writeln!(out, "    | {snippet}")?;
     let pad = " ".repeat(col);
+    // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
     let caret_count = span_len.min(line_end.saturating_sub(offset).max(1));
     let underline = "^".repeat(caret_count);
     writeln!(out, "    | {pad}{underline}")?;

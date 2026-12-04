@@ -98,6 +98,8 @@ mod tests {
         };
 
         let expanded = expand_suite(&args, input_mod)?;
+        // TODO(lint/no-to-string): owned-string conversion via `expanded.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         let tokens = expanded.to_string();
 
         // The hidden forwarding macro (armed inside the module) is present so
@@ -134,7 +136,11 @@ mod tests {
         let first: ItemMod = parse_quote! { mod first { make_test!(a); } };
         let second: ItemMod = parse_quote! { mod second { make_test!(a); } };
 
+        // TODO(lint/no-to-string): owned-string conversion via `expand_suite(&args, first)?.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         let first_tokens = expand_suite(&args, first)?.to_string();
+        // TODO(lint/no-to-string): owned-string conversion via `expand_suite(&args, second)?.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         let second_tokens = expand_suite(&args, second)?.to_string();
 
         anyhow::ensure!(
@@ -185,11 +191,14 @@ mod tests {
         let mut helper_cfg = None;
         let mut token_cfg = None;
         for item_ts in top_level_items(expanded) {
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
+            // TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
             if let Ok(head) = syn::parse2::<FnHead>(item_ts.clone())
                 && head.ident == "__rudzio_run_test_tests_gated_0"
             {
                 helper_cfg = Some(has_cfg(&head.attrs));
             }
+            // TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
             if let Ok(syn::Item::Static(statik)) = syn::parse2::<syn::Item>(item_ts)
                 && statik.ident == "__RUDZIO_TOKEN_TESTS_GATED_0"
             {
@@ -229,6 +238,8 @@ mod tests {
         };
 
         let expanded = expand_suite(&args, input_mod)?;
+        // TODO(lint/no-to-string): owned-string conversion via `expanded.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         let tokens = expanded.to_string();
 
         anyhow::ensure!(

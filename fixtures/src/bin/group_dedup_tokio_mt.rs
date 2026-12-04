@@ -16,6 +16,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use rudzio::Config;
 use rudzio::context;
 use rudzio::runtime::Runtime;
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::Multithread;
 use rudzio::tokio_util::sync::CancellationToken;
 use rudzio::tokio_util::task::TaskTracker;
@@ -55,6 +56,7 @@ where
     tracker: TaskTracker,
 }
 
+// TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
 impl<'suite_context, R> fmt::Debug for CountingSuite<'suite_context, R>
 where
     R: Runtime<'suite_context> + Sync,
@@ -64,6 +66,7 @@ where
     }
 }
 
+// TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
 impl<'test_context, R> fmt::Debug for CountingTest<'test_context, R>
 where
     R: Runtime<'test_context> + Sync,
@@ -89,6 +92,7 @@ where
         &self.cancel
     }
 
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     fn context<'test_context>(
         &'test_context self,
         cancel: CancellationToken,
@@ -107,10 +111,12 @@ where
         self.rt
     }
 
+    // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     #[expect(
         clippy::print_stdout,
         reason = "this fixture asserts duplicate suite tuples collapse into one group by emitting machine-readable COUNTING_SUITE_SETUP lines that the integration test greps; println! is the deliberate channel"
     )]
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     fn setup(
         rt: &'suite_context R,
         cancel: CancellationToken,
@@ -128,10 +134,12 @@ where
         }))
     }
 
+    // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     #[expect(
         clippy::print_stdout,
         reason = "this fixture asserts duplicate suite tuples collapse into one group by emitting machine-readable COUNTING_SUITE_TEARDOWN lines that the integration test greps; println! is the deliberate channel"
     )]
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     fn teardown(
         self,
         _cancel: CancellationToken,
@@ -167,6 +175,7 @@ where
         self.rt
     }
 
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     fn teardown(
         self,
         _cancel: CancellationToken,

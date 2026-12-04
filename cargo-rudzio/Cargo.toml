@@ -43,12 +43,14 @@ toml_edit = { workspace = true }
 
 [dev-dependencies]
 anyhow = { workspace = true }
+# TODO(lint/workspace-deps): [dev-dependencies] serde_json: inline version string "=1.0.154" (must be workspace = true)
 serde_json = "=1.0.154"
 # `cargo-rudzio-test-helpers` carries the shared rudzio Suite/Test
 # scaffolding the integration tests use to provision a per-suite
 # tempdir + pre-warmed CARGO_HOME. It lives in a sibling crate so the
 # bridge (which mirrors dev-deps) can resolve it under v2 — no
 # cfg-gating tricks, no public-API leakage from cargo-rudzio itself.
+# TODO(lint/workspace-deps): [dev-dependencies] cargo-rudzio-test-helpers: path dependency "../cargo-rudzio-test-helpers" (must be workspace = true)
 cargo-rudzio-test-helpers = { path = "../cargo-rudzio-test-helpers" }
 rudzio = { workspace = true, features = [
   "common",
@@ -62,6 +64,7 @@ rudzio = { workspace = true, features = [
   "runtime-smol",
   "runtime-monoio",
 ] }
+# TODO(lint/workspace-deps): [dev-dependencies] tempfile: inline version string "=3.27.0" (must be workspace = true)
 tempfile = "=3.27.0"
 
 # Unix-only test dependencies.
@@ -73,6 +76,7 @@ tempfile = "=3.27.0"
 # the `pid_t` type alias used by `bug_14` and `edge_dep_rendering_e2e_spec`.
 [target.'cfg(unix)'.dev-dependencies]
 libc = { workspace = true }
+# TODO(lint/workspace-deps): [target.cfg(unix).dev-dependencies] rustix: inline version "=1.1.6" (must be workspace = true)
 rustix = { version = "=1.1.6", features = ["process"] }
 
 [lints]

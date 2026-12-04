@@ -21,6 +21,7 @@ use crate::suite::{RuntimeGroupKey, RuntimeGroupOwner, TestRunFn};
 #[non_exhaustive]
 pub struct Token {
     /// Source file path, used to sort tests into stable source order.
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     pub file: &'static str,
     /// `true` when the test was declared with
     /// `#[rudzio::test(benchmark = ...)]`. Runner-level filter: in
@@ -29,6 +30,7 @@ pub struct Token {
     /// the dispatch fn runs them through their strategy.
     pub has_benchmark: bool,
     /// Reason string supplied via `#[ignore = "…"]`; empty when none.
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     pub ignore_reason: &'static str,
     /// `true` when the test was declared with `#[ignore]` or
     /// `#[ignore = "…"]`.
@@ -46,10 +48,12 @@ pub struct Token {
     /// and the positional-filter / `--skip` substring-match runs against
     /// that same display form — so any fragment a user can copy out of
     /// the runner's output is a valid filter.
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     pub module_path: &'static str,
     /// Source-level test function name (the `fn` identifier, not the
     /// fully-qualified path). Joined with [`Self::module_path`] to form
     /// the display label.
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     pub name: &'static str,
     /// Per-test dispatch fn — see [`TestRunFn`] for the safety contract.
     pub run_test: TestRunFn,
@@ -62,6 +66,7 @@ pub struct Token {
     /// The runtime's display name comes from
     /// [`Runtime::name`](crate::runtime::Runtime::name), available only
     /// after the group thread constructs the runtime instance.
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     pub runtime_group_owner: &'static dyn RuntimeGroupOwner,
 }
 
@@ -73,12 +78,15 @@ pub struct Token {
 #[non_exhaustive]
 pub struct Source {
     /// See [`Token::file`].
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     pub file: &'static str,
     /// See [`Token::line`].
     pub line: u32,
     /// See [`Token::module_path`].
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     pub module_path: &'static str,
     /// See [`Token::name`].
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     pub name: &'static str,
 }
 
@@ -87,10 +95,14 @@ impl Source {
     #[doc(hidden)]
     #[inline]
     #[must_use]
+    // TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
     pub const fn new(
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         file: &'static str,
         line: u32,
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         module_path: &'static str,
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         name: &'static str,
     ) -> Self {
         Self {
@@ -110,6 +122,7 @@ pub struct Attrs {
     /// See [`Token::has_benchmark`].
     pub has_benchmark: bool,
     /// See [`Token::ignore_reason`].
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     pub ignore_reason: &'static str,
     /// See [`Token::ignored`].
     pub ignored: bool,
@@ -120,6 +133,8 @@ impl Attrs {
     #[doc(hidden)]
     #[inline]
     #[must_use]
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
+    // TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
     pub const fn new(has_benchmark: bool, ignore_reason: &'static str, ignored: bool) -> Self {
         Self {
             has_benchmark,
@@ -140,6 +155,7 @@ pub struct Dispatch {
     /// See [`Token::runtime_group_key`].
     pub runtime_group_key: RuntimeGroupKey,
     /// See [`Token::runtime_group_owner`].
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     pub runtime_group_owner: &'static dyn RuntimeGroupOwner,
 }
 
@@ -148,9 +164,11 @@ impl Dispatch {
     #[doc(hidden)]
     #[inline]
     #[must_use]
+    // TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
     pub const fn new(
         run_test: TestRunFn,
         runtime_group_key: RuntimeGroupKey,
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         runtime_group_owner: &'static dyn RuntimeGroupOwner,
     ) -> Self {
         Self {
@@ -161,6 +179,7 @@ impl Dispatch {
     }
 }
 
+// TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
 impl fmt::Debug for Dispatch {
     #[inline]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -177,6 +196,7 @@ impl Token {
     #[doc(hidden)]
     #[inline]
     #[must_use]
+    // TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
     pub const fn new(source: Source, attrs: Attrs, dispatch: Dispatch) -> Self {
         let Source {
             file,
@@ -209,6 +229,7 @@ impl Token {
     }
 }
 
+// TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
 impl fmt::Debug for Token {
     #[inline]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {

@@ -54,7 +54,9 @@
 //! `{ workspace = true }`. Bin source files land under
 //! `consumer/src/bin/<role>/`.
 
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
 use std::fs;
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
@@ -63,6 +65,7 @@ use cargo_rudzio_test_helpers::{
     IsolatedCargoSuite, IsolatedCargoTest, RunSummary, assert_exact_test_names, assert_summary,
     combined_output,
 };
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::Multithread;
 
 /// Trivial `#[rudzio::test]` block shared by both lib and bin
@@ -99,6 +102,7 @@ fn rudzio_test_block(marker_name: &str) -> String {
 ///             ├── main.rs              (mod ops; trivial fn main)
 ///             └── ops.rs               (1 #[rudzio::test] — bin_source_test)
 /// ```
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn customize_test_1(workspace: &Path) -> io::Result<()> {
     let consumer = workspace.join("consumer");
     let bin_dir = consumer.join("src").join("bin").join("server");
@@ -157,6 +161,7 @@ fn customize_test_1(workspace: &Path) -> io::Result<()> {
 ///             ├── main.rs              (mod ops; trivial fn main)
 ///             └── ops.rs               (1 #[rudzio::test] — bin_source_test)
 /// ```
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn customize_test_2_mismatched_name(workspace: &Path) -> io::Result<()> {
     let consumer = workspace.join("consumer");
     let bin_dir = consumer.join("src").join("bin").join("server");
@@ -214,6 +219,7 @@ fn customize_test_2_mismatched_name(workspace: &Path) -> io::Result<()> {
 ///         ├── main.rs                  (mod common; fn main)
 ///         └── common.rs                (1 #[rudzio::test] — common_shared_test)
 /// ```
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn customize_test_3_default_bin_shared_mod(workspace: &Path) -> io::Result<()> {
     let consumer = workspace.join("consumer");
     let src_dir = consumer.join("src");
@@ -277,6 +283,7 @@ fn customize_test_3_default_bin_shared_mod(workspace: &Path) -> io::Result<()> {
 ///             └── api/
 ///                 └── handler.rs       (1 #[rudzio::test] — deeply_nested_test)
 /// ```
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn customize_test_4_nested(workspace: &Path) -> io::Result<()> {
     let consumer = workspace.join("consumer");
     let server_dir = consumer.join("src").join("bin").join("server");
@@ -348,9 +355,11 @@ mod tests {
         root: &Path,
         cargo_home: &Path,
         cargo_target_dir: &Path,
+        // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
     ) -> io::Result<Output> {
         let cargo_rudzio_bin =
             cargo_rudzio_test_helpers::assert_fresh_binary(env!("CARGO_BIN_EXE_cargo-rudzio"))
+                // TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
                 .map_err(io::Error::other)?;
         Command::new(cargo_rudzio_bin)
             .arg("test")

@@ -30,7 +30,9 @@
 //! actually used.)
 
 use std::collections::BTreeMap;
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
 use std::fs;
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -39,6 +41,7 @@ use cargo_rudzio::generate::{plan_from_manifest, write_runner};
 use cargo_rudzio_test_helpers::ANYHOW_VERSION;
 use cargo_rudzio_test_helpers::CARGO_NET_OFFLINE_ENV;
 use rudzio::common::context::Suite;
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::Multithread as TokioMultithread;
 use tempfile::TempDir;
 
@@ -53,6 +56,7 @@ fn rudzio_source_root() -> PathBuf {
 /// intentionally non-existent — `cargo metadata --no-deps` doesn't
 /// resolve sources, so the test only exercises the dep-table emit
 /// path without hitting a real registry.
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn write_fixture(root: &Path, rudzio_root: &Path) -> io::Result<()> {
     fs::write(
         root.join("Cargo.toml"),
@@ -140,10 +144,15 @@ fn read_dependencies_section(path: &Path) -> anyhow::Result<BTreeMap<String, Str
             let Some(raw_name) = trimmed.get(..eq_idx) else {
                 continue;
             };
+            // TODO(lint/no-to-string): owned-string conversion via `raw_name.trim().to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             let name = raw_name.trim().to_owned();
+            // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
             let Some(rest) = trimmed.get(eq_idx.saturating_add(1)..) else {
                 continue;
             };
+            // TODO(lint/no-to-string): owned-string conversion via `rest.trim().to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             let _previous = out.insert(name, rest.trim().to_owned());
         }
     }
@@ -271,6 +280,9 @@ mod tests {
         // we can assert `optional = true` doesn't appear on THAT
         // specific dep (other parts of the aggregator manifest may
         // legitimately contain "optional" as a feature name etc.).
+        // TODO(lint/no-to-string): owned-string conversion via `agg .lines()
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         let dep_line: String = agg
             .lines()
             .find(|line| line.contains("fake_feat_dep"))
@@ -344,6 +356,9 @@ mod tests {
         let agg = fs::read_to_string(out_dir.join("Cargo.toml"))?;
         for dep in ["opt_a", "opt_b", "opt_c"] {
             anyhow::ensure!(agg.contains(dep), "aggregator must list `{dep}`:\n{agg}");
+            // TODO(lint/no-to-string): owned-string conversion via `agg .lines()
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
+            // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
             let dep_line: String = agg
                 .lines()
                 .find(|line| line.contains(dep))

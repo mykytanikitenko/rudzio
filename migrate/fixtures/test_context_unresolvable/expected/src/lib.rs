@@ -1,3 +1,4 @@
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 pub struct ExternalCtx;
 #[cfg(any(test, rudzio_test))]
 #[::rudzio::suite(
@@ -8,6 +9,7 @@ pub struct ExternalCtx;
     ),
     ]
 )]
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 mod tests {
     use super::*;
     /* pre-migration (rudzio-migrate):
@@ -19,9 +21,11 @@ mod tests {
     */
     #[::rudzio::test]
     async fn uses_external(ctx: &mut ExternalCtx) {
+        // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
         let _ = ctx;
     }
 }
 #[cfg(test)]
 #[::rudzio::main]
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 fn main() {}

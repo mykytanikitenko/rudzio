@@ -4,6 +4,7 @@ use rudzio::common::context::Suite;
 use rudzio::runtime::futures::ThreadPool;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 use rudzio::runtime::monoio;
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::{CurrentThread, Local, Multithread};
 use rudzio::runtime::{async_std, compio, embassy, smol};
 
@@ -23,6 +24,7 @@ mod tests {
     use rudzio::common::context::Test;
 
     #[rudzio::test]
+    // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     #[expect(
         clippy::unnecessary_wraps,
         reason = "this fixture drives trybuild compile-pass assertions; the framework requires the test fn signature to return anyhow::Result<()>"
@@ -39,6 +41,7 @@ mod tests {
     /// attr to the call site, producing
     /// `error: an inner attribute is not permitted in this context`.
     #[rudzio::test]
+    // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     #[expect(
         clippy::unnecessary_wraps,
         reason = "this fixture drives trybuild compile-pass assertions; the framework requires the test fn signature to return anyhow::Result<()>"
@@ -51,6 +54,7 @@ mod tests {
 
     /// Bug #15 defensive: `#![allow(...)]` inner attribute kind.
     #[rudzio::test]
+    // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     #[expect(
         clippy::unnecessary_wraps,
         reason = "this fixture drives trybuild compile-pass assertions; the framework requires the test fn signature to return anyhow::Result<()>"
@@ -63,6 +67,7 @@ mod tests {
 
     /// Bug #15 defensive: `#![warn(...)]` inner attribute kind.
     #[rudzio::test]
+    // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     #[expect(
         clippy::unnecessary_wraps,
         reason = "this fixture drives trybuild compile-pass assertions; the framework requires the test fn signature to return anyhow::Result<()>"
@@ -77,6 +82,7 @@ mod tests {
     /// fixture body does NOT trigger the chosen lint, so the test
     /// passes iff the attribute survives macro expansion.
     #[rudzio::test]
+    // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     #[expect(
         clippy::unnecessary_wraps,
         reason = "this fixture drives trybuild compile-pass assertions; the framework requires the test fn signature to return anyhow::Result<()>"
@@ -90,6 +96,7 @@ mod tests {
     /// Bug #15 defensive: `#![cfg_attr(...)]` inner attribute with
     /// nested meta tree.
     #[rudzio::test]
+    // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     #[expect(
         clippy::unnecessary_wraps,
         reason = "this fixture drives trybuild compile-pass assertions; the framework requires the test fn signature to return anyhow::Result<()>"
@@ -103,6 +110,7 @@ mod tests {
     /// Bug #15 defensive: tool-path inner attribute
     /// (`#![rustfmt::skip]` and friends) with multi-segment path.
     #[rudzio::test]
+    // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     #[expect(
         clippy::unnecessary_wraps,
         reason = "this fixture drives trybuild compile-pass assertions; the framework requires the test fn signature to return anyhow::Result<()>"
@@ -116,6 +124,7 @@ mod tests {
     /// Bug #15 defensive: inner doc comment (`//! ...`) desugars to
     /// `#![doc = "..."]` and must survive the partition.
     #[rudzio::test]
+    // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     #[expect(
         clippy::unnecessary_wraps,
         reason = "this fixture drives trybuild compile-pass assertions; the framework requires the test fn signature to return anyhow::Result<()>"
@@ -129,6 +138,7 @@ mod tests {
     /// Bug #15 defensive: multiple consecutive inner attributes must
     /// ALL survive, in order.
     #[rudzio::test]
+    // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     #[expect(
         clippy::unnecessary_wraps,
         reason = "this fixture drives trybuild compile-pass assertions; the framework requires the test fn signature to return anyhow::Result<()>"
@@ -143,6 +153,7 @@ mod tests {
     /// attribute inside — partition must keep outer outside and inner
     /// inside.
     #[rudzio::test]
+    // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     #[expect(
         clippy::unnecessary_wraps,
         reason = "this fixture drives trybuild compile-pass assertions; the framework requires the test fn signature to return anyhow::Result<()>"
@@ -157,6 +168,7 @@ mod tests {
     /// suite list contains `#[cfg(...)]`-gated runtime configs (a
     /// distinct codegen branch).
     #[rudzio::test]
+    // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     #[expect(
         clippy::unnecessary_wraps,
         reason = "this fixture drives trybuild compile-pass assertions; the framework requires the test fn signature to return anyhow::Result<()>"
@@ -171,6 +183,7 @@ mod tests {
     /// attributes on items INSIDE the mod must coexist — partition
     /// must distinguish the two attachment points.
     #[rudzio::test]
+    // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     #[expect(
         clippy::unnecessary_wraps,
         reason = "this fixture drives trybuild compile-pass assertions; the framework requires the test fn signature to return anyhow::Result<()>"
@@ -188,6 +201,7 @@ mod tests {
     /// inner attribute is bound at a scope that covers the test fn
     /// body.
     #[rudzio::test]
+    // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     #[expect(
         clippy::unnecessary_wraps,
         reason = "this fixture drives trybuild compile-pass assertions; the framework requires the test fn signature to return anyhow::Result<()>"
@@ -205,6 +219,7 @@ mod tests {
     /// `#[rudzio::test]` attribute re-registers through the hidden per-suite
     /// `__rudzio_register_test!` macro, which is undefined outside a suite.
     #[rudzio::test]
+    // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     #[expect(
         clippy::unnecessary_wraps,
         reason = "this fixture drives trybuild compile-fail assertions; the framework requires the test fn signature to return anyhow::Result<()>"

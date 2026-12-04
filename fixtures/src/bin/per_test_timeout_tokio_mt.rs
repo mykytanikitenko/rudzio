@@ -9,7 +9,9 @@
 use std::time::Duration;
 
 use rudzio::common::context::Test;
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::Multithread;
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use tokio::time::sleep;
 
 #[rudzio::suite([
@@ -25,6 +27,7 @@ mod tests {
     use super::{Duration, Test, sleep};
 
     #[rudzio::test]
+    // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     #[expect(
         clippy::print_stdout,
         reason = "this fixture asserts the per-test watchdog drops the future before the body's println! runs; reaching that println! line is the bug the integration test greps for, so the marker must remain"
@@ -45,6 +48,7 @@ mod tests {
     }
 
     #[rudzio::test]
+    // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     #[expect(
         clippy::print_stdout,
         reason = "this fixture asserts a passing test still runs after the previous test's per-test timeout; the println! emits the marker the integration test greps to confirm the run continued"

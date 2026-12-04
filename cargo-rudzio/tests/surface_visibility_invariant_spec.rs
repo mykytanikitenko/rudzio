@@ -71,12 +71,15 @@
 //! "the WHOLE run silently produced zero tests" without it being
 //! confused for the regression assertion).
 
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
 use std::fs;
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
 
 use cargo_rudzio_test_helpers::{IsolatedCargoSuite, IsolatedCargoTest};
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::Multithread;
 
 /// A trivial `src/lib.rs` carrying exactly ONE `#[rudzio::test]`.
@@ -84,6 +87,7 @@ use rudzio::runtime::tokio::Multithread;
 /// it ran (catching the failure mode "the WHOLE run silently
 /// produced zero tests", which would otherwise pass a count check
 /// against just the regression test).
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn write_lib_with_baseline_test(consumer_src: &Path) -> io::Result<()> {
     fs::write(
         consumer_src.join("lib.rs"),
@@ -134,6 +138,7 @@ fn rudzio_test_block(marker_name: &str) -> String {
 /// compile-unit split goes; this variant pins the entry file
 /// specifically because some structural fixes might handle
 /// `mod ops;`-style submodules differently from `main.rs` itself.
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn customize_bin_main_test(workspace: &Path) -> io::Result<()> {
     let consumer = workspace.join("consumer");
     let consumer_src = consumer.join("src");
@@ -183,6 +188,7 @@ fn customize_bin_main_test(workspace: &Path) -> io::Result<()> {
 /// --examples`. Rudzio's CLI consumes `--examples` but doesn't
 /// honour it; what about a `#[rudzio::test]` in an example file
 /// during a plain `cargo rudzio test` invocation?
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn customize_example_test(workspace: &Path) -> io::Result<()> {
     let consumer = workspace.join("consumer");
     let consumer_src = consumer.join("src");
@@ -230,6 +236,7 @@ fn customize_example_test(workspace: &Path) -> io::Result<()> {
 /// inside an `#[cfg(any(test, rudzio_test))]` mod should be
 /// equally subject to the "is this compile unit linked into the
 /// aggregator?" invariant.
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn customize_bench_test(workspace: &Path) -> io::Result<()> {
     let consumer = workspace.join("consumer");
     let consumer_src = consumer.join("src");
@@ -285,6 +292,7 @@ fn customize_bench_test(workspace: &Path) -> io::Result<()> {
 /// compiles `tests/foo.rs` + its `mod helper;` as one test binary
 /// regardless) but the proxy + helper-mount pipeline rudzio
 /// generates may drop the helper.
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn customize_tests_subdir_helper(workspace: &Path) -> io::Result<()> {
     let consumer = workspace.join("consumer");
     let consumer_src = consumer.join("src");
@@ -355,6 +363,7 @@ fn customize_tests_subdir_helper(workspace: &Path) -> io::Result<()> {
 /// lib.rs); rudzio's `detect_src_rudzio_suite` walks only `src/`,
 /// so it can't see the marker at scan time. Audit candidate #1:
 /// the canonical "scanner walks A, code lives at B" mismatch.
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn customize_path_attr_escape(workspace: &Path) -> io::Result<()> {
     let consumer = workspace.join("consumer");
     let consumer_src = consumer.join("src");
@@ -422,6 +431,7 @@ fn customize_path_attr_escape(workspace: &Path) -> io::Result<()> {
 /// custom path in `target.src_path`. The question: does rudzio's
 /// `locate_src_lib_path` (1128) honour it, and do all downstream
 /// scanners walk the right directory?
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn customize_custom_lib_path(workspace: &Path) -> io::Result<()> {
     let consumer = workspace.join("consumer");
     let custom_dir = consumer.join("src").join("custom");
@@ -543,9 +553,11 @@ mod tests {
         root: &Path,
         cargo_home: &Path,
         cargo_target_dir: &Path,
+        // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
     ) -> io::Result<Output> {
         let cargo_rudzio_bin =
             cargo_rudzio_test_helpers::assert_fresh_binary(env!("CARGO_BIN_EXE_cargo-rudzio"))
+                // TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
                 .map_err(io::Error::other)?;
         Command::new(cargo_rudzio_bin)
             .arg("test")

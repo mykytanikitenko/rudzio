@@ -24,7 +24,9 @@
 //! `Err` whose diagnostic chain names BOTH source paths and points
 //! the user at the rename-or-alias workaround.
 
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
 use std::fs;
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -32,6 +34,7 @@ use cargo_rudzio::generate::{plan_from_manifest, write_runner};
 use cargo_rudzio_test_helpers::ANYHOW_VERSION;
 use cargo_rudzio_test_helpers::CARGO_NET_OFFLINE_ENV;
 use rudzio::common::context::Suite;
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::Multithread as TokioMultithread;
 
 /// Workspace root of the rudzio repo (synthetic fixtures path-pin
@@ -45,6 +48,7 @@ fn rudzio_source_root() -> PathBuf {
 /// its own sibling `common.rs`. The two `common.rs` files expose
 /// DIFFERENT public constants so the per-binary tests can assert
 /// they received the right helper.
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn write_fixture(root: &Path, rudzio_root: &Path) -> io::Result<()> {
     fs::write(
         root.join("Cargo.toml"),
@@ -108,6 +112,7 @@ fn write_fixture(root: &Path, rudzio_root: &Path) -> io::Result<()> {
 /// its own `common.rs`; pre-fix the `BTreeMap` dedup silently picked
 /// one source for all binaries, and the loser's `<token_name>`
 /// reference fell out as `cannot find value` at compile time.
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn write_test_binary(consumer: &Path, name: &str, token_name: &str) -> io::Result<()> {
     let dir = consumer.join("tests").join(name);
     fs::create_dir_all(&dir)?;
@@ -165,6 +170,7 @@ mod tests {
         let plan = plan_from_manifest(&manifest, CARGO_NET_OFFLINE_ENV)?;
         let out_dir = plan.default_output_dir();
         let result = write_runner(&plan, &out_dir);
+        // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
         let Err(err) = result else {
             anyhow::bail!(
                 "two binaries declaring `mod common;` at different files must bail; got Ok"

@@ -7,6 +7,7 @@
 //! `ignore` crate to walk `src/` and `tests/` while respecting
 //! `.gitignore` / `.ignore` rules.
 
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::result::Result as StdResult;
@@ -87,10 +88,13 @@ pub fn discover(repo_root: &Path) -> Result<Vec<Package>> {
         .current_dir(repo_root)
         .no_deps()
         .exec()
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("running cargo metadata in {}", repo_root.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
         .with_context(|| format!("running cargo metadata in {}", repo_root.display()))?;
 
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut packages = Vec::new();
     for pkg in &metadata.packages {
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         let manifest_path: PathBuf = pkg.manifest_path.clone().into();
         let Some(root) = manifest_path.parent().map(Path::to_path_buf) else {
             continue;
@@ -104,6 +108,7 @@ pub fn discover(repo_root: &Path) -> Result<Vec<Package>> {
         let tests_files = collect_rs(&root.join("tests"));
         let lib_modules = collect_lib_modules(&root);
         let uses_lib_aggregation = needs_lib_aggregation(&root, &lib_modules);
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `pkg .targets
         let mut bin_names: Vec<String> = pkg
             .targets
             .iter()
@@ -113,6 +118,7 @@ pub fn discover(repo_root: &Path) -> Result<Vec<Package>> {
                     .iter()
                     .any(|kind| matches!(kind, cargo_metadata::TargetKind::Bin))
             })
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             .map(|target| target.name.clone())
             .collect();
         bin_names.sort();
@@ -121,6 +127,8 @@ pub fn discover(repo_root: &Path) -> Result<Vec<Package>> {
             bin_names,
             lib_modules,
             manifest_path,
+            // TODO(lint/no-to-string): owned-string conversion via `pkg.name.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             name: pkg.name.to_string(),
             root,
             src_files,
@@ -137,6 +145,7 @@ pub fn discover(repo_root: &Path) -> Result<Vec<Package>> {
 /// emitted by a prior run of this tool.
 fn collect_rs(dir: &Path) -> Vec<PathBuf> {
     if !dir.exists() {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         return Vec::new();
     }
     let walker = WalkBuilder::new(dir)
@@ -147,6 +156,7 @@ fn collect_rs(dir: &Path) -> Vec<PathBuf> {
         .git_exclude(true)
         .follow_links(false)
         .build();
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `walker .filter_map(StdResult::ok)
     let mut files: Vec<PathBuf> = walker
         .filter_map(StdResult::ok)
         .filter(|entry| entry.path().is_file())
@@ -164,14 +174,18 @@ fn collect_rs(dir: &Path) -> Vec<PathBuf> {
 fn collect_lib_modules(pkg_root: &Path) -> Vec<LibModuleDecl> {
     let lib_rs = pkg_root.join("src/lib.rs");
     if !lib_rs.exists() {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         return Vec::new();
     }
     let Ok(source) = fs::read_to_string(&lib_rs) else {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         return Vec::new();
     };
     let Ok(tree) = syn::parse_file(&source) else {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         return Vec::new();
     };
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut out = Vec::new();
     for item in &tree.items {
         let syn::Item::Mod(decl) = item else { continue };
@@ -179,17 +193,24 @@ fn collect_lib_modules(pkg_root: &Path) -> Vec<LibModuleDecl> {
             // Inline-body module — can't be targeted by `#[path]`.
             continue;
         }
+        // TODO(lint/no-to-string): owned-string conversion via `decl.ident.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         let ident = decl.ident.to_string();
         let rel_path = if let Some(custom) = extract_path_attr(&decl.attrs) {
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("src/{custom}")`; use a memory-mapped, reused-buffer, or borrowed alternative
             format!("src/{custom}")
         } else {
             // Rustc's default resolution: `src/<name>.rs` before
             // `src/<name>/mod.rs`.
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("src/{ident}.rs")`; use a memory-mapped, reused-buffer, or borrowed alternative
             let leaf = pkg_root.join(format!("src/{ident}.rs"));
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("src/{ident}/mod.rs")`; use a memory-mapped, reused-buffer, or borrowed alternative
             let folder = pkg_root.join(format!("src/{ident}/mod.rs"));
             if leaf.is_file() {
+                // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("src/{ident}.rs")`; use a memory-mapped, reused-buffer, or borrowed alternative
                 format!("src/{ident}.rs")
             } else if folder.is_file() {
+                // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("src/{ident}/mod.rs")`; use a memory-mapped, reused-buffer, or borrowed alternative
                 format!("src/{ident}/mod.rs")
             } else {
                 // Can't locate the module's source on disk; skip
@@ -197,10 +218,13 @@ fn collect_lib_modules(pkg_root: &Path) -> Vec<LibModuleDecl> {
                 continue;
             }
         };
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `decl .attrs
         let attrs: Vec<String> = decl
             .attrs
             .iter()
             .filter(|attr| !is_path_attr(attr))
+            // TODO(lint/no-to-string): owned-string conversion via `quote::ToTokens::to_token_stream(attr).to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             .map(|attr| quote::ToTokens::to_token_stream(attr).to_string())
             .collect();
         out.push(LibModuleDecl {
@@ -230,6 +254,7 @@ fn extract_path_attr(attrs: &[syn::Attribute]) -> Option<String> {
 }
 
 /// True if `path` looks like a file this tool emitted as a backup.
+// TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 fn is_backup_file(path: &Path) -> bool {
     path.file_name()
         .and_then(|name| name.to_str())
@@ -296,6 +321,7 @@ fn needs_lib_aggregation(pkg_root: &Path, lib_modules: &[LibModuleDecl]) -> bool
         }
         // Submodule file declares its own non-`#[path]` `mod Y;`.
         let file = pkg_root.join(&decl.rel_path);
+        // TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
         if let Ok(submodule_source) = fs::read_to_string(&file)
             && let Ok(submodule_tree) = syn::parse_file(&submodule_source)
         {

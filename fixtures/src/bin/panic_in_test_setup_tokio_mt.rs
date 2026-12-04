@@ -14,6 +14,7 @@ use std::future::ready;
 use rudzio::Config;
 use rudzio::context;
 use rudzio::runtime::Runtime;
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::Multithread;
 use rudzio::tokio_util::sync::CancellationToken;
 use rudzio::tokio_util::task::TaskTracker;
@@ -31,6 +32,7 @@ where
     tracker: TaskTracker,
 }
 
+// TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
 impl<'suite_context, R> fmt::Debug for PanickingContextSuite<'suite_context, R>
 where
     R: Runtime<'suite_context> + Sync,
@@ -58,6 +60,7 @@ where
         &self.cancel
     }
 
+    // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     #[expect(
         clippy::panic,
         reason = "this fixture exercises the catch_unwind wrapper around Suite::context (per-test setup); the body must panic to verify the runner reports the failure as TestOutcome::SetupFailed with the panic message"
@@ -68,6 +71,8 @@ where
         _config: &'test_context Config,
     ) -> impl Future<Output = Result<Self::Test<'test_context>, Self::ContextError>> + Send + 'test_context
     {
+        // TODO(lint/panic-macros): `panic!` panics or aborts the program. Return a `Result` and propagate the error with `?` instead.
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `Box::pin(async move { panic!("test_setup_panicked_by_design") })`; use a memory-mapped, reused-buffer, or borrowed alternative
         Box::pin(async move { panic!("test_setup_panicked_by_design") })
     }
 
@@ -75,6 +80,7 @@ where
         self.rt
     }
 
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     fn setup(
         rt: &'suite_context R,
         cancel: CancellationToken,
@@ -87,6 +93,7 @@ where
         }))
     }
 
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     fn teardown(
         self,
         _cancel: CancellationToken,
@@ -115,6 +122,7 @@ where
     tracker: TaskTracker,
 }
 
+// TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
 impl<'test_context, R> fmt::Debug for NeverBuiltTest<'test_context, R>
 where
     R: Runtime<'test_context> + Sync,
@@ -142,6 +150,7 @@ where
         self.rt
     }
 
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     fn teardown(
         self,
         _cancel: CancellationToken,
@@ -165,11 +174,13 @@ mod tests {
     use super::NeverBuiltTest;
 
     #[rudzio::test]
+    // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     #[expect(
         clippy::unreachable,
         reason = "this fixture exercises panic_in_test_setup; Suite::context panics before the body runs, so the body must be unreachable to confirm the runner never invoked it"
     )]
     fn body_never_runs(_ctx: &NeverBuiltTest) -> anyhow::Result<()> {
+        // TODO(lint/panic-macros): `unreachable!` panics or aborts the program. Return a `Result` and propagate the error with `?` instead.
         unreachable!("body must not run when context() panicked")
     }
 }

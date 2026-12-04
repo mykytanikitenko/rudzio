@@ -27,13 +27,16 @@
 //! runner reports both tests passed.
 
 use std::env;
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
 use std::fs;
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
 use std::path::Path;
 use std::process::Command;
 
 use cargo_rudzio_test_helpers::ANYHOW_VERSION;
 use cargo_rudzio_test_helpers::{IsolatedCargoSuite, IsolatedCargoTest};
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::Multithread as TokioMultithread;
 use tempfile::TempDir;
 
@@ -41,6 +44,7 @@ use tempfile::TempDir;
 /// as the `path` for the fixture's `rudzio` workspace dependency so the
 /// synthetic workspace builds against the rudzio code under test rather
 /// than a published version.
+// TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
 fn rudzio_source_root() -> Option<&'static Path> {
     Path::new(env!("CARGO_MANIFEST_DIR")).parent()
 }
@@ -50,8 +54,10 @@ fn rudzio_source_root() -> Option<&'static Path> {
 /// `tests/integration.rs` that (a) `mod harness;`-imports a shared
 /// helper submodule at `tests/harness/mod.rs` and (b) reads a non-Rust
 /// fixture via `include_str!("fixtures/std-numeric.me")`.
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn write_fixture(root: &Path) -> io::Result<()> {
     let rudzio_root = rudzio_source_root()
+        // TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
         .ok_or_else(|| io::Error::other("cargo-rudzio/tests must live under the workspace root"))?;
 
     fs::write(
@@ -181,6 +187,7 @@ mod tests {
         .current_dir(root)
         .env(
             "CARGO",
+            // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
             env::var_os("CARGO").unwrap_or_else(|| "cargo".into()),
         )
         .env("CARGO_HOME", ctx.cargo_home())

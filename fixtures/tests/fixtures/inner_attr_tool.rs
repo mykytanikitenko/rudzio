@@ -20,6 +20,7 @@ use rudzio::common::context::Test;
     ),
 ])]
 mod tests {
+    // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     #![allow(
         clippy::pedantic,
         clippy::nursery,

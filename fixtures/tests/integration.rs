@@ -2,8 +2,11 @@
 //! `harness = false`) and every child-process assertion lives inside a
 //! `#[rudzio::suite]` module driven by a tokio multi-thread runtime.
 
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
 use std::fs;
+// TODO(lint/no-std-io): forbidden `use std::io::Read as _;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io::Read as _;
+// TODO(lint/no-std-io): forbidden `use std::io::Result as IoResult;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io::Result as IoResult;
 use std::path::PathBuf;
 use std::process::{Command, ExitStatus, Output, Stdio};
@@ -17,6 +20,7 @@ use rudzio::common::context::Test;
 use rudzio::runtime::futures::ThreadPool;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 use rudzio::runtime::monoio;
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::{CurrentThread, Local, Multithread};
 use rudzio::runtime::{async_std, compio, embassy, smol};
 #[cfg(unix)]
@@ -39,6 +43,7 @@ impl Drop for LogPathGuard {
 }
 
 #[cfg(not(unix))]
+// TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
 #[expect(
     dead_code,
     reason = "non-Unix builds skip the Bug #13 capture-pipe regression test; the guard is Unix-only"
@@ -217,6 +222,8 @@ fn run_serial_with_args(exe: &str, args: &[&str]) -> anyhow::Result<Output> {
 fn run_parallel(exe: &str, threads: u32) -> anyhow::Result<Output> {
     Command::new(exe)
         .env("NO_COLOR", "1")
+        // TODO(lint/no-to-string): owned-string conversion via `threads.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         .env("RUST_TEST_THREADS", threads.to_string())
         .output()
         .with_context(|| format!("failed to spawn {exe}"))
@@ -2461,6 +2468,7 @@ mod tests {
 ])]
 mod unix_tests {
     use std::env::temp_dir;
+    // TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
     use std::fs;
     use std::path::PathBuf;
     use std::process::id as process_id;
@@ -2798,6 +2806,7 @@ mod unix_tests {
         // Manual temp path — fixtures crate doesn't pull in tempfile.
         // Uses pid + nanos so concurrent test instances per runtime
         // don't collide.
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         let nanos = SystemTime::now()
             .duration_since(SystemTime::UNIX_EPOCH)
             .map_or(0_u128, |dur| dur.as_nanos());
@@ -2806,6 +2815,7 @@ mod unix_tests {
             pid = process_id(),
         ));
         let _log_guard = LogPathGuard {
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             path: log_path.clone(),
         };
 
@@ -2835,6 +2845,7 @@ mod unix_tests {
                 let waited = child.wait()?;
                 // Best-effort orphan cleanup from the log file even on
                 // the failure path.
+                // TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
                 if let Ok(log) = fs::read_to_string(&log_path) {
                     kill_orphaned_child_by_pid_line(&log);
                 }

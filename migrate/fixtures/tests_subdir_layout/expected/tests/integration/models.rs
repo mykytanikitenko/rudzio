@@ -18,6 +18,7 @@ mod tests {
     */
     #[::rudzio::test]
     async fn shouts_loud() {
+        // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert_eq!(shout("hi"), "HI");
     }
     /* pre-migration (rudzio-migrate):
@@ -28,6 +29,7 @@ mod tests {
     */
     #[::rudzio::test]
     async fn shouts_empty() {
+        // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert_eq!(shout(""), "");
     }
 }

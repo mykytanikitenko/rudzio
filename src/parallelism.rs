@@ -68,6 +68,7 @@ pub struct HardLimitGuard<'gate> {
     releaser: Option<SemaphoreReleaser<'gate>>,
 }
 
+// TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
 impl fmt::Debug for HardLimitGuard<'_> {
     #[inline]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -102,6 +103,7 @@ impl HardLimit {
         let releaser = inner.sem.acquire(1).await;
         let parked = parked_at.elapsed();
 
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "rudzio: parked {parked:?} on parallel-hardlimit ({max} max); \
         (self.sink)(&format!(
             "rudzio: parked {parked:?} on parallel-hardlimit ({max} max); \
              disable with --threads-parallel-hardlimit=none",
@@ -118,9 +120,12 @@ impl HardLimit {
     /// is released.
     #[must_use]
     #[inline]
+    // TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
     pub fn new(limit: Option<NonZeroUsize>) -> Self {
         Self {
             inner: limit.map(Inner::with_max),
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{msg}\n")`; use a memory-mapped, reused-buffer, or borrowed alternative
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `Box::new(|msg| write_stdout(&format!("{msg}\n")))`; use a memory-mapped, reused-buffer, or borrowed alternative
             sink: Box::new(|msg| write_stdout(&format!("{msg}\n"))),
         }
     }
@@ -135,10 +140,12 @@ impl HardLimit {
     #[inline]
     pub fn with_sink<S>(limit: Option<NonZeroUsize>, sink: S) -> Self
     where
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         S: Fn(&str) + Send + Sync + 'static,
     {
         Self {
             inner: limit.map(Inner::with_max),
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `Box::new(sink)`; use a memory-mapped, reused-buffer, or borrowed alternative
             sink: Box::new(sink),
         }
     }
@@ -156,10 +163,12 @@ impl Inner {
     }
 }
 
+// TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
 impl fmt::Debug for HardLimit {
     #[inline]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match &self.inner {
+            // TODO(lint/hand-written-fallback): hand-rolled `None` fallback silently substitutes a value where the missing case must propagate as a typed error (return `Err`, `bail!`, or use `?`)
             None => f
                 .debug_struct("HardLimit")
                 .field("mode", &"disabled")

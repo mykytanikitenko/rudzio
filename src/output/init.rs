@@ -1,7 +1,9 @@
 //! Capture/render initialisation entry points.
 
 #[cfg(unix)]
+// TODO(lint/no-std-fs): forbidden `use std::fs::File;`; use `compio::fs` instead
 use std::fs::File;
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
 #[cfg(unix)]
 use std::sync::Arc;
@@ -38,6 +40,8 @@ use crate::output::render;
 /// spawning a reader/drawer thread fails, or when any underlying
 /// `dup2`/`pipe2` syscall returns an OS error.
 #[inline]
+// TODO(lint/shared-error-types): error type `CaptureGuard` is returned by 2 functions; give each function its own error type and wrap shared causes as variants
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 pub fn init(config: &Config) -> io::Result<CaptureGuard> {
     if matches!(config.output_mode, OutputMode::Plain) {
         // Install the panic hook even in plain mode — without it, a
@@ -62,7 +66,10 @@ pub fn init(config: &Config) -> io::Result<CaptureGuard> {
 /// Unix-only init path: swap FDs 1/2 onto pipes and spawn the
 /// drawer/readers wired to the captured streams.
 #[cfg(unix)]
+// TODO(lint/shared-error-types): error type `CaptureGuard` is returned by 2 functions; give each function its own error type and wrap shared causes as variants
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn init_unix(config: &Config) -> io::Result<CaptureGuard> {
+    // TODO(lint/no-std-io): forbidden `use std::io::IsTerminal as _;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
     use std::io::IsTerminal as _;
 
     // Snapshot TTY status of the original stdout BEFORE capture swaps
@@ -80,6 +87,7 @@ fn init_unix(config: &Config) -> io::Result<CaptureGuard> {
     // so TestStarted events from FirstPoll are never dropped.
     let _unused = LIFECYCLE_SENDER.set(lifecycle_tx);
 
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     let reader_stdout = reader::spawn(capture.stdout_read, StdStream::Stdout, pipe_tx.clone())?;
     let reader_stderr = reader::spawn(capture.stderr_read, StdStream::Stderr, pipe_tx)?;
 
@@ -99,7 +107,9 @@ fn init_unix(config: &Config) -> io::Result<CaptureGuard> {
     );
     let drawer_handle = render::spawn_drawer(drawer)?;
 
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Arc::new(capture.saved)`; use a memory-mapped, reused-buffer, or borrowed alternative
     let saved = Arc::new(capture.saved);
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     panic_hook::install(Some(Arc::clone(&saved)));
 
     Ok(CaptureGuard::new(

@@ -6,4 +6,5 @@ edition = "2024"
 [dependencies]
 
 [dev-dependencies]
+# TODO(lint/workspace-deps): [dev-dependencies] compio: inline version string "0.15" (must be workspace = true)
 compio = "0.15"

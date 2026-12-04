@@ -75,6 +75,7 @@ impl Sequential {
     /// Construct a `Sequential` strategy that runs the body `iterations`
     /// times one after another.
     #[inline]
+    // TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
     #[must_use]
     pub const fn new(iterations: usize) -> Self {
         Self(iterations)
@@ -82,6 +83,7 @@ impl Sequential {
 }
 
 impl Strategy for Sequential {
+    // TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
     #[inline]
     async fn run<B, Fut, P>(&self, mut body: B, mut on_progress: P) -> Result<Report, TypedError>
     where
@@ -96,7 +98,9 @@ impl Strategy for Sequential {
         let stride = iterations
             .checked_div(100)
             .ok_or(TypedError::IterationCount)?
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::with_capacity(iterations)`; use a memory-mapped, reused-buffer, or borrowed alternative
             .max(1);
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         let mut samples = Vec::with_capacity(iterations);
         let mut failures = Vec::new();
         let mut panics: usize = 0;
@@ -109,6 +113,8 @@ impl Strategy for Sequential {
             let result = AssertUnwindSafe(fut).catch_unwind().await;
             let iter_elapsed = iter_start.elapsed();
             match result {
+                // TODO(lint/no-to-string): owned-string conversion via `err.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 Ok(Ok(())) => samples.push(iter_elapsed),
                 Ok(Err(err)) => failures.push(err.to_string()),
                 Err(_payload) => panics = iteration_increment(panics)?,
@@ -119,6 +125,7 @@ impl Strategy for Sequential {
                 on_progress(snapshot);
             }
         }
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("Sequential({iterations})")`; use a memory-mapped, reused-buffer, or borrowed alternative
         Ok(Report {
             strategy: format!("Sequential({iterations})"),
             iterations,
@@ -148,6 +155,7 @@ pub struct Concurrent {
     /// Bodies in flight at once (`M`).
     pub concurrency: usize,
     /// Iterations per body-in-flight (`K`).
+    // TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
     pub per_looper: usize,
 }
 
@@ -155,6 +163,7 @@ impl Concurrent {
     /// Construct a `Concurrent` strategy that drives `iterations` copies
     /// of the body on the same task, one iteration each — single-shot
     /// fan-out, preserving the historical tuple constructor's behavior.
+    // TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
     #[inline]
     #[must_use]
     pub const fn new(iterations: usize) -> Self {
@@ -176,6 +185,7 @@ impl Concurrent {
         }
     }
 }
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `iter::repeat_with(|| {
 
 impl Strategy for Concurrent {
     #[inline]
@@ -187,7 +197,9 @@ impl Strategy for Concurrent {
     {
         let concurrency = self.concurrency;
         let per_looper = self.per_looper;
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::with_capacity(iterations)`; use a memory-mapped, reused-buffer, or borrowed alternative
         let total = concurrency
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             .checked_mul(per_looper)
             .ok_or(TypedError::IterationCount)?;
         // Progress granularity: report every ~1% of iterations. The divisor
@@ -195,6 +207,8 @@ impl Strategy for Concurrent {
         // the stride at one tick per iteration for tiny budgets.
         let stride = total
             .checked_div(100)
+            // TODO(lint/no-to-string): owned-string conversion via `err.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             .ok_or(TypedError::IterationCount)?
             .max(1);
         let start = Instant::now();
@@ -205,6 +219,7 @@ impl Strategy for Concurrent {
         // polling time, not the fan-out overhead.
         let mut make_iter = || {
             let fut = body();
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("Concurrent({iterations})")`; use a memory-mapped, reused-buffer, or borrowed alternative
             async move {
                 let iter_start = Instant::now();
                 let result = AssertUnwindSafe(fut).catch_unwind().await;
@@ -219,6 +234,7 @@ impl Strategy for Concurrent {
 
         // Seed the window with `concurrency` bodies (capped at `total` for
         // degenerate zero budgets), then refill one slot per completion
+        // TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
         // until all `total` iterations have been launched.
         let mut in_flight: FuturesUnordered<_> =
             (0..concurrency.min(total)).map(|_| make_iter()).collect();
@@ -230,6 +246,7 @@ impl Strategy for Concurrent {
                 Ok(Err(err)) => failures.push(err.to_string()),
                 Err(_payload) => panics = iteration_increment(panics)?,
             }
+            // TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
             done = iteration_increment(done)?;
             if launched < total {
                 in_flight.push(make_iter());

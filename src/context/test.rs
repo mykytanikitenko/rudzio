@@ -36,6 +36,7 @@ where
     fn block_on<F>(&self, fut: F) -> F::Output
     where
         F: Future + 'test_context,
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         F::Output: 'static,
     {
         self.rt().block_on(fut)
@@ -57,6 +58,7 @@ where
     /// Stable identifier of the runtime driving this test, surfaced
     /// from [`Runtime::name`].
     #[inline]
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     fn name(&self) -> &'static str {
         self.rt().name()
     }
@@ -75,11 +77,13 @@ where
 
     /// Spawn a `Send` future onto the runtime ([`Runtime::spawn`]).
     #[inline]
+    // TODO(lint/shared-error-types): error type `JoinError>> + Send + 'test_context` is returned by 3 functions; give each function its own error type and wrap shared causes as variants
     fn spawn<F>(
         &self,
         fut: F,
     ) -> impl Future<Output = Result<F::Output, JoinError>> + Send + 'test_context
     where
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         F: Future + Send + 'static,
         F::Output: Send,
     {
@@ -89,12 +93,15 @@ where
     /// Spawn a blocking closure onto a thread suitable for blocking I/O
     /// ([`Runtime::spawn_blocking`]).
     #[inline]
+    // TODO(lint/shared-error-types): error type `JoinError>> + Send + 'test_context` is returned by 3 functions; give each function its own error type and wrap shared causes as variants
     fn spawn_blocking<F, T>(
         &self,
         func: F,
     ) -> impl Future<Output = Result<T, JoinError>> + Send + 'test_context
     where
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         F: FnOnce() -> T + Send + 'static,
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         T: Send + 'static,
     {
         self.rt().spawn_blocking(func)
@@ -108,6 +115,7 @@ where
         fut: F,
     ) -> impl Future<Output = Result<F::Output, JoinError>> + 'test_context
     where
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         F: Future + 'static,
     {
         self.rt().spawn_local(fut)
@@ -118,11 +126,13 @@ where
     /// and waits for outstanding tracked tasks, so anything spawned
     /// here is guaranteed to drain before the suite goes away.
     #[inline]
+    // TODO(lint/shared-error-types): error type `JoinError>> + Send + 'test_context` is returned by 3 functions; give each function its own error type and wrap shared causes as variants
     fn spawn_tracked<F>(
         &self,
         fut: F,
     ) -> impl Future<Output = Result<(), JoinError>> + Send + 'test_context
     where
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         F: Future<Output = ()> + Send + 'static,
     {
         self.rt().spawn(self.tracker().track_future(fut))

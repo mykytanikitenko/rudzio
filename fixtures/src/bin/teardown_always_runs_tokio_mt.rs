@@ -13,9 +13,11 @@ use std::time::Duration;
 use rudzio::Config;
 use rudzio::context::{Suite, Test};
 use rudzio::runtime::Runtime;
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::Multithread;
 use rudzio::tokio_util::sync::CancellationToken;
 use rudzio::tokio_util::task::TaskTracker;
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use tokio::time::sleep;
 
 #[rudzio::suite([
@@ -29,6 +31,7 @@ mod tests {
     use super::{Duration, TeardownTest, sleep};
 
     #[rudzio::test]
+    // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     #[expect(
         clippy::print_stdout,
         reason = "this fixture verifies the per-test watchdog fires before the body's 30 s sleep completes; the marker after the cancelled sleep must never appear, and integration tests grep stdout to confirm absence"
@@ -84,6 +87,7 @@ where
 #[rudzio::main]
 fn main() {}
 
+// TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
 impl<'suite_context, R> fmt::Debug for TeardownSuite<'suite_context, R>
 where
     R: Runtime<'suite_context> + Sync,
@@ -94,6 +98,7 @@ where
     }
 }
 
+// TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
 impl<'test_context, R> fmt::Debug for TeardownTest<'test_context, R>
 where
     R: Runtime<'test_context> + Sync,
@@ -122,6 +127,7 @@ where
     }
 
     #[inline]
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     fn context<'test_context>(
         &'test_context self,
         cancel: CancellationToken,
@@ -142,6 +148,7 @@ where
     }
 
     #[inline]
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     fn setup(
         rt: &'suite_context R,
         cancel: CancellationToken,
@@ -155,10 +162,12 @@ where
     }
 
     #[inline]
+    // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     #[expect(
         clippy::print_stdout,
         reason = "this fixture verifies that suite-level teardown runs after a per-test body timeout; the marker is printed for integration tests to grep"
     )]
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     fn teardown(
         self,
         _cancel: CancellationToken,
@@ -195,10 +204,12 @@ where
     }
 
     #[inline]
+    // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     #[expect(
         clippy::print_stdout,
         reason = "this fixture verifies that per-test teardown runs after the runner's per-test watchdog fires; the marker is printed for integration tests to grep"
     )]
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     fn teardown(
         self,
         _cancel: CancellationToken,

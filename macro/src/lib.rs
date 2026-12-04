@@ -11,6 +11,8 @@ use proc_macro::TokenStream;
 use rudzio_macro_internals::{main_codegen, proc_macro_env_codegen, suite_codegen};
 #[inline]
 #[proc_macro_attribute]
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
+// TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 pub fn main(args: TokenStream, input: TokenStream) -> TokenStream {
     match main_codegen::expand(args.into(), input.into()) {
         Ok(ts) => ts.into(),
@@ -20,6 +22,8 @@ pub fn main(args: TokenStream, input: TokenStream) -> TokenStream {
 
 #[inline]
 #[proc_macro_attribute]
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
+// TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 pub fn suite(args: TokenStream, input: TokenStream) -> TokenStream {
     match suite_codegen::expand_entry(args.into(), input.into()) {
         Ok(ts) => ts.into(),
@@ -29,6 +33,8 @@ pub fn suite(args: TokenStream, input: TokenStream) -> TokenStream {
 
 #[inline]
 #[proc_macro_attribute]
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
+// TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 pub fn test(args: TokenStream, input: TokenStream) -> TokenStream {
     let args_ts = args.into();
     match suite_codegen::expand_test_attr(&args_ts, input.into()) {
@@ -49,6 +55,8 @@ pub fn test(args: TokenStream, input: TokenStream) -> TokenStream {
 #[doc(hidden)]
 #[inline]
 #[proc_macro]
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
+// TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 pub fn __proc_macro_env(input: TokenStream) -> TokenStream {
     match proc_macro_env_codegen::expand(input.into()) {
         Ok(ts) => ts.into(),
@@ -64,6 +72,8 @@ pub fn __proc_macro_env(input: TokenStream) -> TokenStream {
 #[doc(hidden)]
 #[inline]
 #[proc_macro]
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
+// TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 pub fn __register_test(input: TokenStream) -> TokenStream {
     match suite_codegen::expand_register_test(input.into()) {
         Ok(ts) => ts.into(),

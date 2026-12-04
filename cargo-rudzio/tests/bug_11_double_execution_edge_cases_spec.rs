@@ -22,13 +22,16 @@
 //!   collapse them.
 
 use std::fmt::{Result as FmtResult, Write as _};
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
 use std::fs;
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
 use std::path::{Path, PathBuf};
 
 use cargo_rudzio::generate::{plan_from_manifest, write_runner};
 use cargo_rudzio_test_helpers::CARGO_NET_OFFLINE_ENV;
 use rudzio::common::context::Suite;
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::Multithread as TokioMultithread;
 
 /// Workspace root of the in-tree rudzio package.
@@ -38,6 +41,7 @@ fn rudzio_source_root() -> PathBuf {
 
 /// Workspace + consumer skeleton with one `[[test]]` entry. Returns
 /// the test-root directory so the caller writes whatever shape it needs.
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn write_single_binary_workspace(root: &Path, rudzio_root: &Path) -> io::Result<PathBuf> {
     fs::write(
         root.join("Cargo.toml"),
@@ -84,6 +88,7 @@ fn write_single_binary_workspace(root: &Path, rudzio_root: &Path) -> io::Result<
 }
 
 /// Two-binary workspace; returns both test-root dirs.
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn write_two_binary_workspace(root: &Path, rudzio_root: &Path) -> io::Result<(PathBuf, PathBuf)> {
     fs::write(
         root.join("Cargo.toml"),
@@ -153,11 +158,15 @@ fn emit_combined(temp: &Path) -> anyhow::Result<String> {
     let main_rs = fs::read_to_string(out_dir.join("src").join("main.rs"))?;
     let mut combined = format!("--- main.rs ---\n{main_rs}");
     let members_dir = out_dir.join("members");
+    // TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
     if let Ok(entries) = fs::read_dir(&members_dir) {
+        // TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
         for entry in entries.flatten() {
             let bridge_dir = entry.path();
             let lib_rs = bridge_dir.join("src").join("lib.rs");
+            // TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
             if let Ok(content) = fs::read_to_string(&lib_rs) {
+                // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
                 let bridge_name = bridge_dir
                     .file_name()
                     .and_then(|n| n.to_str())

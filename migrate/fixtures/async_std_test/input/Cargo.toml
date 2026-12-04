@@ -6,4 +6,5 @@ edition = "2024"
 [dependencies]
 
 [dev-dependencies]
+# TODO(lint/workspace-deps): [dev-dependencies] async-std: inline version "1" (must be workspace = true)
 async-std = { version = "1", features = ["attributes"] }

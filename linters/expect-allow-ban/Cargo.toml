@@ -12,6 +12,7 @@ path = "src/main.rs"
 
 [dependencies]
 anyhow = { workspace = true }
+# TODO(lint/workspace-deps): [dependencies] lint-ndjson: path dependency "../lint-ndjson" (must be workspace = true)
 lint-ndjson = { path = "../lint-ndjson" }
 proc-macro2 = { workspace = true }
 serde = { workspace = true }

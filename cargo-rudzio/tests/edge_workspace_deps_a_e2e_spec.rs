@@ -16,7 +16,9 @@
 #![cfg(unix)]
 
 use std::env;
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
 use std::fs;
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
 use std::path::Path;
 use std::process::{Command, Output};
@@ -26,6 +28,7 @@ use cargo_rudzio_test_helpers::{
     IsolatedCargoSuite, IsolatedCargoTest, RunSummary, assert_exact_test_names, assert_summary,
     combined_output,
 };
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::Multithread as TokioMultithread;
 use tempfile::TempDir;
 
@@ -81,6 +84,8 @@ struct CargoEnv<'paths> {
 /// Build a bridged member with the given intra-workspace deps.
 fn bridged(name: &str, deps: Vec<Dep>) -> Member {
     Member {
+        // TODO(lint/no-to-string): owned-string conversion via `name.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         name: name.to_owned(),
         deps,
         bridged: true,
@@ -90,6 +95,8 @@ fn bridged(name: &str, deps: Vec<Dep>) -> Member {
 /// Build a plain (non-bridged) member with no deps and no rudzio usage.
 fn plain(name: &str) -> Member {
     Member {
+        // TODO(lint/no-to-string): owned-string conversion via `name.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         name: name.to_owned(),
         deps: Vec::new(),
         bridged: false,
@@ -99,7 +106,11 @@ fn plain(name: &str) -> Member {
 /// A direct path dependency `pkg = { path = "../pkg" }`.
 fn direct(pkg: &str) -> Dep {
     Dep {
+        // TODO(lint/no-to-string): owned-string conversion via `pkg.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         extern_name: pkg.to_owned(),
+        // TODO(lint/no-to-string): owned-string conversion via `pkg.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         package: pkg.to_owned(),
         kind: DepKind::Direct,
     }
@@ -108,7 +119,11 @@ fn direct(pkg: &str) -> Dep {
 /// A renamed path dependency `ext = { package = "pkg", path = "../pkg" }`.
 fn renamed(ext: &str, pkg: &str) -> Dep {
     Dep {
+        // TODO(lint/no-to-string): owned-string conversion via `ext.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         extern_name: ext.to_owned(),
+        // TODO(lint/no-to-string): owned-string conversion via `pkg.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         package: pkg.to_owned(),
         kind: DepKind::Renamed,
     }
@@ -117,7 +132,11 @@ fn renamed(ext: &str, pkg: &str) -> Dep {
 /// A workspace-inherited dependency `ext = { workspace = true }`.
 fn ws(ext: &str, pkg: &str) -> Dep {
     Dep {
+        // TODO(lint/no-to-string): owned-string conversion via `ext.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         extern_name: ext.to_owned(),
+        // TODO(lint/no-to-string): owned-string conversion via `pkg.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         package: pkg.to_owned(),
         kind: DepKind::Workspace,
     }
@@ -126,7 +145,11 @@ fn ws(ext: &str, pkg: &str) -> Dep {
 /// An extra `[workspace.dependencies]` entry keyed `key` naming package `pkg`.
 fn ws_root(key: &str, pkg: &str) -> WorkspaceDep {
     WorkspaceDep {
+        // TODO(lint/no-to-string): owned-string conversion via `key.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         key: key.to_owned(),
+        // TODO(lint/no-to-string): owned-string conversion via `pkg.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         package: pkg.to_owned(),
     }
 }
@@ -287,6 +310,7 @@ anyhow = \"={ANYHOW_VERSION}\"
 /// Repo root = parent of `cargo-rudzio/`. The fixture's `rudzio`
 /// workspace dependency points here so it builds against the code
 /// under test.
+// TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
 fn rudzio_source_root() -> Option<&'static Path> {
     Path::new(env!("CARGO_MANIFEST_DIR")).parent()
 }
@@ -296,8 +320,10 @@ fn write_fixture(
     root: &Path,
     members: &[Member],
     workspace_deps: &[WorkspaceDep],
+    // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 ) -> io::Result<()> {
     let rudzio_root = rudzio_source_root()
+        // TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
         .ok_or_else(|| io::Error::other("cargo-rudzio/tests must live under the workspace root"))?;
     fs::write(
         root.join("Cargo.toml"),
@@ -328,6 +354,7 @@ fn run_workspace_wide(
         .current_dir(workspace.path())
         .env(
             "CARGO",
+            // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
             env::var_os("CARGO").unwrap_or_else(|| "cargo".into()),
         )
         .env("CARGO_HOME", cargo.home)

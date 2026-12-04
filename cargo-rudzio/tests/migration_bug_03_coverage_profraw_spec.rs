@@ -53,7 +53,9 @@
 //! skip.
 
 use std::env;
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
 use std::fs;
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
@@ -61,15 +63,18 @@ use std::process::{Command, Output, Stdio};
 use anyhow::Context as _;
 use cargo_rudzio_test_helpers::ANYHOW_VERSION;
 use cargo_rudzio_test_helpers::{IsolatedCargoSuite, IsolatedCargoTest};
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::Multithread;
 
 /// Repo root = parent of `cargo-rudzio/` (the rudzio workspace). The
 /// consumer's `rudzio` dev-dep points here by path, mirroring a real
 /// consumer that path-depends on a checkout of the rudzio framework.
+// TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
 fn repo_root() -> &'static Path {
     // `CARGO_MANIFEST_DIR` is `<repo>/cargo-rudzio`; its parent is the repo
     // root. The fallback (the manifest dir itself) is unreachable, but keeps
     // the helper panic-free on a hypothetical path with no parent.
+    // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
         .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")))
@@ -82,6 +87,7 @@ fn repo_root() -> &'static Path {
 /// the ambient `CARGO_HOME` populated by the test harness's own build, not
 /// the consumer-scoped pre-warmed home.
 fn cargo_home_with_full_graph() -> PathBuf {
+    // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
     env::var_os("CARGO_HOME")
         .map(PathBuf::from)
         .or_else(|| env::var_os("HOME").map(|home| PathBuf::from(home).join(".cargo")))
@@ -90,6 +96,7 @@ fn cargo_home_with_full_graph() -> PathBuf {
 
 /// Probe whether `cargo llvm-cov` resolves. Any failure means the coverage
 /// toolchain is absent and the test must fail loudly (no silent skip).
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn llvm_cov_version_probe() -> io::Result<Output> {
     Command::new("cargo")
         .arg("llvm-cov")
@@ -107,6 +114,7 @@ fn llvm_cov_show_env(
     workspace: &Path,
     cargo_home: &Path,
     cargo_target_dir: &Path,
+    // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 ) -> io::Result<Output> {
     Command::new("cargo")
         .arg("llvm-cov")
@@ -137,6 +145,7 @@ fn parse_show_env(stdout: &[u8]) -> anyhow::Result<Vec<(String, String)>> {
     let text = String::from_utf8_lossy(stdout);
     let mut assignments = Vec::new();
     for raw_line in text.lines() {
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         let line = raw_line
             .trim_end_matches('\r')
             .strip_prefix("export ")
@@ -147,13 +156,18 @@ fn parse_show_env(stdout: &[u8]) -> anyhow::Result<Vec<(String, String)>> {
         let (name, raw_value) = line
             .split_once('=')
             .ok_or_else(|| anyhow::anyhow!("unexpected show-env line without `=`: {line:?}"))?;
+        // TODO(lint/no-to-string): owned-string conversion via `unquote(raw_value).to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-to-string): owned-string conversion via `name.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         assignments.push((name.to_owned(), unquote(raw_value).to_owned()));
     }
     Ok(assignments)
 }
 
 /// Strip a single pair of surrounding single quotes from a show-env value.
+// TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 fn unquote(value: &str) -> &str {
+    // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
     value
         .strip_prefix('\'')
         .and_then(|inner| inner.strip_suffix('\''))
@@ -169,7 +183,9 @@ fn run_cargo_rudzio_test(
     cargo_build_dir: &Path,
     workspace: &Path,
     coverage_env: &[(String, String)],
+    // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 ) -> io::Result<Output> {
+    // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
     let cargo_bin = env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
     Command::new(cargo_bin)
         .arg("run")
@@ -203,6 +219,7 @@ fn run_llvm_cov_report(
     cargo_home: &Path,
     cargo_target_dir: &Path,
     coverage_env: &[(String, String)],
+    // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 ) -> io::Result<Output> {
     Command::new("cargo")
         .arg("llvm-cov")
@@ -234,6 +251,7 @@ fn run_llvm_cov_report_json(
     cargo_home: &Path,
     cargo_target_dir: &Path,
     coverage_env: &[(String, String)],
+    // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 ) -> io::Result<Output> {
     Command::new("cargo")
         .arg("llvm-cov")
@@ -275,6 +293,7 @@ fn assert_consumer_src_line_coverage(report_json: &str) -> anyhow::Result<()> {
         .ok_or_else(|| {
             anyhow::anyhow!("unexpected `--json` shape (no /data/0/files array): {report_json}")
         })?;
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     let consumer_lib = files.iter().find(|file| {
         file.get("filename")
             .and_then(serde_json::Value::as_str)

@@ -13,6 +13,7 @@
 //!   * a non-test helper fn emitted alongside the test that calls it.
 
 use rudzio::common::context::{Suite, Test};
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::Multithread;
 
 /// Same trivial body, parameterised name. Three invocations must produce

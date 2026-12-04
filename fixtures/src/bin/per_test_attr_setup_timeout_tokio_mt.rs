@@ -13,9 +13,11 @@ use std::time::Duration;
 use rudzio::Config;
 use rudzio::context;
 use rudzio::runtime::Runtime;
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::Multithread;
 use rudzio::tokio_util::sync::CancellationToken;
 use rudzio::tokio_util::task::TaskTracker;
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use tokio::time::sleep;
 
 /// Suite whose per-test [`context::Suite::context`] always hangs until
@@ -32,6 +34,7 @@ where
     tracker: TaskTracker,
 }
 
+// TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
 impl<'suite_context, R> fmt::Debug for HangingContextSuite<'suite_context, R>
 where
     R: Runtime<'suite_context> + Sync,
@@ -80,6 +83,7 @@ where
         self.rt
     }
 
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     fn setup(
         rt: &'suite_context R,
         cancel: CancellationToken,
@@ -92,6 +96,7 @@ where
         }))
     }
 
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     fn teardown(
         self,
         _cancel: CancellationToken,
@@ -121,6 +126,7 @@ where
     tracker: TaskTracker,
 }
 
+// TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
 impl<'test_context, R> fmt::Debug for NeverBuiltTest<'test_context, R>
 where
     R: Runtime<'test_context> + Sync,
@@ -148,6 +154,7 @@ where
         self.rt
     }
 
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     fn teardown(
         self,
         _cancel: CancellationToken,
@@ -171,11 +178,13 @@ mod tests {
     use super::NeverBuiltTest;
 
     #[rudzio::test(setup_timeout = 1)]
+    // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     #[expect(
         clippy::unreachable,
         reason = "this fixture exercises the per-test #[rudzio::test(setup_timeout=1)] override; Suite::context hangs and is killed by the per-test setup timeout, so the body must be unreachable"
     )]
     fn attr_setup_times_out(_ctx: &NeverBuiltTest) -> anyhow::Result<()> {
+        // TODO(lint/panic-macros): `unreachable!` panics or aborts the program. Return a `Result` and propagate the error with `?` instead.
         unreachable!("body must not run when attribute setup timeout fires");
     }
 }

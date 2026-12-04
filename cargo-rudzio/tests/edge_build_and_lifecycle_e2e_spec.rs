@@ -18,17 +18,22 @@
 
 use std::collections::BTreeSet;
 use std::env;
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
 use std::fs;
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 use cargo_rudzio_test_helpers::ANYHOW_VERSION;
 use cargo_rudzio_test_helpers::{IsolatedCargoSuite, IsolatedCargoTest};
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::Multithread as TokioMultithread;
 
+// TODO(lint/no-banner-comments): separator banner comment
 // ---------------------------------------------------------------------------
 // Part A fixtures
+// TODO(lint/no-banner-comments): separator banner comment
 // ---------------------------------------------------------------------------
 
 /// A1: build.rs that begins with an inner attribute (`#![...]`). The
@@ -323,8 +328,10 @@ mod tests {
 }
 ";
 
+// TODO(lint/no-banner-comments): separator banner comment
 // ---------------------------------------------------------------------------
 // Part B fixture (aggregator lifecycle)
+// TODO(lint/no-banner-comments): separator banner comment
 // ---------------------------------------------------------------------------
 
 /// A member `lib.rs` whose only rudzio surface is a single renamed test.
@@ -360,14 +367,17 @@ struct CargoEnv<'paths> {
 /// Repo root = parent of `cargo-rudzio/`. The fixture's `rudzio`
 /// workspace dependency points here so it builds against the code under
 /// test.
+// TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
 fn rudzio_source_root() -> Option<&'static Path> {
     Path::new(env!("CARGO_MANIFEST_DIR")).parent()
 }
 
 /// Materialise a workspace-root `Cargo.toml` with the given `members`
 /// array and the shared `[workspace.dependencies]`.
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn write_workspace(root: &Path, members: &str) -> io::Result<()> {
     let rudzio = rudzio_source_root()
+        // TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
         .ok_or_else(|| io::Error::other("cargo-rudzio/tests must live under the workspace root"))?;
     fs::write(
         root.join("Cargo.toml"),
@@ -403,6 +413,7 @@ fn plain_lib_manifest(name: &str) -> String {
 }
 
 /// Write a member crate at repo-relative path `rel`.
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn write_member(root: &Path, rel: &str, manifest: &str, lib_rs: &str) -> io::Result<()> {
     let dir = root.join(rel);
     fs::create_dir_all(dir.join("src"))?;
@@ -412,6 +423,7 @@ fn write_member(root: &Path, rel: &str, manifest: &str, lib_rs: &str) -> io::Res
 }
 
 /// Write an arbitrary file at repo-relative path `rel` (creating parent dirs).
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn write_file(root: &Path, rel: &str, filename: &str, content: &str) -> io::Result<()> {
     let dir = root.join(rel);
     fs::create_dir_all(&dir)?;
@@ -431,6 +443,7 @@ fn run(cargo: &CargoEnv<'_>, root: &Path, extra: &[&str]) -> anyhow::Result<Outp
         .current_dir(root)
         .env(
             "CARGO",
+            // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
             env::var_os("CARGO").unwrap_or_else(|| "cargo".into()),
         )
         .env("CARGO_HOME", cargo.home)
@@ -456,6 +469,7 @@ fn run_generate_runner(cargo: &CargoEnv<'_>, root: &Path, output: &Path) -> anyh
         .current_dir(root)
         .env(
             "CARGO",
+            // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
             env::var_os("CARGO").unwrap_or_else(|| "cargo".into()),
         )
         .env("CARGO_HOME", cargo.home)
@@ -476,6 +490,7 @@ fn cargo_build_manifest(
     manifest_path: &Path,
 ) -> anyhow::Result<Output> {
     Ok(
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         Command::new(env::var_os("CARGO").unwrap_or_else(|| "cargo".into()))
             .arg("build")
             .arg("--manifest-path")
@@ -500,11 +515,15 @@ fn passed_leaf_names(stdout: &str) -> BTreeSet<String> {
         let Some(rest) = line.strip_prefix("[OK] ") else {
             continue;
         };
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         let name = rest.split_whitespace().next().unwrap_or("");
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         let leaf = name.rsplit("::").next().unwrap_or(name);
         if leaf == "setup" || leaf == "teardown" {
             continue;
         }
+        // TODO(lint/no-to-string): owned-string conversion via `leaf.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         let _inserted: bool = leaves.insert(leaf.to_owned());
     }
     leaves
@@ -522,6 +541,8 @@ fn assert_exact_passes(output: &Output, expected: &[&str]) -> anyhow::Result<()>
         output.status.code(),
     );
     let leaves = passed_leaf_names(&stdout);
+    // TODO(lint/no-to-string): owned-string conversion via `(*name).to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     let expected_set: BTreeSet<String> = expected.iter().map(|name| (*name).to_owned()).collect();
     anyhow::ensure!(
         leaves == expected_set,
@@ -552,8 +573,10 @@ fn assert_fails_with(output: &Output, substrings: &[&str]) -> anyhow::Result<()>
 /// Locate the unique `rudzio-auto-runner-*` directory under `target_dir`.
 fn find_aggregator_subdir(target_dir: &Path) -> anyhow::Result<PathBuf> {
     let matches: Vec<PathBuf> = fs::read_dir(target_dir)?
+        // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
         .filter_map(io::Result::ok)
         .map(|entry| entry.path())
+        // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
         .filter(|path| {
             path.file_name()
                 .and_then(|name| name.to_str())
@@ -576,6 +599,7 @@ fn find_aggregator_subdir(target_dir: &Path) -> anyhow::Result<PathBuf> {
 #[rudzio::suite([(runtime = TokioMultithread::new, suite = IsolatedCargoSuite, test = IsolatedCargoTest)])]
 mod tests {
     use std::env;
+    // TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
     use std::fs;
     use std::path::Path;
     use std::process::{Command, Stdio};
@@ -809,6 +833,7 @@ mod tests {
                 .current_dir(workspace)
                 .env(
                     "CARGO",
+                    // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
                     env::var_os("CARGO").unwrap_or_else(|| "cargo".into()),
                 )
                 .env("CARGO_HOME", env.home)

@@ -16,7 +16,9 @@
 
 use std::collections::HashMap;
 use std::fmt::Write as _;
+// TODO(lint/no-std-fs): forbidden `use std::fs::File;`; use `compio::fs` instead
 use std::fs::File;
+// TODO(lint/no-std-io): forbidden `use std::io::{Result as IoResult, Write as _};`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io::{Result as IoResult, Write as _};
 use std::mem;
 use std::str;
@@ -114,6 +116,7 @@ struct RuntimeSlot {
     /// usual running-test row.
     lifecycle: Option<SlotLifecycle>,
     /// Display name of the runtime owning this slot (e.g. `tokio`).
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     runtime_name: &'static str,
 }
 
@@ -127,6 +130,7 @@ struct SlotLifecycle {
     /// When the phase started, used to render an elapsed counter.
     started_at: Instant,
     /// The suite whose lifecycle hook is running.
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     suite: &'static str,
 }
 
@@ -242,6 +246,7 @@ impl Summary {
             benched: 0,
             cancelled: 0,
             failed: 0,
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             failures: Vec::new(),
             hung: 0,
             ignored: 0,
@@ -266,16 +271,19 @@ struct FailureRecord {
     /// Failure message body printed under the header.
     message: String,
     /// Short label appended to the section header (e.g. `FAILED`).
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     outcome_label: &'static str,
 }
 
 impl Drawer {
     /// Erase the previously painted live region using a cursor-up + clear
     /// escape sequence so the next paint overwrites it cleanly.
+    // TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
     fn clear_live_region(&mut self) -> Result<(), TypedError> {
         if self.last_live_rows == 0 {
             return Ok(());
         }
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("\x1b[{n}A\x1b[J", n = self.last_live_rows)`; use a memory-mapped, reused-buffer, or borrowed alternative
         let esc = format!("\x1b[{n}A\x1b[J", n = self.last_live_rows);
         self.write_terminal(esc.as_bytes())?;
         self.last_live_rows = 0;
@@ -284,10 +292,13 @@ impl Drawer {
 
     /// Drain any pending lifecycle and pipe events at shutdown so the
     /// final summary reflects every test's outcome.
+    // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
     fn drain_remaining(&mut self) -> Result<()> {
+        // TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
         while let Ok(ev) = self.lifecycle_rx.try_recv() {
             self.handle_lifecycle(ev)?;
         }
+        // TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
         while let Ok(chunk) = self.pipe_rx.try_recv() {
             self.handle_pipe(&chunk)?;
         }
@@ -296,6 +307,7 @@ impl Drawer {
 
     /// Print the header, failure message, and captured output for a
     /// completed test.
+    // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
     fn emit_completion_block(&mut self, state: &TestState, outcome: &TestOutcome) -> Result<()> {
         if matches!(self.output_mode, OutputMode::Live) {
             self.clear_live_region()?;
@@ -304,7 +316,9 @@ impl Drawer {
         let label = status_label_from_outcome(outcome);
         let tag_rendered = render_status_tag(label, self.color);
         let trailing = trailing_info(outcome, state.runtime_name);
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{:width$} {display}", "", width = STATUS_TAG_WIDTH)`; use a memory-mapped, reused-buffer, or borrowed alternative
         let lhs_naked = format!("{:width$} {display}", "", width = STATUS_TAG_WIDTH);
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{tag_rendered} {display}")`; use a memory-mapped, reused-buffer, or borrowed alternative
         let lhs_rendered = format!("{tag_rendered} {display}");
         let term_cols = self.line_width()?;
         let header = render_line(&lhs_naked, &lhs_rendered, &trailing, term_cols)?;
@@ -319,6 +333,7 @@ impl Drawer {
         let msg = outcome_message(outcome);
         if !msg.is_empty() {
             for line in msg.lines() {
+                // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!(" {line}\n")`; use a memory-mapped, reused-buffer, or borrowed alternative
                 let body = format!("  {line}\n");
                 let painted = match label {
                     StatusLabel::Fail
@@ -365,8 +380,10 @@ impl Drawer {
     }
 
     /// Emit the plain-mode `... started` line for a freshly started test.
+    // TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
     fn emit_plain_started(&mut self, test_id: TestId) -> Result<(), TypedError> {
         if let Some(state) = self.tests.get(&test_id) {
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "test {} ... started [{}]\n",
             let line = format!(
                 "test {} ... started [{}]\n",
                 qualified_test_name(state.module_path, state.test_name),
@@ -379,12 +396,14 @@ impl Drawer {
 
     /// Flush the saved-original terminal, surfacing the I/O error as
     /// [`TypedError::Io`] instead of dropping it.
+    // TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
     fn flush_terminal(&mut self) -> Result<(), TypedError> {
         self.terminal.flush().map_err(TypedError::Io)
     }
 
     /// Dispatch a lifecycle event to the appropriate state-update path
     /// (start, finish, ignore, suite hooks).
+    // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
     fn handle_lifecycle(&mut self, ev: LifecycleEvent) -> Result<()> {
         match ev {
             LifecycleEvent::TestStarted {
@@ -407,6 +426,7 @@ impl Drawer {
             LifecycleEvent::BenchProgress { test_id, snapshot } => {
                 if let Some(state) = self.tests.get_mut(&test_id) {
                     state.kind = TestStateKind::Bench {
+                        // TODO(lint/no-implicit-alloc): implicit heap allocation via `Box::new(snapshot)`; use a memory-mapped, reused-buffer, or borrowed alternative
                         snapshot: Box::new(snapshot),
                     };
                 }
@@ -485,6 +505,7 @@ impl Drawer {
 
     /// Attribute a captured pipe chunk to the appropriate in-flight test
     /// and either buffer or pass it through to the terminal.
+    // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
     fn handle_pipe(&mut self, chunk: &PipeChunk) -> Result<()> {
         // Attribution: the reader thread has no producer-thread info.
         // When exactly one test is running, attribute to it. When
@@ -534,7 +555,9 @@ impl Drawer {
     fn handle_suite_lifecycle_finish(
         &mut self,
         kind: LifecyclePhase,
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         runtime_name: &'static str,
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         suite: &'static str,
         thread: ThreadId,
         elapsed: Duration,
@@ -573,9 +596,13 @@ impl Drawer {
         };
         let tag_rendered = render_status_tag(label, self.color);
         let suite_disp = normalize_module_path(suite);
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{phase_word} {suite_disp}")`; use a memory-mapped, reused-buffer, or borrowed alternative
         let display = format!("{phase_word} {suite_disp}");
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("<{runtime_name}, {elapsed:.2?}>")`; use a memory-mapped, reused-buffer, or borrowed alternative
         let trailing = format!("<{runtime_name}, {elapsed:.2?}>");
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{:width$} {display}", "", width = STATUS_TAG_WIDTH)`; use a memory-mapped, reused-buffer, or borrowed alternative
         let lhs_naked = format!("{:width$} {display}", "", width = STATUS_TAG_WIDTH);
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{tag_rendered} {display}")`; use a memory-mapped, reused-buffer, or borrowed alternative
         let lhs_rendered = format!("{tag_rendered} {display}");
         let header = render_line(&lhs_naked, &lhs_rendered, &trailing, self.line_width()?)?;
         self.write_terminal(header.as_bytes())?;
@@ -588,17 +615,22 @@ impl Drawer {
                 LifecycleFailure::TimedOut(msg) => ("timeout", msg),
                 LifecycleFailure::Hung(msg) => ("hang", msg),
             };
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!(" {label_text}: {message}\n")`; use a memory-mapped, reused-buffer, or borrowed alternative
             let body = format!("  {label_text}: {message}\n");
             let painted = self.color.red(&body);
             self.write_terminal(painted.as_bytes())?;
             self.summary.failures.push(FailureRecord {
+                // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{phase_word} {suite_disp}")`; use a memory-mapped, reused-buffer, or borrowed alternative
                 display_name: format!("{phase_word} {suite_disp}"),
                 outcome_label: match kind {
                     LifecyclePhase::Setup => "SUITE SETUP FAILED",
                     LifecyclePhase::Teardown => "SUITE TEARDOWN FAILED",
                 },
+                // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{label_text}: {message}")`; use a memory-mapped, reused-buffer, or borrowed alternative
                 message: format!("{label_text}: {message}"),
+                // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
                 captured_stderr: String::new(),
+                // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
                 captured_stdout: String::new(),
             });
         }
@@ -611,7 +643,9 @@ impl Drawer {
     fn handle_suite_lifecycle_start(
         &mut self,
         kind: LifecyclePhase,
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         runtime_name: &'static str,
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         suite: &'static str,
         thread: ThreadId,
         at: Instant,
@@ -636,6 +670,7 @@ impl Drawer {
                 LifecyclePhase::Teardown => "teardown",
             };
             let suite_disp = normalize_module_path(suite);
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{phase_word:<8} {suite_disp} ... started <{runtime_name}>\n")`; use a memory-mapped, reused-buffer, or borrowed alternative
             let line = format!("{phase_word:<8} {suite_disp} ... started <{runtime_name}>\n");
             self.write_terminal(line.as_bytes())?;
         }
@@ -647,7 +682,9 @@ impl Drawer {
     /// shared lifecycle-finish handler.
     fn handle_suite_teardown_finished(
         &mut self,
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         runtime_name: &'static str,
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         suite: &'static str,
         thread: ThreadId,
         elapsed: Duration,
@@ -658,9 +695,13 @@ impl Drawer {
             TeardownResult::Err(msg) => Some(LifecycleFailure::Error(msg)),
             TeardownResult::Panicked(msg) => Some(LifecycleFailure::Panicked(msg)),
             TeardownResult::TimedOut => {
+                // TODO(lint/no-to-string): owned-string conversion via `"teardown timed out".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 Some(LifecycleFailure::TimedOut("teardown timed out".to_owned()))
             }
             TeardownResult::Hung => Some(LifecycleFailure::Hung(
+                // TODO(lint/no-to-string): owned-string conversion via `"teardown hung; abort signal sent".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 "teardown hung; abort signal sent".to_owned(),
             )),
         };
@@ -669,6 +710,7 @@ impl Drawer {
                 .summary
                 .teardown_failures
                 .checked_add(1)
+                // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
                 .ok_or_else(|| anyhow!("summary: teardown_failures counter overflow"))?;
         }
         self.handle_suite_lifecycle_finish(
@@ -684,10 +726,12 @@ impl Drawer {
 
     /// Drain late pipe bytes, record the outcome, emit the completion
     /// block, and clear the thread/slot mapping for a finished test.
+    // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
     fn handle_test_completed(&mut self, test_id: TestId, outcome: &TestOutcome) -> Result<()> {
         // Drain the pipe aggressively so any bytes the test wrote
         // just before the runtime thread flushed land in the correct
         // test's buffer.
+        // TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
         while let Ok(chunk) = self.pipe_rx.try_recv() {
             self.handle_pipe(&chunk)?;
         }
@@ -718,28 +762,38 @@ impl Drawer {
 
     /// Render the `[IGNORE]` status line for a test skipped via
     /// `#[ignore]` and bump the ignored counter.
+    // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
     fn handle_test_ignored(
         &mut self,
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         module_path: &'static str,
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         test_name: &'static str,
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         runtime_name: &'static str,
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         reason: &'static str,
     ) -> Result<()> {
         self.summary.ignored = self
             .summary
             .ignored
             .checked_add(1)
+            // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
             .ok_or_else(|| anyhow!("summary: ignored counter overflow"))?;
         let display = qualified_test_name(module_path, test_name);
         if matches!(self.output_mode, OutputMode::Live) {
             self.clear_live_region()?;
         }
         let tag_rendered = render_status_tag(StatusLabel::Ignore, self.color);
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{:width$} {display}", "", width = STATUS_TAG_WIDTH)`; use a memory-mapped, reused-buffer, or borrowed alternative
         let lhs_naked = format!("{:width$} {display}", "", width = STATUS_TAG_WIDTH);
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{tag_rendered} {display}")`; use a memory-mapped, reused-buffer, or borrowed alternative
         let lhs_rendered = format!("{tag_rendered} {display}");
         let trailing = if reason.is_empty() {
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("<{runtime_name}>")`; use a memory-mapped, reused-buffer, or borrowed alternative
             format!("<{runtime_name}>")
         } else {
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("<{runtime_name}, {reason}>")`; use a memory-mapped, reused-buffer, or borrowed alternative
             format!("<{runtime_name}, {reason}>")
         };
         let line = render_line(&lhs_naked, &lhs_rendered, &trailing, self.line_width()?)?;
@@ -751,11 +805,15 @@ impl Drawer {
 
     /// Register a freshly-started test in the lifecycle maps and emit
     /// the plain-mode `... started` line if applicable.
+    // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
     fn handle_test_started(
         &mut self,
         test_id: TestId,
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         module_path: &'static str,
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         test_name: &'static str,
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         runtime_name: &'static str,
         thread: ThreadId,
         at: Instant,
@@ -767,9 +825,13 @@ impl Drawer {
             thread,
             started_at: at,
             kind: TestStateKind::Running,
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             stdout_buffer: Vec::new(),
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             stderr_buffer: Vec::new(),
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             last_output_line: String::new(),
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             recent_output: Vec::new(),
         };
         drop(self.tests.insert(test_id, state));
@@ -794,10 +856,14 @@ impl Drawer {
     /// Render the `teardown <name>` failure block for a per-test
     /// teardown that didn't return `Ok`, and record the failure for
     /// the end-of-run summary.
+    // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
     fn handle_test_teardown_failed(
         &mut self,
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         module_path: &'static str,
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         test_name: &'static str,
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         runtime_name: &'static str,
         result: TeardownResult,
     ) -> Result<()> {
@@ -812,22 +878,31 @@ impl Drawer {
             TeardownResult::TimedOut => (
                 StatusLabel::Timeout,
                 "timeout",
+                // TODO(lint/no-to-string): owned-string conversion via `"teardown timed out".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 "teardown timed out".to_owned(),
             ),
             TeardownResult::Hung => (
                 StatusLabel::Hang,
                 "hang",
+                // TODO(lint/no-to-string): owned-string conversion via `"teardown hung; abort signal sent".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 "teardown hung; abort signal sent".to_owned(),
             ),
         };
         let tag_rendered = render_status_tag(label, self.color);
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("teardown {display}")`; use a memory-mapped, reused-buffer, or borrowed alternative
         let lhs_display = format!("teardown {display}");
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("<{runtime_name}>")`; use a memory-mapped, reused-buffer, or borrowed alternative
         let trailing = format!("<{runtime_name}>");
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{:width$} {lhs_display}", "", width = STATUS_TAG_WIDTH)`; use a memory-mapped, reused-buffer, or borrowed alternative
         let lhs_naked = format!("{:width$} {lhs_display}", "", width = STATUS_TAG_WIDTH);
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{tag_rendered} {lhs_display}")`; use a memory-mapped, reused-buffer, or borrowed alternative
         let lhs_rendered = format!("{tag_rendered} {lhs_display}");
         let header = render_line(&lhs_naked, &lhs_rendered, &trailing, self.line_width()?)?;
         self.write_terminal(header.as_bytes())?;
         self.write_terminal(b"\n")?;
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!(" {label_text}: {message}\n")`; use a memory-mapped, reused-buffer, or borrowed alternative
         let body = format!("  {label_text}: {message}\n");
         let painted = self.color.red(&body);
         self.write_terminal(painted.as_bytes())?;
@@ -835,12 +910,17 @@ impl Drawer {
             .summary
             .teardown_failures
             .checked_add(1)
+            // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
             .ok_or_else(|| anyhow!("summary: teardown_failures counter overflow"))?;
         self.summary.failures.push(FailureRecord {
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("teardown {display}")`; use a memory-mapped, reused-buffer, or borrowed alternative
             display_name: format!("teardown {display}"),
             outcome_label: "TEST TEARDOWN FAILED",
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{label_text}: {message}")`; use a memory-mapped, reused-buffer, or borrowed alternative
             message: format!("{label_text}: {message}"),
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             captured_stderr: String::new(),
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             captured_stdout: String::new(),
         });
         self.last_live_rows = 0;
@@ -851,6 +931,7 @@ impl Drawer {
     /// is append-only and chosen precisely when no terminal exists, so
     /// it never queries one: a zero budget makes `render_line` use the
     /// minimum trailing pad. Live mode requires a real terminal size.
+    // TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
     fn line_width(&self) -> Result<usize, TypedError> {
         match self.output_mode {
             OutputMode::Plain => Ok(0),
@@ -864,6 +945,7 @@ impl Drawer {
     /// up-front.
     #[must_use]
     #[inline]
+    // TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
     pub fn new(
         lifecycle_rx: Receiver<LifecycleEvent>,
         pipe_rx: Receiver<PipeChunk>,
@@ -881,9 +963,13 @@ impl Drawer {
             output_mode,
             format,
             color,
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             slot_order: Vec::new(),
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `HashMap::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             slots: HashMap::new(),
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `HashMap::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             tests: HashMap::new(),
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `HashMap::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             thread_to_test: HashMap::new(),
             last_live_rows: 0,
             summary: Summary::empty(),
@@ -893,10 +979,12 @@ impl Drawer {
 
     /// Print the failures section followed by the one-line totals at
     /// the very end of the run.
+    // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
     fn print_final_summary(&mut self) -> Result<()> {
         let total_elapsed = self.summary.started_at.elapsed();
         if !self.summary.failures.is_empty() {
             self.write_terminal(b"\nfailures:\n\n")?;
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             let mut block = String::new();
             for fr in &self.summary.failures {
                 writeln!(block, "---- {} {} ----", fr.display_name, fr.outcome_label)?;
@@ -932,12 +1020,14 @@ impl Drawer {
             .and_then(|value| value.checked_add(self.summary.hung))
             .and_then(|value| value.checked_add(self.summary.cancelled))
             .and_then(|value| value.checked_add(self.summary.teardown_failures))
+            // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
             .ok_or_else(|| anyhow!("summary: failed total overflow"))?;
         let overall = if failed_total == 0 {
             self.color.green("ok")
         } else {
             self.color.red("FAILED")
         };
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "\ntest result: {overall}. {} passed; {failed_total} failed; \
         let summary_line = format!(
             "\ntest result: {overall}. {} passed; {failed_total} failed; \
              {} benched; {} hung; {} ignored; {} teardown failed; finished in {:.2}s\n",
@@ -955,6 +1045,7 @@ impl Drawer {
 
     /// Erase and repaint the live region with the current per-slot
     /// activity; called on every redraw tick in live mode.
+    // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
     fn redraw_live_region(&mut self) -> Result<()> {
         if !matches!(self.output_mode, OutputMode::Live) || matches!(self.format, Format::Terse) {
             return Ok(());
@@ -967,6 +1058,7 @@ impl Drawer {
         // — which reads as "we're announcing 'running' while nothing
         // is running" and bloats the scrollback once the user pages
         // back through it.
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         let mut buf = String::new();
         let mut rows = 0_usize;
         for thread in &self.slot_order {
@@ -977,6 +1069,7 @@ impl Drawer {
             let (status_line, output_lines) = if let Some(lifecycle) = slot.lifecycle {
                 (
                     lifecycle_line(slot.runtime_name, &lifecycle, self.color, cols)?,
+                    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
                     Vec::new(),
                 )
             } else if let Some(state) = slot.current.and_then(|id| self.tests.get(&id)) {
@@ -985,6 +1078,7 @@ impl Drawer {
                     let used = output_lines
                         .len()
                         .checked_add(1)
+                        // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
                         .ok_or_else(|| anyhow!("live region: output line count overflow"))?;
                     let remaining = match fit(rows_cap, &[LIVE_REGION_RESERVED_ROWS, used]) {
                         Fit::Budget(budget) => budget,
@@ -1005,6 +1099,7 @@ impl Drawer {
             buf.push('\n');
             rows = rows
                 .checked_add(1)
+                // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
                 .ok_or_else(|| anyhow!("live region: row count overflow"))?;
             // Stream the test's stdout/stderr live below the status
             // row, untruncated, in source order.
@@ -1013,6 +1108,7 @@ impl Drawer {
                 buf.push('\n');
                 rows = rows
                     .checked_add(1)
+                    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
                     .ok_or_else(|| anyhow!("live region: row count overflow"))?;
             }
         }
@@ -1031,6 +1127,7 @@ impl Drawer {
 
     /// Return the `(cols, rows)` size to render against, honouring any
     /// test-only override before falling back to the ioctl probe.
+    // TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
     fn render_size(&self) -> Result<(usize, usize), TypedError> {
         if let Some(size) = self.size_override {
             return Ok(size);
@@ -1042,6 +1139,7 @@ impl Drawer {
     /// timer until shutdown. On exit, drain pending events, clear
     /// the live region, and print the final summary.
     #[inline]
+    // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
     pub fn run(mut self) -> Result<()> {
         self.summary.started_at = Instant::now();
         let timer = crossbeam_channel::tick(REDRAW_INTERVAL);
@@ -1079,6 +1177,7 @@ impl Drawer {
 
     /// Write raw bytes to the saved-original terminal, surfacing the I/O
     /// error as [`TypedError::Io`] instead of dropping it.
+    // TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
     fn write_terminal(&mut self, bytes: &[u8]) -> Result<(), TypedError> {
         self.terminal.write_all(bytes).map_err(TypedError::Io)
     }
@@ -1087,12 +1186,14 @@ impl Drawer {
 impl Summary {
     /// Bump the counter that matches `outcome` so the final summary
     /// totals stay in sync with completed tests.
+    // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
     fn record_outcome(&mut self, outcome: &TestOutcome) -> Result<()> {
         match outcome {
             TestOutcome::Passed { elapsed: _elapsed } => {
                 self.passed = self
                     .passed
                     .checked_add(1)
+                    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
                     .ok_or_else(|| anyhow!("summary: passed counter overflow"))?;
             }
             TestOutcome::Failed {
@@ -1106,30 +1207,35 @@ impl Summary {
                 self.failed = self
                     .failed
                     .checked_add(1)
+                    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
                     .ok_or_else(|| anyhow!("summary: failed counter overflow"))?;
             }
             TestOutcome::Panicked { elapsed: _elapsed } => {
                 self.panicked = self
                     .panicked
                     .checked_add(1)
+                    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
                     .ok_or_else(|| anyhow!("summary: panicked counter overflow"))?;
             }
             TestOutcome::TimedOut => {
                 self.timed_out = self
                     .timed_out
                     .checked_add(1)
+                    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
                     .ok_or_else(|| anyhow!("summary: timed_out counter overflow"))?;
             }
             TestOutcome::Hung { elapsed: _elapsed } => {
                 self.hung = self
                     .hung
                     .checked_add(1)
+                    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
                     .ok_or_else(|| anyhow!("summary: hung counter overflow"))?;
             }
             TestOutcome::Cancelled => {
                 self.cancelled = self
                     .cancelled
                     .checked_add(1)
+                    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
                     .ok_or_else(|| anyhow!("summary: cancelled counter overflow"))?;
             }
             TestOutcome::Benched {
@@ -1139,11 +1245,13 @@ impl Summary {
                 self.benched = self
                     .benched
                     .checked_add(1)
+                    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
                     .ok_or_else(|| anyhow!("summary: benched counter overflow"))?;
                 if !report.is_success() {
                     self.failed = self
                         .failed
                         .checked_add(1)
+                        // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
                         .ok_or_else(|| anyhow!("summary: failed counter overflow"))?;
                 }
             }
@@ -1162,6 +1270,7 @@ pub(crate) fn fit(available: usize, overheads: &[usize]) -> Fit {
     for &overhead in overheads {
         match remaining.checked_sub(overhead) {
             Some(value) => remaining = value,
+            // TODO(lint/hand-written-fallback): hand-rolled `None` fallback silently substitutes a value where the missing case must propagate as a typed error (return `Err`, `bail!`, or use `?`)
             None => return Fit::Overflow,
         }
     }
@@ -1223,6 +1332,7 @@ fn render_status_tag(label: StatusLabel, color: ColorPolicy) -> String {
         StatusLabel::Setup => "SETUP",
         StatusLabel::Hang => "HANG",
     };
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("[{word}]")`; use a memory-mapped, reused-buffer, or borrowed alternative
     let naked = format!("[{word}]");
     let visible = naked.chars().count();
     let painted = match label {
@@ -1246,16 +1356,22 @@ fn render_status_tag(label: StatusLabel, color: ColorPolicy) -> String {
 /// finished test.
 fn trailing_info(outcome: &TestOutcome, runtime_name: &str) -> String {
     if let TestOutcome::Benched { elapsed, report } = outcome {
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         let median = report
             .median()
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!(", p50 {median:.2?}")`; use a memory-mapped, reused-buffer, or borrowed alternative
             .map_or_else(String::new, |median| format!(", p50 {median:.2?}"));
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "<{runtime_name}, {elapsed:.2?}, {}{median}>",
         return format!(
             "<{runtime_name}, {elapsed:.2?}, {}{median}>",
             report.strategy,
         );
     }
+    // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
     outcome.elapsed().map_or_else(
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("<{runtime_name}>")`; use a memory-mapped, reused-buffer, or borrowed alternative
         || format!("<{runtime_name}>"),
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("<{runtime_name}, {elapsed:.2?}>")`; use a memory-mapped, reused-buffer, or borrowed alternative
         |elapsed| format!("<{runtime_name}, {elapsed:.2?}>"),
     )
 }
@@ -1264,6 +1380,7 @@ fn trailing_info(outcome: &TestOutcome, runtime_name: &str) -> String {
 /// [`MIN_TRAILING_PAD`] spaces between the left side and it. When
 /// `lhs + trailing` already overflow the line, falls back to the
 /// minimum pad (line overflows cleanly to the right).
+// TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
 fn render_line(
     lhs_naked: &str,
     lhs_rendered: &str,
@@ -1277,6 +1394,7 @@ fn render_line(
         Fit::Overflow => MIN_TRAILING_PAD,
     };
     let capacity = status_line_capacity(lhs_rendered.len(), pad, trailing.len())?;
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::with_capacity(capacity)`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut out = String::with_capacity(capacity);
     out.push_str(lhs_rendered);
     for _ in 0..pad {
@@ -1291,6 +1409,7 @@ fn render_line(
 /// is unit-testable with a boundary input such as `usize::MAX`.
 #[doc(hidden)]
 #[inline]
+// TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
 pub fn status_line_capacity(
     lhs_len: usize,
     pad: usize,
@@ -1306,6 +1425,7 @@ pub fn status_line_capacity(
 /// against the saved-original stdout. Errors with [`TypedError::NoTerminal`]
 /// when no terminal FD answers or the reported size is zero.
 #[cfg(unix)]
+// TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
 fn terminal_width() -> Result<usize, TypedError> {
     terminal_size_unix().map(|(cols, _rows)| cols)
 }
@@ -1314,6 +1434,7 @@ fn terminal_width() -> Result<usize, TypedError> {
 /// taller than the viewport. Errors with [`TypedError::NoTerminal`] when no
 /// terminal FD answers or the reported size is zero.
 #[cfg(unix)]
+// TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
 fn terminal_height() -> Result<usize, TypedError> {
     terminal_size_unix().map(|(_cols, rows)| rows)
 }
@@ -1323,6 +1444,7 @@ fn terminal_height() -> Result<usize, TypedError> {
 /// Pure so tests can exercise the no-terminal branch without a tty.
 #[doc(hidden)]
 #[inline]
+// TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
 pub fn classify_winsize(ws_col: u16, ws_row: u16) -> Result<(usize, usize), TypedError> {
     if ws_col > 0 && ws_row > 0 {
         Ok((usize::from(ws_col), usize::from(ws_row)))
@@ -1335,7 +1457,9 @@ pub fn classify_winsize(ws_col: u16, ws_row: u16) -> Result<(usize, usize), Type
 /// likely-terminal FDs. A non-terminal FD (or a zero `ws_col`/`ws_row`)
 /// is an error, not a hardcoded fallback size.
 #[cfg(unix)]
+// TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
 fn terminal_size_unix() -> Result<(usize, usize), TypedError> {
+    // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     #[expect(
         unsafe_code,
         reason = "zero-initialised winsize for FFI; see SAFETY comment below"
@@ -1347,6 +1471,7 @@ fn terminal_size_unix() -> Result<(usize, usize), TypedError> {
     // points at the write end of the stderr capture pipe, so it's not
     // useful) — we walk likely-terminal FDs until one answers.
     for fd in [libc::STDERR_FILENO, libc::STDIN_FILENO, libc::STDOUT_FILENO] {
+        // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
         #[expect(
             unsafe_code,
             reason = "ioctl TIOCGWINSZ FFI call; see SAFETY comment below"
@@ -1365,17 +1490,20 @@ fn terminal_size_unix() -> Result<(usize, usize), TypedError> {
 }
 
 #[cfg(not(unix))]
+// TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
 fn terminal_width() -> Result<usize, TypedError> {
     Err(TypedError::NoTerminal)
 }
 
 #[cfg(not(unix))]
+// TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
 fn terminal_height() -> Result<usize, TypedError> {
     Err(TypedError::NoTerminal)
 }
 
 /// Short uppercase label for the `---- name LABEL ----` header in the
 /// failures section.
+// TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
 const fn outcome_label(outcome: &TestOutcome) -> &'static str {
     match outcome {
         TestOutcome::Failed {
@@ -1406,6 +1534,7 @@ fn outcome_message(outcome: &TestOutcome) -> String {
         elapsed: _elapsed,
     } = outcome
     {
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         return message.clone();
     }
     if let TestOutcome::SetupFailed {
@@ -1413,22 +1542,31 @@ fn outcome_message(outcome: &TestOutcome) -> String {
         elapsed: _elapsed,
     } = outcome
     {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("test setup failed: {message}")`; use a memory-mapped, reused-buffer, or borrowed alternative
         return format!("test setup failed: {message}");
     }
     if matches!(outcome, TestOutcome::TimedOut) {
+        // TODO(lint/no-to-string): owned-string conversion via `"test exceeded its timeout".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         return "test exceeded its timeout".to_owned();
     }
     if let TestOutcome::Hung { elapsed: _elapsed } = outcome {
+        // TODO(lint/no-to-string): owned-string conversion via `"hung; abort signal sent".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         return "hung; abort signal sent".to_owned();
     }
     if matches!(outcome, TestOutcome::Cancelled) {
+        // TODO(lint/no-to-string): owned-string conversion via `"test was cancelled before completion".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         return "test was cancelled before completion".to_owned();
     }
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     String::new()
 }
 
 /// Print a test's buffered stdout/stderr underneath its completion
 /// header in live mode.
+// TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
 fn emit_captured_block(
     terminal: &mut File,
     state: &TestState,
@@ -1436,7 +1574,9 @@ fn emit_captured_block(
 ) -> Result<(), TypedError> {
     for entry in split_lines(&state.stdout_buffer) {
         let formatted = match entry {
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!(" {line}\n")`; use a memory-mapped, reused-buffer, or borrowed alternative
             Ok(line) => format!("  {line}\n"),
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!(" <{err:#}>\n")`; use a memory-mapped, reused-buffer, or borrowed alternative
             Err(err) => format!("  <{err:#}>\n"),
         };
         terminal
@@ -1445,7 +1585,9 @@ fn emit_captured_block(
     }
     for entry in split_lines(&state.stderr_buffer) {
         let formatted = match entry {
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!(" {line}\n")`; use a memory-mapped, reused-buffer, or borrowed alternative
             Ok(line) => format!("  {line}\n"),
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!(" <{err:#}>\n")`; use a memory-mapped, reused-buffer, or borrowed alternative
             Err(err) => format!("  <{err:#}>\n"),
         };
         terminal
@@ -1457,6 +1599,7 @@ fn emit_captured_block(
 
 /// Print captured bytes line-by-line in plain mode, colouring stderr
 /// red while leaving stdout uncoloured.
+// TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
 fn emit_plain_lines(
     terminal: &mut File,
     bytes: &[u8],
@@ -1466,7 +1609,9 @@ fn emit_plain_lines(
 ) -> Result<(), TypedError> {
     for entry in split_lines(bytes) {
         let formatted = match entry {
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!(" {line}\n")`; use a memory-mapped, reused-buffer, or borrowed alternative
             Ok(line) => format!("  {line}\n"),
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!(" <{err:#}>\n")`; use a memory-mapped, reused-buffer, or borrowed alternative
             Err(err) => format!("  <{err:#}>\n"),
         };
         let styled = match stream {
@@ -1490,6 +1635,7 @@ fn emit_plain_lines(
 /// previous contract, which silently dropped non-UTF-8 output, has
 /// been replaced because it concealed real test output from the
 /// operator without any visible signal.
+// TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 fn split_lines(bytes: &[u8]) -> impl Iterator<Item = Result<&str>> {
     let (text, parse_err) = match str::from_utf8(bytes) {
         Ok(text) => (text, None),
@@ -1497,8 +1643,10 @@ fn split_lines(bytes: &[u8]) -> impl Iterator<Item = Result<&str>> {
     };
     let byte_len = bytes.len();
     parse_err
+        // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
         .map(move |err| {
             Err(err).with_context(|| {
+                // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("split_lines: bytes are not valid UTF-8 ({byte_len} bytes suppressed)")`; use a memory-mapped, reused-buffer, or borrowed alternative
                 format!("split_lines: bytes are not valid UTF-8 ({byte_len} bytes suppressed)")
             })
         })
@@ -1529,6 +1677,8 @@ fn append_complete_lines(dst: &mut Vec<String>, bytes: &[u8]) {
     };
     for line in text.split('\n') {
         if !line.is_empty() {
+            // TODO(lint/no-to-string): owned-string conversion via `line.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             dst.push(line.to_owned());
         }
     }
@@ -1538,22 +1688,28 @@ fn append_complete_lines(dst: &mut Vec<String>, bytes: &[u8]) {
 /// `done / total` filled. Solid block `█` for filled cells, light shade
 /// `░` for empty. Used by [`bench_progress_trailing`] for the inline
 /// trailing-block bar.
+// TODO(lint/shared-error-types): error type `String` is returned by 26 functions; give each function its own error type and wrap shared causes as variants
 fn bar_render(done: usize, total: usize, width: usize) -> Result<String> {
     if width == 0 {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         return Ok(String::new());
     }
     let filled = if total == 0 {
         0_usize
     } else {
         done.checked_mul(width)
+            // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
             .ok_or_else(|| anyhow!("bar: width overflow"))?
             .checked_div(total)
+            // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
             .ok_or_else(|| anyhow!("bar: zero total"))?
             .min(width)
     };
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::with_capacity( width
     let mut out = String::with_capacity(
         width
             .checked_add(2)
+            // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
             .ok_or_else(|| anyhow!("bar: capacity overflow"))?,
     );
     out.push('[');
@@ -1584,6 +1740,7 @@ fn bar_render(done: usize, total: usize, width: usize) -> Result<String> {
 /// `cov` is silently dropped when non-finite (n < 2 or mean = 0).
 #[doc(hidden)]
 #[inline]
+// TODO(lint/shared-error-types): error type `String` is returned by 26 functions; give each function its own error type and wrap shared causes as variants
 pub fn bench_progress_trailing(
     snap: &ProgressSnapshot,
     cols: usize,
@@ -1594,8 +1751,10 @@ pub fn bench_progress_trailing(
     } else {
         snap.done
             .checked_mul(100)
+            // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
             .ok_or_else(|| anyhow!("bench progress: pct overflow"))?
             .checked_div(snap.total)
+            // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
             .ok_or_else(|| anyhow!("bench progress: zero total"))?
     };
     let bar = bar_render(snap.done, snap.total, 10)?;
@@ -1604,10 +1763,13 @@ pub fn bench_progress_trailing(
         // decimal, i.e. cov_permille / 10 . cov_permille % 10.
         let cov_int = cov_permille
             .checked_div(10_u16)
+            // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
             .ok_or_else(|| anyhow!("bench progress: cov division"))?;
         let cov_frac = cov_permille
             .checked_rem(10_u16)
+            // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
             .ok_or_else(|| anyhow!("bench progress: cov remainder"))?;
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "<{bar} {pct}% {}/{}  p50={p50:.0?}  p95={p95:.0?}  cov={cov_int}.{cov_frac}%>",
         return Ok(format!(
             "<{bar} {pct}% {}/{}  p50={p50:.0?}  p95={p95:.0?}  cov={cov_int}.{cov_frac}%>",
             snap.done,
@@ -1617,6 +1779,7 @@ pub fn bench_progress_trailing(
         ));
     }
     if cols >= 80 {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "<{bar} {pct}% {}/{} p50={p50:.0?} p95={p95:.0?}>",
         return Ok(format!(
             "<{bar} {pct}% {}/{} p50={p50:.0?} p95={p95:.0?}>",
             snap.done,
@@ -1626,6 +1789,7 @@ pub fn bench_progress_trailing(
         ));
     }
     if cols >= 60 {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "<{pct}% {}/{} p50={p50:.0?}>",
         return Ok(format!(
             "<{pct}% {}/{} p50={p50:.0?}>",
             snap.done,
@@ -1634,8 +1798,10 @@ pub fn bench_progress_trailing(
         ));
     }
     if cols >= 50 {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("<{pct}% {}/{}>", snap.done, snap.total)`; use a memory-mapped, reused-buffer, or borrowed alternative
         return Ok(format!("<{pct}% {}/{}>", snap.done, snap.total));
     }
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("<{pct}%>")`; use a memory-mapped, reused-buffer, or borrowed alternative
     Ok(format!("<{pct}%>"))
 }
 
@@ -1645,12 +1811,14 @@ pub fn bench_progress_trailing(
 /// the `Drawer` which queries the terminal via [`terminal_width`].
 #[doc(hidden)]
 #[inline]
+// TODO(lint/shared-error-types): error type `String` is returned by 26 functions; give each function its own error type and wrap shared causes as variants
 pub fn running_line(
     runtime: &str,
     state: &TestState,
     color: ColorPolicy,
     cols: usize,
 ) -> Result<String> {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{runtime:<RUNTIME_PREFIX_WIDTH$}")`; use a memory-mapped, reused-buffer, or borrowed alternative
     let prefix = format!("{runtime:<RUNTIME_PREFIX_WIDTH$}");
     let label = match &state.kind {
         TestStateKind::Running => StatusLabel::Run,
@@ -1663,6 +1831,7 @@ pub fn running_line(
     let trailing = match &state.kind {
         TestStateKind::Running => {
             let elapsed_text = fmt_duration(elapsed)?;
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("<{elapsed_text}>")`; use a memory-mapped, reused-buffer, or borrowed alternative
             format!("<{elapsed_text}>")
         }
         TestStateKind::Bench { snapshot } => bench_progress_trailing(snapshot, cols, elapsed)?,
@@ -1695,10 +1864,12 @@ pub fn running_line(
         };
         clip_to_cols(&raw, budget)
     };
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "{prefix}{pad} {display}",
     let lhs_naked = format!(
         "{prefix}{pad} {display}",
         pad = " ".repeat(STATUS_TAG_WIDTH),
     );
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{prefix}{tag} {display}")`; use a memory-mapped, reused-buffer, or borrowed alternative
     let lhs_rendered = format!("{prefix}{tag} {display}");
     Ok(render_line(
         &lhs_naked,
@@ -1727,6 +1898,7 @@ pub fn running_line(
 /// stripes in the user's scroll history.
 #[doc(hidden)]
 #[inline]
+// TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
 pub fn running_output_lines(
     state: &TestState,
     color: ColorPolicy,
@@ -1734,6 +1906,7 @@ pub fn running_output_lines(
     height: usize,
 ) -> Result<Vec<String>, TypedError> {
     if state.recent_output.is_empty() {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         return Ok(Vec::new());
     }
     let cap_rows = match fit(height, &[LIVE_REGION_RESERVED_ROWS]) {
@@ -1753,6 +1926,7 @@ pub fn running_output_lines(
     let skip = len
         .checked_sub(len.min(cap_rows))
         .ok_or(TypedError::Offset)?;
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `state .recent_output
     Ok(state
         .recent_output
         .iter()
@@ -1775,6 +1949,7 @@ pub fn running_output_lines(
 /// strands a wrap-overflow row in scrollback.
 #[doc(hidden)]
 #[inline]
+// TODO(lint/shared-error-types): error type `Vec<String>` is returned by 5 functions; give each function its own error type and wrap shared causes as variants
 pub fn bench_histogram_lines(
     snap: &ProgressSnapshot,
     color: ColorPolicy,
@@ -1782,77 +1957,96 @@ pub fn bench_histogram_lines(
     height_budget: usize,
 ) -> Result<Vec<String>> {
     if height_budget < 2 || cols < 20 || snap.done == 0 || snap.max == snap.min {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         return Ok(Vec::new());
     }
     let max_count = match snap.histogram.iter().copied().max() {
         Some(max_count) if max_count > 0 => max_count,
         // Empty or all-zero histogram: nothing to render.
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         Some(_) | None => return Ok(Vec::new()),
     };
     let indent_width = RUNTIME_PREFIX_WIDTH
         .checked_add(STATUS_TAG_WIDTH)
         .and_then(|value| value.checked_add(1))
+        // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
         .ok_or_else(|| anyhow!("histogram: indent width overflow"))?;
     let line_budget = match fit(cols, &[1]) {
         Fit::Budget(budget) => budget,
         // No columns at all; clipped to nothing.
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         Fit::Overflow => return Ok(Vec::new()),
     };
     let body_budget = match fit(line_budget, &[indent_width]) {
         Fit::Budget(budget) => budget,
         // Histogram doesn't fit; clipped to nothing.
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         Fit::Overflow => return Ok(Vec::new()),
     };
     let bars_width = body_budget.min(HISTOGRAM_BUCKETS);
     if bars_width == 0 {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         return Ok(Vec::new());
     }
     let levels: [char; 8] = [
         '\u{2581}', '\u{2582}', '\u{2583}', '\u{2584}', '\u{2585}', '\u{2586}', '\u{2587}',
         '\u{2588}',
     ];
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut bars = String::new();
     for col in 0..bars_width {
         let bin = col
             .checked_mul(HISTOGRAM_BUCKETS)
+            // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
             .ok_or_else(|| anyhow!("histogram: bin overflow"))?
             .checked_div(bars_width)
+            // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
             .ok_or_else(|| anyhow!("histogram: zero bars width"))?
             .min(HISTOGRAM_BUCKETS - 1);
         let count = snap
             .histogram
             .get(bin)
             .copied()
+            // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
             .ok_or_else(|| anyhow!("histogram: bin {bin} out of range"))?;
         if count == 0 {
             bars.push(' ');
         } else {
             let scaled = count
                 .checked_mul(8)
+                // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
                 .ok_or_else(|| anyhow!("histogram: level overflow"))?
                 .checked_div(max_count)
+                // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
                 .ok_or_else(|| anyhow!("histogram: zero max count"))?
                 // A non-empty bin always draws at least the lowest glyph.
                 .clamp(1, 8);
             let level = scaled
                 .checked_sub(1)
+                // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
                 .ok_or_else(|| anyhow!("histogram: scaled count underflow"))?;
             let level_index = usize::try_from(level)
+                // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
                 .map_err(|_parse_error| anyhow!("histogram: level {level} does not fit usize"))?;
             let glyph = levels
                 .get(level_index)
                 .copied()
+                // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
                 .ok_or_else(|| anyhow!("histogram: level {level} out of range"))?;
             bars.push(glyph);
         }
     }
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{:width$}{bars}", "", width = indent_width)`; use a memory-mapped, reused-buffer, or borrowed alternative
     let bars_line_raw = format!("{:width$}{bars}", "", width = indent_width);
     let bars_line = clip_to_cols(&bars_line_raw, line_budget);
 
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{:.0?} … {:.0?}", snap.min, snap.max)`; use a memory-mapped, reused-buffer, or borrowed alternative
     let axis_text = format!("{:.0?} … {:.0?}", snap.min, snap.max);
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{:width$}{axis_text}", "", width = indent_width)`; use a memory-mapped, reused-buffer, or borrowed alternative
     let axis_line_raw = format!("{:width$}{axis_text}", "", width = indent_width);
     let axis_line = clip_to_cols(&axis_line_raw, line_budget);
 
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `vec![color.dim(&bars_line), color.dim(&axis_line)]`; use a memory-mapped, reused-buffer, or borrowed alternative
     Ok(vec![color.dim(&bars_line), color.dim(&axis_line)])
 }
 
@@ -1862,15 +2056,20 @@ pub fn bench_histogram_lines(
 /// caller after the clip.
 fn clip_to_cols(text: &str, cols: usize) -> String {
     if cols == 0 {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         return String::new();
     }
     let count = text.chars().count();
     if count <= cols {
+        // TODO(lint/no-to-string): owned-string conversion via `text.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         return text.to_owned();
     }
     let Some(take) = cols.checked_sub(1) else {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         return String::new();
     };
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `text.chars().take(take).collect`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut out: String = text.chars().take(take).collect();
     out.push('\u{2026}');
     out
@@ -1878,20 +2077,24 @@ fn clip_to_cols(text: &str, cols: usize) -> String {
 
 /// Build the live-region status row for an in-flight suite setup or
 /// teardown.
+// TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
 fn lifecycle_line(
     runtime: &str,
     lifecycle: &SlotLifecycle,
     color: ColorPolicy,
     cols: usize,
 ) -> Result<String, TypedError> {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{runtime:<RUNTIME_PREFIX_WIDTH$}")`; use a memory-mapped, reused-buffer, or borrowed alternative
     let prefix = format!("{runtime:<RUNTIME_PREFIX_WIDTH$}");
     let tag = render_status_tag(StatusLabel::Run, color);
     let phase_word = match lifecycle.kind {
         LifecyclePhase::Setup => "setup",
         LifecyclePhase::Teardown => "teardown",
     };
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{phase_word} {}", normalize_module_path(lifecycle.suite))`; use a memory-mapped, reused-buffer, or borrowed alternative
     let raw_display = format!("{phase_word} {}", normalize_module_path(lifecycle.suite));
     let elapsed = lifecycle.started_at.elapsed();
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("<{elapsed:.2?}>")`; use a memory-mapped, reused-buffer, or borrowed alternative
     let trailing = format!("<{elapsed:.2?}>");
     let prefix_visible = prefix.chars().count();
     let trailing_visible = trailing.chars().count();
@@ -1910,10 +2113,12 @@ fn lifecycle_line(
         Fit::Overflow => 0, // clipped to nothing
     };
     let display = clip_to_cols(&raw_display, budget);
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "{prefix}{pad} {display}",
     let lhs_naked = format!(
         "{prefix}{pad} {display}",
         pad = " ".repeat(STATUS_TAG_WIDTH),
     );
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{prefix}{tag} {display}")`; use a memory-mapped, reused-buffer, or borrowed alternative
     let lhs_rendered = format!("{prefix}{tag} {display}");
     render_line(
         &lhs_naked,
@@ -1937,6 +2142,8 @@ fn lifecycle_line(
 #[inline]
 pub fn spawn_drawer(drawer: Drawer) -> IoResult<JoinHandle<Result<()>>> {
     thread::Builder::new()
+        // TODO(lint/no-to-string): owned-string conversion via `"rudzio-output-drawer".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         .name("rudzio-output-drawer".to_owned())
         .spawn(move || drawer.run())
 }

@@ -20,6 +20,7 @@ use std::time::Duration;
 /// literals, but the checked form is kept so a future non-literal
 /// divisor would surface as an error instead of a silent wrap.
 #[inline]
+// TODO(lint/shared-error-types): error type `String` is returned by 26 functions; give each function its own error type and wrap shared causes as variants
 pub fn fmt_duration(dur: Duration) -> anyhow::Result<String> {
     let nanos = dur.as_nanos();
     let (unit, divisor) = if nanos >= 1_000_000_000_u128 {
@@ -29,6 +30,7 @@ pub fn fmt_duration(dur: Duration) -> anyhow::Result<String> {
     } else if nanos >= 1_000_u128 {
         ("\u{b5}s", 10_u128)
     } else {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{nanos}.00ns")`; use a memory-mapped, reused-buffer, or borrowed alternative
         return Ok(format!("{nanos}.00ns"));
     };
     let centi = nanos
@@ -40,5 +42,6 @@ pub fn fmt_duration(dur: Duration) -> anyhow::Result<String> {
     let frac_part = centi
         .checked_rem(100_u128)
         .ok_or_else(|| anyhow::anyhow!("duration remainder by 100"))?;
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{int_part}.{frac_part:02}{unit}")`; use a memory-mapped, reused-buffer, or borrowed alternative
     Ok(format!("{int_part}.{frac_part:02}{unit}"))
 }

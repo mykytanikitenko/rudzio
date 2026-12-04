@@ -27,13 +27,16 @@
 //! unrecognised-key one — `version = 42` (integer) must also error,
 //! since silent type-mismatch is the same bug class.
 
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
 use std::fs;
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
 use std::path::{Path, PathBuf};
 
 use cargo_rudzio_test_helpers::ANYHOW_VERSION;
 use cargo_rudzio_test_helpers::CARGO_NET_OFFLINE_ENV;
 use rudzio::common::context::Suite;
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::Multithread as TokioMultithread;
 
 /// Workspace root of the rudzio repo (so synthetic fixtures can
@@ -48,6 +51,7 @@ fn rudzio_source_root() -> PathBuf {
 /// dep-table key set is forwarded unchecked, so a typo (or a new
 /// cargo feature key cargo-rudzio doesn't know about) lands here and
 /// would previously be silently dropped.
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn write_fixture_with_unknown_dep_key(root: &Path, rudzio_root: &Path) -> io::Result<()> {
     fs::write(
         root.join("Cargo.toml"),
@@ -92,6 +96,7 @@ fn write_fixture_with_unknown_dep_key(root: &Path, rudzio_root: &Path) -> io::Re
 
 /// Materialise a workspace where `[workspace.dependencies]` carries
 /// an unrecognised key.
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn write_fixture_with_unknown_ws_key(root: &Path, rudzio_root: &Path) -> io::Result<()> {
     fs::write(
         root.join("Cargo.toml"),
@@ -134,6 +139,7 @@ fn write_fixture_with_unknown_ws_key(root: &Path, rudzio_root: &Path) -> io::Res
 
 /// Materialise a workspace where a known dep key has the wrong TOML
 /// type (`version = 42` instead of a string).
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn write_fixture_with_type_mismatch(root: &Path, rudzio_root: &Path) -> io::Result<()> {
     fs::write(
         root.join("Cargo.toml"),
@@ -194,6 +200,7 @@ mod tests {
         write_fixture_with_unknown_dep_key(temp.path(), &rudzio_root)?;
         let manifest = temp.path().join("Cargo.toml");
         let result = plan_from_manifest(&manifest, CARGO_NET_OFFLINE_ENV);
+        // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
         let Err(err) = result else {
             anyhow::bail!("unknown key must bail; got Ok");
         };
@@ -216,6 +223,7 @@ mod tests {
         write_fixture_with_unknown_ws_key(temp.path(), &rudzio_root)?;
         let manifest = temp.path().join("Cargo.toml");
         let result = plan_from_manifest(&manifest, CARGO_NET_OFFLINE_ENV);
+        // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
         let Err(err) = result else {
             anyhow::bail!("unknown key in workspace dep must bail; got Ok");
         };
@@ -238,6 +246,7 @@ mod tests {
         write_fixture_with_type_mismatch(temp.path(), &rudzio_root)?;
         let manifest = temp.path().join("Cargo.toml");
         let result = plan_from_manifest(&manifest, CARGO_NET_OFFLINE_ENV);
+        // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
         let Err(err) = result else {
             anyhow::bail!("type mismatch on known key must bail; got Ok");
         };

@@ -32,6 +32,7 @@ impl TestId {
     /// the wire format).
     #[inline]
     #[must_use]
+    // TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
     pub const fn new(id: u64) -> Self {
         Self(id)
     }
@@ -72,6 +73,7 @@ impl PipeChunk {
     /// Construct a `PipeChunk` from its components.
     #[inline]
     #[must_use]
+    // TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
     pub const fn new(bytes: Vec<u8>, stream: StdStream) -> Self {
         Self { bytes, stream }
     }
@@ -94,7 +96,9 @@ pub enum LifecycleEvent {
     /// `Suite::setup` returned. `error` is `None` on success and
     /// `Some(message)` on failure (the error's `Display` form).
     SuiteSetupFinished {
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         runtime_name: &'static str,
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         suite: &'static str,
         thread: ThreadId,
         elapsed: Duration,
@@ -105,14 +109,18 @@ pub enum LifecycleEvent {
     /// `thread` lets the drawer pin the in-flight setup to the same
     /// runtime slot that will host the suite's tests.
     SuiteSetupStarted {
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         runtime_name: &'static str,
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         suite: &'static str,
         thread: ThreadId,
         at: Instant,
     },
     /// `Suite::teardown` returned (possibly via panic).
     SuiteTeardownFinished {
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         runtime_name: &'static str,
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         suite: &'static str,
         thread: ThreadId,
         elapsed: Duration,
@@ -121,7 +129,9 @@ pub enum LifecycleEvent {
     /// A suite is about to run `Suite::teardown` (after all its tests
     /// have finished, regardless of outcome).
     SuiteTeardownStarted {
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         runtime_name: &'static str,
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         suite: &'static str,
         thread: ThreadId,
         at: Instant,
@@ -140,9 +150,13 @@ pub enum LifecycleEvent {
     /// "ignored" bucket of the final summary but does not go
     /// through the full TestStarted/TestCompleted dance.
     TestIgnored {
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         module_path: &'static str,
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         test_name: &'static str,
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         runtime_name: &'static str,
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         reason: &'static str,
     },
     /// First `poll` of a test future — the moment the test is
@@ -151,8 +165,11 @@ pub enum LifecycleEvent {
     /// subsequent captured bytes.
     TestStarted {
         test_id: TestId,
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         module_path: &'static str,
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         test_name: &'static str,
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         runtime_name: &'static str,
         thread: ThreadId,
         at: Instant,
@@ -162,8 +179,11 @@ pub enum LifecycleEvent {
     /// to the test and pushes a `FailureRecord` so the final
     /// `failures:` section includes it.
     TestTeardownFailed {
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         module_path: &'static str,
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         test_name: &'static str,
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         runtime_name: &'static str,
         result: TeardownResult,
     },
@@ -179,18 +199,21 @@ pub struct TestState {
     /// live drawer renders the full output stream below the status
     /// row instead.
     pub last_output_line: String,
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     pub module_path: &'static str,
     /// Every complete output line the test has emitted so far,
     /// oldest first. The live drawer streams these untruncated below
     /// the running status row, repainted in place every 50ms tick so
     /// the user sees stdout/stderr live as the test runs.
     pub recent_output: Vec<String>,
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     pub runtime_name: &'static str,
     pub started_at: Instant,
     /// Captured stderr bytes, appended as chunks arrive.
     pub stderr_buffer: Vec<u8>,
     /// Captured stdout bytes, appended as chunks arrive.
     pub stdout_buffer: Vec<u8>,
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     pub test_name: &'static str,
     pub thread: ThreadId,
 }
@@ -202,12 +225,15 @@ pub struct TestState {
 #[non_exhaustive]
 pub struct TestStateIdent {
     /// See [`TestState::module_path`].
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     pub module_path: &'static str,
     /// See [`TestState::runtime_name`].
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     pub runtime_name: &'static str,
     /// See [`TestState::started_at`].
     pub started_at: Instant,
     /// See [`TestState::test_name`].
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     pub test_name: &'static str,
     /// See [`TestState::thread`].
     pub thread: ThreadId,
@@ -217,10 +243,14 @@ impl TestStateIdent {
     /// Pack the identity / thread / start-time fields.
     #[inline]
     #[must_use]
+    // TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
     pub const fn new(
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         module_path: &'static str,
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         runtime_name: &'static str,
         started_at: Instant,
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         test_name: &'static str,
         thread: ThreadId,
     ) -> Self {
@@ -256,9 +286,13 @@ impl TestStateBuffers {
     #[must_use]
     pub const fn empty() -> Self {
         Self {
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             last_output_line: String::new(),
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             recent_output: Vec::new(),
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             stderr_buffer: Vec::new(),
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             stdout_buffer: Vec::new(),
         }
     }
@@ -266,6 +300,7 @@ impl TestStateBuffers {
     /// Pack the output-buffer fields.
     #[inline]
     #[must_use]
+    // TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
     pub const fn new(
         last_output_line: String,
         recent_output: Vec<String>,
@@ -285,6 +320,7 @@ impl TestState {
     /// Construct a `TestState` from its sub-bundles.
     #[inline]
     #[must_use]
+    // TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
     pub fn new(ident: TestStateIdent, buffers: TestStateBuffers, kind: TestStateKind) -> Self {
         let TestStateIdent {
             module_path,

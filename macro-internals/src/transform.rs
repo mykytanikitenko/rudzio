@@ -152,6 +152,7 @@ pub fn apply_runtime_generics(mut func: ItemFn) -> ItemFn {
                 and_token: type_ref.and_token,
                 lifetime: Some(syn::Lifetime::new("'test_context", Span::call_site())),
                 mutability: type_ref.mutability,
+                // TODO(lint/no-implicit-alloc): implicit heap allocation via `Box::new(inner_type)`; use a memory-mapped, reused-buffer, or borrowed alternative
                 elem: Box::new(inner_type),
             });
         }
@@ -175,6 +176,7 @@ pub fn apply_runtime_generics(mut func: ItemFn) -> ItemFn {
                 existing.predicates.extend(new_predicates);
                 func.sig.generics.where_clause = Some(existing);
             }
+            // TODO(lint/hand-written-fallback): hand-rolled `None` fallback silently substitutes a value where the missing case must propagate as a typed error (return `Err`, `bail!`, or use `?`)
             None => {
                 func.sig.generics.where_clause = Some(syn::parse_quote! {
                     where 'suite_context: 'test_context,

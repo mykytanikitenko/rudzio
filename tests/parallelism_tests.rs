@@ -31,6 +31,7 @@ use rudzio::parallelism::HardLimit;
 use rudzio::runtime::futures::ThreadPool;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 use rudzio::runtime::monoio;
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::{CurrentThread, Local, Multithread};
 use rudzio::runtime::{async_std, compio, embassy, smol};
 
@@ -68,7 +69,9 @@ mod tests {
         }
 
         let snapshot = {
+            // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
             let out = captured.lock().unwrap_or_else(PoisonError::into_inner);
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             out.clone()
         };
         anyhow::ensure!(
@@ -89,7 +92,9 @@ mod tests {
 
         let outer_guard = limit.acquire().await;
         let acquired = Arc::new(AtomicBool::new(false));
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         let limit_clone = Arc::clone(&limit);
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         let acquired_clone = Arc::clone(&acquired);
         let mut waiters = FuturesUnordered::new();
         waiters.push(async move {
@@ -136,11 +141,15 @@ mod tests {
 
         let mut workers = FuturesUnordered::new();
         for _idx in 0_i32..5_i32 {
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             let limit_clone = Arc::clone(&limit);
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             let active_clone = Arc::clone(&active);
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             let peak_clone = Arc::clone(&peak);
             workers.push(async move {
                 let _guard = limit_clone.acquire().await;
+                // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
                 let now = active_clone
                     .fetch_add(1_usize, Ordering::SeqCst)
                     .saturating_add(1_usize);
@@ -176,8 +185,10 @@ mod tests {
         let g1 = limit.acquire().await;
         let g2 = limit.acquire().await;
 
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         let limit_clone = Arc::clone(&limit);
         let acquired = Arc::new(AtomicBool::new(false));
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         let acquired_clone = Arc::clone(&acquired);
         let mut waiters = FuturesUnordered::new();
         waiters.push(async move {
@@ -196,7 +207,9 @@ mod tests {
             ctx.yield_now().await;
         }
         let parked_snapshot = {
+            // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
             let out = captured.lock().unwrap_or_else(PoisonError::into_inner);
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             out.clone()
         };
         anyhow::ensure!(
@@ -215,7 +228,9 @@ mod tests {
         drop(g2);
 
         let snapshot = {
+            // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
             let out = captured.lock().unwrap_or_else(PoisonError::into_inner);
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             out.clone()
         };
         anyhow::ensure!(
@@ -250,6 +265,7 @@ mod tests {
 
         let mut workers = FuturesUnordered::new();
         for _outer in 0_i32..32_i32 {
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             let limit_clone = Arc::clone(&limit);
             workers.push(async move {
                 for _inner in 0_i32..64_i32 {
@@ -260,7 +276,9 @@ mod tests {
         while workers.next().await.is_some() {}
 
         let snapshot = {
+            // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
             let out = captured.lock().unwrap_or_else(PoisonError::into_inner);
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             out.clone()
         };
         anyhow::ensure!(
@@ -277,12 +295,17 @@ mod tests {
 /// inspects after the run.
 fn collect_sink() -> (
     Arc<StdMutex<Vec<String>>>,
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     impl Fn(&str) + Send + Sync + 'static,
 ) {
     let captured: Arc<StdMutex<Vec<String>>> = Arc::new(StdMutex::new(Vec::new()));
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     let sink_store = Arc::clone(&captured);
     let sink = move |line: &str| {
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         let mut buffer = sink_store.lock().unwrap_or_else(PoisonError::into_inner);
+        // TODO(lint/no-to-string): owned-string conversion via `line.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         buffer.push(line.to_owned());
     };
     (captured, sink)
@@ -291,5 +314,6 @@ fn collect_sink() -> (
 /// Build a [`NonZeroUsize`] from a runtime value, falling back to
 /// [`NonZeroUsize::MIN`] (= 1) when the input is zero.
 fn nz(count: usize) -> NonZeroUsize {
+    // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
     NonZeroUsize::new(count).unwrap_or(NonZeroUsize::MIN)
 }

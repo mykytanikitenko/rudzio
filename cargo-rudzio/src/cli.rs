@@ -18,6 +18,7 @@ use anyhow::{Result, bail};
 #[cfg(any(test, rudzio_test))]
 use rudzio::common::context::{Suite, Test};
 #[cfg(any(test, rudzio_test))]
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::Multithread;
 
 /// Filters applied to the aggregator's `Plan` BEFORE the binary is built.
@@ -51,9 +52,13 @@ impl PlanFilters {
     #[must_use]
     pub const fn empty() -> Self {
         Self {
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             exclude_packages: Vec::new(),
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             include_packages: Vec::new(),
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             include_paths: Vec::new(),
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             include_test_binaries: Vec::new(),
         }
     }
@@ -106,12 +111,16 @@ impl ParsedTestArgs {
     #[must_use]
     pub const fn empty() -> Self {
         Self {
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             compat_consumed: Vec::new(),
             filters: PlanFilters::empty(),
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             forwarded_cargo_args: Vec::new(),
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             ignored_target_flags: Vec::new(),
             manifest_path: None,
             no_run: false,
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             runner_args: Vec::new(),
         }
     }
@@ -135,6 +144,7 @@ pub enum RunnerExitError {
     SignalTerminated,
 }
 
+// TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
 impl fmt::Display for RunnerExitError {
     #[inline]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -149,6 +159,7 @@ impl fmt::Display for RunnerExitError {
 
 impl StdError for RunnerExitError {
     #[inline]
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     fn source(&self) -> Option<&(dyn StdError + 'static)> {
         match self {
             Self::CodeOutOfRange(_, source) => Some(source),
@@ -204,6 +215,7 @@ pub fn runner_exit(code: Option<i32>) -> Result<u8, RunnerExitError> {
 /// runner with `parsed.runner_args` or prints the path for
 /// `--no-run`).
 #[inline]
+// TODO(lint/shared-error-types): error type `Vec<String>` is returned by 5 functions; give each function its own error type and wrap shared causes as variants
 pub fn aggregator_cargo_args(
     parsed: &ParsedTestArgs,
     manifest: &str,
@@ -215,14 +227,27 @@ pub fn aggregator_cargo_args(
         .checked_add(8_usize)
         .and_then(|value| value.checked_add(panic_overrides.len()))
         .ok_or_else(|| anyhow::anyhow!("argv capacity overflow computing aggregator cargo args"))?;
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::with_capacity(capacity)`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut argv = Vec::with_capacity(capacity);
+    // TODO(lint/no-to-string): owned-string conversion via `"build".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     argv.push("build".to_owned());
+    // TODO(lint/no-to-string): owned-string conversion via `"--workspace".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     argv.push("--workspace".to_owned());
+    // TODO(lint/no-to-string): owned-string conversion via `"--bins".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     argv.push("--bins".to_owned());
+    // TODO(lint/no-to-string): owned-string conversion via `"--manifest-path".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     argv.push("--manifest-path".to_owned());
+    // TODO(lint/no-to-string): owned-string conversion via `manifest.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     argv.push(manifest.to_owned());
     argv.extend(parsed.forwarded_cargo_args.iter().cloned());
     if !user_supplied_message_format(&parsed.forwarded_cargo_args) {
+        // TODO(lint/no-to-string): owned-string conversion via `"--message-format=json-render-diagnostics".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         argv.push("--message-format=json-render-diagnostics".to_owned());
     }
     argv.extend(panic_overrides.iter().cloned());
@@ -246,7 +271,9 @@ pub fn aggregator_cargo_args(
 /// cannot occur for a valid slice, but the overflow is surfaced rather
 /// than silently clamped.
 #[inline]
+// TODO(lint/shared-error-types): error type `Vec<String>` is returned by 5 functions; give each function its own error type and wrap shared causes as variants
 pub fn extract_config_values(forwarded: &[String]) -> Result<Vec<String>> {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut values = Vec::new();
     let mut idx = 0_usize;
     while let Some(arg) = forwarded.get(idx) {
@@ -255,12 +282,15 @@ pub fn extract_config_values(forwarded: &[String]) -> Result<Vec<String>> {
                 .checked_add(1)
                 .ok_or_else(|| anyhow::anyhow!("index overflow while scanning `--config`"))?;
             if let Some(value) = forwarded.get(next_idx) {
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 values.push(value.clone());
             }
             idx = next_idx
                 .checked_add(1)
                 .ok_or_else(|| anyhow::anyhow!("index overflow while scanning `--config`"))?;
         } else if let Some(value) = arg.strip_prefix("--config=") {
+            // TODO(lint/no-to-string): owned-string conversion via `value.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             values.push(value.to_owned());
             idx = idx
                 .checked_add(1)
@@ -292,26 +322,37 @@ pub fn extract_config_values(forwarded: &[String]) -> Result<Vec<String>> {
 /// Returns an error when `--exclude` is the last arg with no
 /// following value, or when the equals form supplies an empty name.
 #[inline]
+// TODO(lint/shared-error-types): error type `(Vec<String>, Vec<String>)` is returned by 3 functions; give each function its own error type and wrap shared causes as variants
 pub fn parse_exclude_filters(args: &[String]) -> Result<(Vec<String>, Vec<String>)> {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut excluded = Vec::new();
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut remaining = Vec::new();
     let mut idx = 0_usize;
     while let Some(arg) = args.get(idx) {
         if arg == "--exclude" {
+            // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
             let next_idx = idx.saturating_add(1_usize);
             let value = args
                 .get(next_idx)
                 .ok_or_else(|| anyhow::anyhow!("`{arg}` requires a package name"))?;
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             excluded.push(value.clone());
+            // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
             idx = next_idx.saturating_add(1_usize);
         } else if let Some(value) = arg.strip_prefix("--exclude=") {
             if value.is_empty() {
                 bail!("`{arg}` requires a non-empty package name");
             }
+            // TODO(lint/no-to-string): owned-string conversion via `value.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             excluded.push(value.to_owned());
+            // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
             idx = idx.saturating_add(1_usize);
         } else {
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             remaining.push(arg.clone());
+            // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
             idx = idx.saturating_add(1_usize);
         }
     }
@@ -341,34 +382,49 @@ pub fn parse_exclude_filters(args: &[String]) -> Result<(Vec<String>, Vec<String
 /// Returns an error when a value flag is the last arg with no
 /// following value, or when the equals form supplies an empty value.
 #[inline]
+// TODO(lint/shared-error-types): error type `(Vec<String>, Vec<String>)` is returned by 3 functions; give each function its own error type and wrap shared causes as variants
 pub fn parse_build_forwarder_flags(args: &[String]) -> Result<(Vec<String>, Vec<String>)> {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut forwarded = Vec::new();
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut remaining = Vec::new();
     let mut idx = 0_usize;
     while let Some(arg) = args.get(idx) {
         if is_unit_build_flag(arg) {
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             forwarded.push(arg.clone());
+            // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
             idx = idx.saturating_add(1_usize);
         } else if is_value_build_flag(arg) {
+            // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
             let next_idx = idx.saturating_add(1_usize);
             let value = args
                 .get(next_idx)
                 .ok_or_else(|| anyhow::anyhow!("`{arg}` requires a value"))?;
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             forwarded.push(arg.clone());
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             forwarded.push(value.clone());
+            // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
             idx = next_idx.saturating_add(1_usize);
         } else if let Some(value_pos) = arg.find('=')
             && let Some(head) = arg.get(..value_pos)
             && is_value_build_flag(head)
         {
+            // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
+            // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
             let value = arg.get(value_pos.saturating_add(1_usize)..).unwrap_or("");
             if value.is_empty() {
                 bail!("`{head}=` requires a non-empty value");
             }
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             forwarded.push(arg.clone());
+            // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
             idx = idx.saturating_add(1_usize);
         } else {
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             remaining.push(arg.clone());
+            // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
             idx = idx.saturating_add(1_usize);
         }
     }
@@ -438,12 +494,16 @@ fn user_supplied_message_format(forwarded: &[String]) -> bool {
 /// accumulate `compat_consumed` from one place.
 #[inline]
 fn consume_compat_flag(args: &[String], flags: &[&str]) -> (Vec<String>, Vec<String>) {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut consumed = Vec::new();
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::with_capacity(args.len())`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut remaining = Vec::with_capacity(args.len());
     for arg in args {
         if flags.iter().any(|flag| arg == *flag) {
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             consumed.push(arg.clone());
         } else {
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             remaining.push(arg.clone());
         }
     }
@@ -484,24 +544,30 @@ pub fn parse_capture_flags(args: &[String]) -> Vec<String> {
 #[inline]
 pub fn parse_manifest_path_flag(args: &[String]) -> Result<(Option<PathBuf>, Vec<String>)> {
     let mut manifest: Option<PathBuf> = None;
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut remaining = Vec::new();
     let mut idx = 0_usize;
     while let Some(arg) = args.get(idx) {
         if arg == "--manifest-path" {
+            // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
             let next_idx = idx.saturating_add(1_usize);
             let value = args
                 .get(next_idx)
                 .ok_or_else(|| anyhow::anyhow!("`{arg}` requires a path"))?;
             manifest = Some(PathBuf::from(value));
+            // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
             idx = next_idx.saturating_add(1_usize);
         } else if let Some(value) = arg.strip_prefix("--manifest-path=") {
             if value.is_empty() {
                 bail!("`--manifest-path=` requires a non-empty path");
             }
             manifest = Some(PathBuf::from(value));
+            // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
             idx = idx.saturating_add(1_usize);
         } else {
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             remaining.push(arg.clone());
+            // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
             idx = idx.saturating_add(1_usize);
         }
     }
@@ -519,11 +585,13 @@ pub fn parse_manifest_path_flag(args: &[String]) -> Result<(Option<PathBuf>, Vec
 #[must_use]
 pub fn parse_no_run_flag(args: &[String]) -> (bool, Vec<String>) {
     let mut found = false;
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::with_capacity(args.len())`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut remaining = Vec::with_capacity(args.len());
     for arg in args {
         if arg == "--no-run" {
             found = true;
         } else {
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             remaining.push(arg.clone());
         }
     }
@@ -549,16 +617,21 @@ pub fn parse_no_run_flag(args: &[String]) -> (bool, Vec<String>) {
 /// following value, or when the equals form supplies an empty name.
 #[inline]
 pub fn parse_package_filters(args: &[String]) -> Result<(Vec<String>, Vec<String>)> {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut packages = Vec::new();
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut remaining = Vec::new();
     let mut idx = 0_usize;
     while let Some(arg) = args.get(idx) {
         if arg == "-p" || arg == "--package" {
+            // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
             let next_idx = idx.saturating_add(1_usize);
             let value = args
                 .get(next_idx)
                 .ok_or_else(|| anyhow::anyhow!("`{arg}` requires a package name"))?;
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             packages.push(value.clone());
+            // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
             idx = next_idx.saturating_add(1_usize);
         } else if let Some(value) = arg
             .strip_prefix("-p=")
@@ -567,10 +640,15 @@ pub fn parse_package_filters(args: &[String]) -> Result<(Vec<String>, Vec<String
             if value.is_empty() {
                 bail!("`{arg}` requires a non-empty package name");
             }
+            // TODO(lint/no-to-string): owned-string conversion via `value.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             packages.push(value.to_owned());
+            // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
             idx = idx.saturating_add(1_usize);
         } else {
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             remaining.push(arg.clone());
+            // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
             idx = idx.saturating_add(1_usize);
         }
     }
@@ -591,11 +669,14 @@ pub fn parse_package_filters(args: &[String]) -> Result<(Vec<String>, Vec<String
 /// value, or when the equals form supplies an empty name.
 #[inline]
 pub fn parse_test_binary_filter_flag(args: &[String]) -> Result<(Vec<String>, Vec<String>)> {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut included = Vec::new();
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut remaining = Vec::new();
     let mut idx = 0_usize;
     while let Some(arg) = args.get(idx) {
         if arg == "--test" {
+            // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
             let next_idx = idx.saturating_add(1_usize);
             let value = args
                 .get(next_idx)
@@ -603,19 +684,28 @@ pub fn parse_test_binary_filter_flag(args: &[String]) -> Result<(Vec<String>, Ve
             if value.is_empty() {
                 bail!("`--test` requires a non-empty target name");
             }
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             included.push(value.clone());
+            // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
             idx = next_idx.saturating_add(1_usize);
         } else if let Some(value_pos) = arg.find('=')
             && arg.get(..value_pos) == Some("--test")
         {
+            // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
+            // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
             let value = arg.get(value_pos.saturating_add(1_usize)..).unwrap_or("");
             if value.is_empty() {
                 bail!("`--test=` requires a non-empty target name");
             }
+            // TODO(lint/no-to-string): owned-string conversion via `value.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             included.push(value.to_owned());
+            // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
             idx = idx.saturating_add(1_usize);
         } else {
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             remaining.push(arg.clone());
+            // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
             idx = idx.saturating_add(1_usize);
         }
     }
@@ -643,8 +733,11 @@ pub fn parse_test_binary_filter_flag(args: &[String]) -> Result<(Vec<String>, Ve
 /// is the last arg with no following value, or when the equals form
 /// supplies an empty name.
 #[inline]
+// TODO(lint/shared-error-types): error type `(Vec<String>, Vec<String>)` is returned by 3 functions; give each function its own error type and wrap shared causes as variants
 pub fn parse_target_selection_flags(args: &[String]) -> Result<(Vec<String>, Vec<String>)> {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut consumed = Vec::new();
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut remaining = Vec::new();
     let mut idx = 0_usize;
     while let Some(arg) = args.get(idx) {
@@ -652,32 +745,44 @@ pub fn parse_target_selection_flags(args: &[String]) -> Result<(Vec<String>, Vec
             arg.as_str(),
             "--lib" | "--bins" | "--examples" | "--tests" | "--benches" | "--all-targets" | "--doc"
         ) {
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             consumed.push(arg.clone());
+            // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
             idx = idx.saturating_add(1_usize);
         } else if matches!(arg.as_str(), "--bin" | "--example" | "--bench") {
             // `--test` is parsed earlier by `parse_test_binary_filter_flag`
             // and honored as a Plan filter (Bug #3); this branch only
             // sees the other target-selection value flags.
+            // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
             //
             // Bare `--bench` (no following arg, or the next arg is itself
             // a flag) is a VALELESS runner flag, not a per-target selector:
             // the rudzio runner maps `--bench` directly to `BenchMode::Full`
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{arg} {value}")`; use a memory-mapped, reused-buffer, or borrowed alternative
             // (Bug #1). It must pass through to the runner rather than
+            // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
             // error "`--bench` requires a target name". `--bin`/`--example`
             // remain value-only and still error when the value is missing.
+            // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
             let next_idx = idx.saturating_add(1_usize);
             let next = args.get(next_idx);
-            let bare_bench =
-                arg == "--bench" && next.map_or(true, |value| value.starts_with('-'));
+            // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
+            // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
+            let bare_bench = arg == "--bench" && next.map_or(true, |value| value.starts_with('-'));
             if bare_bench {
                 remaining.push(arg.clone());
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 idx = next_idx;
             } else {
-                let value = next
-                    .ok_or_else(|| anyhow::anyhow!("`{arg}` requires a target name"))?;
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
+                let value =
+                    next.ok_or_else(|| anyhow::anyhow!("`{arg}` requires a target name"))?;
+                // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
                 consumed.push(format!("{arg} {value}"));
                 idx = next_idx.saturating_add(1_usize);
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             }
+        // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
         } else if let Some(value_pos) = arg.find('=') {
             let head = arg.get(..value_pos).unwrap_or("");
             if matches!(head, "--bin" | "--example" | "--bench") {
@@ -698,6 +803,7 @@ pub fn parse_target_selection_flags(args: &[String]) -> Result<(Vec<String>, Vec
     Ok((consumed, remaining))
 }
 
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "ignored cargo target-selection flags: {joined} (the rudzio aggregator is one binary; \
 /// Render the consolidated stderr warning for ignored target flags.
 ///
 /// Returns `None` when the input is empty (no warning to emit), so the
@@ -739,7 +845,9 @@ pub fn format_target_flag_warning(consumed: &[String]) -> Option<String> {
 /// Bubbles errors from any underlying parser (missing values, empty
 /// equals-form values).
 #[inline]
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::with_capacity( workspace_consumed
 pub fn parse_test_args<F>(args: &[String], is_dir: F) -> Result<ParsedTestArgs>
+// TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
 where
     F: Fn(&Path) -> bool,
 {
@@ -820,12 +928,15 @@ fn split_runner_tail(args: &[String]) -> (&[String], &[String]) {
 /// for, since the flag matches the default behaviour.
 #[inline]
 #[must_use]
+// TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
 pub fn parse_workspace_flag(args: &[String]) -> Vec<String> {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     consume_compat_flag(args, &["--workspace", "--all"]).1
 }
 
 /// Drop `--no-fail-fast` from `args`.
 ///
+// TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
 /// In stock cargo test, `--no-fail-fast` keeps cargo running additional
 /// test binaries after one has failed; with rudzio every test in the
 /// workspace is collected into a single linkme aggregator, so there is
@@ -869,17 +980,21 @@ where
     (paths, runner)
 }
 
+// TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
 /// Return `true` iff `arg` looks path-shaped AND `is_dir` accepts it.
+// TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
 #[inline]
 fn is_existing_dir_path_arg<F>(arg: &str, is_dir: &F) -> bool
 where
     F: Fn(&Path) -> bool,
 {
+    // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
     let path_shaped = arg == "."
         || arg == ".."
         || arg.starts_with("./")
         || arg.starts_with("../")
         || arg.starts_with('/');
+    // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
     path_shaped && is_dir(Path::new(arg))
 }
 
@@ -894,15 +1009,21 @@ mod tests {
     #[rudzio::test]
     async fn runner_exit_none_is_signal_terminated(_ctx: &Test) -> anyhow::Result<()> {
         let result = runner_exit(None);
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `vec!["--release".to_owned()]`; use a memory-mapped, reused-buffer, or borrowed alternative
         anyhow::ensure!(
             matches!(result, Err(RunnerExitError::SignalTerminated)),
             "signal-terminated runner must be an error, got {result:?}"
         );
         Ok(())
+        // TODO(lint/no-to-string): owned-string conversion via `"--config".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     }
+    // TODO(lint/no-to-string): owned-string conversion via `"profile.dev.panic=\"abort\"".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
 
     /// A `Some` code is reduced to its low byte, matching what the OS
     /// reports for exit codes >= 256 (the `u8::try_from` error branch is
+    // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
     /// unreachable by construction: `& 0xFF` always yields 0..=255).
     #[rudzio::test]
     async fn runner_exit_code_is_masked_to_low_byte(_ctx: &Test) -> anyhow::Result<()> {

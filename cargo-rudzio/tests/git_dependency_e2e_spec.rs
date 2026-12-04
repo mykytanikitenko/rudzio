@@ -43,7 +43,9 @@
 //! bridge `Cargo.toml` and assert the `rudzio` entry carries `git` +
 //! `rev` (and no empty `version = ""`).
 
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
 use std::fs;
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -51,6 +53,7 @@ use cargo_rudzio::generate::{plan_from_manifest, write_runner};
 use cargo_rudzio_test_helpers::ANYHOW_VERSION;
 use cargo_rudzio_test_helpers::{CARGO_NET_OFFLINE_ENV, current_git_head, repo_root};
 use rudzio::common::context::Suite;
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::{
     CurrentThread as TokioCurrentThread, Multithread as TokioMultithread,
 };
@@ -81,6 +84,7 @@ fn rudzio_git_rev() -> anyhow::Result<String> {
 /// `fill_version_dep_body` branch and emits
 /// `rudzio = { version = "", features = […] }` (without features it
 /// would collapse to a bare empty version string instead).
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn write_fixture(root: &Path, git_url: &str, rev: &str) -> io::Result<()> {
     fs::write(
         root.join("Cargo.toml"),
@@ -195,6 +199,7 @@ mod tests {
         let before = env::var_os("CARGO_NET_OFFLINE");
         let (_temp, _out_dir) = drive_pipeline()?;
         let after = env::var_os("CARGO_NET_OFFLINE");
+        // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert_eq!(
             before, after,
             "plan_from_manifest must not mutate the process CARGO_NET_OFFLINE",

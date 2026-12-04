@@ -47,6 +47,7 @@ impl Report {
     /// [`Self::detailed_summary`] to keep that fn under
     /// `clippy::too_many_lines`.
     #[inline]
+    // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
     fn append_percentiles_block(&self, out: &mut String) -> anyhow::Result<()> {
         out.push_str("  percentiles:\n");
         for (permille, label) in [
@@ -76,8 +77,10 @@ impl Report {
     /// range is `[min, max]` split into equal-width linear buckets. Each
     /// line is `"  [lo..hi) |######  count"`.
     #[inline]
+    // TODO(lint/shared-error-types): error type `String` is returned by 26 functions; give each function its own error type and wrap shared causes as variants
     pub fn ascii_histogram(&self, buckets: usize, width: usize) -> anyhow::Result<String> {
         if self.samples.is_empty() || buckets == 0 {
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             return Ok(String::new());
         }
         let min_ns = self
@@ -96,6 +99,7 @@ impl Report {
             .map_err(|_ignored| anyhow::anyhow!("histogram: bucket count overflows u128"))?;
         let bucket_span = span.div_ceil(buckets_u128).max(1);
 
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `vec![0_usize; buckets]`; use a memory-mapped, reused-buffer, or borrowed alternative
         let mut counts = vec![0_usize; buckets];
         for sample in &self.samples {
             let offset = sample
@@ -126,6 +130,7 @@ impl Report {
             .ok_or_else(|| anyhow::anyhow!("histogram: no buckets"))?
             .max(1);
 
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         let mut out = String::new();
         for (i, count) in counts.iter().enumerate() {
             let lo_idx = u128::try_from(i)
@@ -187,6 +192,7 @@ impl Report {
     /// fractional parts in u32 arithmetic.
     #[must_use]
     #[inline]
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     pub fn coefficient_of_variation_micro(&self) -> Option<u32> {
         let mean = self.mean()?.as_nanos();
         let sd = self.std_dev()?.as_nanos();
@@ -209,9 +215,11 @@ impl Report {
     /// p1 / p5 / p10 / p25 / p50 / p75 / p90 / p95 / p99 / p99.9, IQR,
     /// outlier count (>3σ), and failure / panic tallies when present.
     #[inline]
+    // TODO(lint/shared-error-types): error type `String` is returned by 26 functions; give each function its own error type and wrap shared causes as variants
     pub fn detailed_summary(&self) -> anyhow::Result<String> {
         let n = self.samples.len();
         if n == 0 {
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "  no successful samples (iterations: {})\n",
             let mut out = format!(
                 "  no successful samples (iterations: {})\n",
                 self.iterations
@@ -224,6 +232,7 @@ impl Report {
             }
             return Ok(out);
         }
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         let mut out = String::new();
         writeln!(out, "  samples:           {n}")?;
         writeln!(
@@ -286,6 +295,7 @@ impl Report {
                 .ok_or_else(|| anyhow::anyhow!("cov: division by 1_000"))?
                 .checked_rem(1_000_u32)
                 .ok_or_else(|| anyhow::anyhow!("cov: remainder by 1_000"))?;
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{cv_int}.{cv_milli_part:03}")`; use a memory-mapped, reused-buffer, or borrowed alternative
             let cv_text = format!("{cv_int}.{cv_milli_part:03}");
             writeln!(out, "  coeff of variation:{cv_text:>8}")?;
         }
@@ -310,6 +320,7 @@ impl Report {
     /// computation yields nothing (no samples).
     #[must_use]
     #[inline]
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     pub fn iqr(&self) -> Option<Duration> {
         let p25 = self.percentile_permille(250_u32)?;
         let p75 = self.percentile_permille(750_u32)?;
@@ -328,11 +339,13 @@ impl Report {
     /// `None` when there are no samples.
     #[must_use]
     #[inline]
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     pub fn mad(&self) -> Option<Duration> {
         if self.samples.is_empty() {
             return None;
         }
         let median_ns = self.median()?.as_nanos();
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `self .samples
         let mut deviations: Vec<u128> = self
             .samples
             .iter()
@@ -359,6 +372,7 @@ impl Report {
     /// there are no successful samples.
     #[must_use]
     #[inline]
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     pub fn mean(&self) -> Option<Duration> {
         if self.samples.is_empty() {
             return None;
@@ -392,6 +406,7 @@ impl Report {
     /// Construct a `Report` from its components.
     #[inline]
     #[must_use]
+    // TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
     pub const fn new(
         failures: Vec<String>,
         iterations: usize,
@@ -417,6 +432,7 @@ impl Report {
     /// in u128 domain — no `as` conversions required.
     #[must_use]
     #[inline]
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     pub fn outlier_count(&self, sigma_multiplier: u32) -> Option<usize> {
         let mean_ns = self.mean()?.as_nanos();
         let sd_ns = self.std_dev()?.as_nanos();
@@ -442,10 +458,12 @@ impl Report {
     /// median, `(950)` for p95, `(999)` for p99.9, and so on.
     #[must_use]
     #[inline]
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     pub fn percentile_permille(&self, permille: u32) -> Option<Duration> {
         if self.samples.is_empty() {
             return None;
         }
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         let mut sorted = self.samples.clone();
         sorted.sort_unstable();
         let permille_u128 = u128::from(permille.min(1000_u32));
@@ -468,6 +486,7 @@ impl Report {
     /// Range: max - min. `None` when there are no samples.
     #[must_use]
     #[inline]
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     pub fn range(&self) -> Option<Duration> {
         self.max()?.checked_sub(self.min()?)
     }
@@ -482,6 +501,7 @@ impl Report {
     /// 1ns due to integer-rounding in the final division.
     #[must_use]
     #[inline]
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     pub fn std_dev(&self) -> Option<Duration> {
         if self.samples.len() < 2 {
             return None;
@@ -498,6 +518,7 @@ impl Report {
             .iter()
             .map(Duration::as_nanos)
             .map(|nanos| nanos.checked_mul(nanos))
+            // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
             .try_fold(0_u128, |acc, sq| {
                 let value = sq?;
                 acc.checked_add(value)
@@ -518,6 +539,7 @@ impl Report {
     pub fn summary_line(&self) -> anyhow::Result<String> {
         let n = self.samples.len();
         if n == 0 {
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "no successful samples (iterations={})",
             return Ok(format!(
                 "no successful samples (iterations={})",
                 self.iterations
@@ -539,6 +561,7 @@ impl Report {
             self.max()
                 .ok_or_else(|| anyhow::anyhow!("summary: no samples"))?,
         )?;
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "min {min_text}, p50 {median_text}, p95 {p95_text}, max {max_text} ({n} samples)"
         Ok(format!(
             "min {min_text}, p50 {median_text}, p95 {p95_text}, max {max_text} ({n} samples)"
         ))
@@ -557,6 +580,7 @@ impl Report {
     /// [`strategy::Concurrent`]: crate::bench::strategy::Concurrent
     #[must_use]
     #[inline]
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     pub fn throughput_milli_per_sec(&self) -> Option<u32> {
         let elapsed_nanos = self.total_elapsed.as_nanos();
         if elapsed_nanos == 0_u128 || self.samples.is_empty() {

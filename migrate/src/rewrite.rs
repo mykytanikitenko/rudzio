@@ -166,6 +166,7 @@ impl Rewriter<'_, '_> {
     /// them in at expansion time); non-empty lists without a resolved
     /// `#[test_context]` get a verbatim warning. Non-Result, non-unit
     /// returns get wrapped.
+    // TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
     fn apply_signature_rewrite(
         &mut self,
         func: &mut ItemFn,
@@ -207,6 +208,7 @@ impl Rewriter<'_, '_> {
                     func.sig.ident.span(),
                     "test fn returned a non-Result, non-unit type; wrapping in `Result<(), ::rudzio::BoxError>` and discarding the return value",
                 )?;
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 let inner: syn::Block = func.block.as_ref().clone();
                 let new_block: syn::Block = syn::parse_quote! {{
                     let _unused = { #inner };
@@ -224,6 +226,7 @@ impl Rewriter<'_, '_> {
     /// [`Self::split_module_by_ctx_groups`]. Carries the suite attr,
     /// the `use super::*;` glob, an optional bridge import, and the
     /// pre-bucketed test fns.
+    // TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
     fn build_split_child_mod(
         &self,
         ident: &str,
@@ -232,6 +235,7 @@ impl Rewriter<'_, '_> {
         fns: Vec<Item>,
     ) -> Result<ItemMod, TypedError> {
         let outer_plan = ctx_key.and_then(|key| self.test_contexts.plan_for(key));
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         let (suite_path, test_path) = outer_plan.map_or_else(
             || {
                 (
@@ -240,9 +244,12 @@ impl Rewriter<'_, '_> {
                 )
             },
             |plan| {
+                // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
                 let base = plan.module_path.as_deref().map_or("crate", |path| path);
                 (
+                    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{base}::{}", plan.suite_ident)`; use a memory-mapped, reused-buffer, or borrowed alternative
                     make_static_path(&format!("{base}::{}", plan.suite_ident)),
+                    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{base}::{}", plan.bridge_ident)`; use a memory-mapped, reused-buffer, or borrowed alternative
                     make_static_path(&format!("{base}::{}", plan.bridge_ident)),
                 )
             },
@@ -256,13 +263,16 @@ impl Rewriter<'_, '_> {
                 ),
             ])]
         };
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::with_capacity(capacity_hint(fns.len(), 2)?)`; use a memory-mapped, reused-buffer, or borrowed alternative
         let mut child_items: Vec<Item> = Vec::with_capacity(capacity_hint(fns.len(), 2)?);
         child_items.push(syn::parse_quote! {
             use super::*;
         });
         if let Some(plan) = outer_plan {
+            // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
             let base = plan.module_path.as_deref().map_or("crate", |path| path);
             let bridge_path: syn::Path =
+                // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{base}::{}", plan.bridge_ident)`; use a memory-mapped, reused-buffer, or borrowed alternative
                 make_static_path(&format!("{base}::{}", plan.bridge_ident));
             child_items.push(syn::parse_quote! {
                 use #bridge_path;
@@ -278,6 +288,7 @@ impl Rewriter<'_, '_> {
             #suite_attr
             mod #mod_ident {}
         };
+        // TODO(lint/default-construction): `Default`-based construction silently creates a zero-value; make the field/state explicit or propagate a typed error instead
         child.content = Some((token::Brace::default(), child_items));
         Ok(child)
     }
@@ -295,8 +306,11 @@ impl Rewriter<'_, '_> {
         let span_end = func.block.span().byte_range().end;
         let src: &str = &self.source;
         if let Some(snippet) = src.get(span_start..span_end) {
+            // TODO(lint/no-to-string): owned-string conversion via `snippet.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             return snippet.to_owned();
         }
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         String::new()
     }
 
@@ -310,6 +324,7 @@ impl Rewriter<'_, '_> {
     /// they're pulled in via `mod` declarations from a root file, so
     /// adding a `fn main` to each would be meaningless at best and
     /// produce double linkme registration at worst.
+    // TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
     fn ensure_tests_binary_has_main(&self, file: &mut syn::File) -> Result<(), TypedError> {
         if !is_tests_binary_root(&self.file_path)? {
             return Ok(());
@@ -336,6 +351,7 @@ impl Rewriter<'_, '_> {
             if let Some(path) = detect::as_test_context(attr) {
                 let key = detect::path_to_string(&path);
                 if let Some(plan) = self.test_contexts.plan_for(&key) {
+                    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                     return Some(plan.clone());
                 }
             }
@@ -348,6 +364,7 @@ impl Rewriter<'_, '_> {
     /// The outer module keeps `#[cfg(test)]` and any non-test items
     /// (use statements, helpers) so the children can `use super::*;`
     /// to reach them.
+    // TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
     fn split_module_by_ctx_groups(
         &mut self,
         module: &mut ItemMod,
@@ -355,15 +372,19 @@ impl Rewriter<'_, '_> {
         runtime: RuntimeChoice,
         runtime_path: &syn::Path,
     ) -> Result<(), TypedError> {
+        // TODO(lint/let-else-fallback): let-else diverts to `return Ok(..)` — the missing/error case is silently converted to success; propagate instead (`?`, `return Err(..)`, `bail!`) or use `ok_or(..)?`
         let Some((brace, items)) = module.content.take() else {
             return Ok(());
         };
         // Bucket items: non-test items stay in the outer mod;
         // test fns get bucketed by their ctx group.
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         let mut shared: Vec<Item> = Vec::new();
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `groups .iter()
         let mut buckets: BTreeMap<Option<String>, Vec<Item>> = groups
             .iter()
             .cloned()
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             .map(|key| (key, Vec::new()))
             .collect();
         for item in items {
@@ -374,6 +395,7 @@ impl Rewriter<'_, '_> {
                         .iter()
                         .any(|attr| detect::classify_test_attr(attr).is_some()) =>
                 {
+                    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
                     Some(func.attrs.iter().find_map(|attr| {
                         let path = detect::as_test_context(attr)?;
                         let key = detect::path_to_string(&path);
@@ -413,7 +435,11 @@ impl Rewriter<'_, '_> {
                 continue;
             }
             let child_ident = match key.as_deref() {
+                // TODO(lint/no-to-string): owned-string conversion via `"tests_default".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
+                // TODO(lint/hand-written-fallback): hand-rolled `None` fallback silently substitutes a value where the missing case must propagate as a typed error (return `Err`, `bail!`, or use `?`)
                 None => "tests_default".to_owned(),
+                // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("tests_with_{}", last_segment_snake(key_str)?)`; use a memory-mapped, reused-buffer, or borrowed alternative
                 Some(key_str) => format!("tests_with_{}", last_segment_snake(key_str)?),
             };
             let child =
@@ -427,6 +453,7 @@ impl Rewriter<'_, '_> {
         // the suite generation path below).
         hoist_inner_attrs_on_mod(module);
         module.content = Some((brace, new_items));
+        // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
         let _: bool = self.rewrite.runtimes_used.insert(runtime);
         self.rewrite.changed = true;
         self.warn_span(
@@ -441,6 +468,7 @@ impl Rewriter<'_, '_> {
     /// resolved `#[test_context]` was stripped — the caller uses that
     /// to decide whether to rewrite the fn's first param into a
     /// generated bridge.
+    // TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
     fn strip_companion_test_attrs(
         &mut self,
         attrs: &mut Vec<Attribute>,
@@ -448,12 +476,15 @@ impl Rewriter<'_, '_> {
         // Two-phase: first classify each attr and record the warnings
         // we'd emit, then retain. This avoids borrowing `self` inside
         // the `retain` closure.
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::with_capacity(attrs.len())`; use a memory-mapped, reused-buffer, or borrowed alternative
         let mut actions: Vec<AttrAction> = Vec::with_capacity(attrs.len());
         let mut had_resolved_test_context = false;
         for attr in attrs.iter() {
             if detect::is_should_panic_attr(attr) {
                 actions.push(AttrAction::DropWithWarning(Some((
                     attr.span(),
+                    // TODO(lint/no-to-string): owned-string conversion via `"#[should_panic] stripped; rudzio does not support panic-expectation \u{2014} rewrite the body to assert the panic manually".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+                    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                     "#[should_panic] stripped; rudzio does not support panic-expectation \u{2014} rewrite the body to assert the panic manually".to_owned(),
                 ))));
                 continue;
@@ -467,6 +498,7 @@ impl Rewriter<'_, '_> {
                 } else {
                     actions.push(AttrAction::DropWithWarning(Some((
                         attr.span(),
+                        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "#[test_context({key})] stripped without generating a bridge: no `impl AsyncTestContext for {key}` was found in this crate. Finish the migration by hand."
                         format!(
                             "#[test_context({key})] stripped without generating a bridge: no `impl AsyncTestContext for {key}` was found in this crate. Finish the migration by hand."
                         ),
@@ -478,6 +510,7 @@ impl Rewriter<'_, '_> {
         }
         for action in &actions {
             if let AttrAction::DropWithWarning(Some((span, msg))) = action {
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 self.warn_span(*span, msg.clone())?;
             }
         }
@@ -495,6 +528,7 @@ impl Rewriter<'_, '_> {
             .iter()
             .enumerate()
             .find_map(|(i, attr)| detect::classify_test_attr(attr).map(|kind| (i, kind)));
+        // TODO(lint/let-else-fallback): let-else diverts to `return Ok(..)` — the missing/error case is silently converted to success; propagate instead (`?`, `return Err(..)`, `bail!`) or use `ok_or(..)?`
         let Some((idx, detected)) = matched_idx_and_kind else {
             return Ok(());
         };
@@ -538,6 +572,7 @@ impl Rewriter<'_, '_> {
         for extra in &detected.extra_tokio_args {
             self.warn_span(
                 func.sig.ident.span(),
+                // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("#[tokio::test] arg `{extra}` dropped; rudzio does not forward it")`; use a memory-mapped, reused-buffer, or borrowed alternative
                 format!("#[tokio::test] arg `{extra}` dropped; rudzio does not forward it"),
             )?;
         }
@@ -556,6 +591,7 @@ impl Rewriter<'_, '_> {
         if let Some(plan) = resolved_plan.as_ref() {
             rewrite_ctx_param_to_bridge(func, &plan.ctx_ident, &plan.bridge_ident);
             if self.mod_depth == 0 && self.file_scope_test_context_plan.is_none() {
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 self.file_scope_test_context_plan = Some(plan.clone());
             }
         }
@@ -564,12 +600,15 @@ impl Rewriter<'_, '_> {
         // Pick the runtime: forced by detected kind > file's default.
         let runtime = match detected.kind.forced_runtime() {
             Some(forced) => forced,
+            // TODO(lint/hand-written-fallback): hand-rolled `None` fallback silently substitutes a value where the missing case must propagate as a typed error (return `Err`, `bail!`, or use `?`)
             None => self.default_runtime,
         };
+        // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
         let _: bool = self.rewrite.runtimes_used.insert(runtime);
         if self.mod_depth == 0
             && let Some(forced) = detected.kind.forced_runtime()
         {
+            // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
             let _: bool = self.file_scope_runtimes.insert(forced);
         }
 
@@ -578,6 +617,7 @@ impl Rewriter<'_, '_> {
             self.rewrite.original_snippets.push(snippet);
             // Leading space so prettyplease emits `/// __RUDZIO..._N__`
             // (with a visible gap) rather than `///__RUDZIO..._N__`.
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!(" __RUDZIO_MIGRATE_ORIGINAL_PLACEHOLDER_{snippet_idx}__")`; use a memory-mapped, reused-buffer, or borrowed alternative
             let sentinel = format!(" __RUDZIO_MIGRATE_ORIGINAL_PLACEHOLDER_{snippet_idx}__");
             let attr: Attribute = syn::parse_quote! { #[doc = #sentinel] };
             func.attrs.insert(0, attr);
@@ -596,6 +636,7 @@ impl Rewriter<'_, '_> {
     /// (multiple `#[test_context]` types, or `test_context` mixed with
     /// plain tests) get split via
     /// [`Self::split_module_by_ctx_groups`] instead.
+    // TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
     fn try_promote_cfg_test_mod(&mut self, module: &mut ItemMod) -> Result<(), TypedError> {
         // Declaration-only `mod tests;` (no inline body) can't be
         // wrapped with `#[rudzio::suite]` — the macro expects an
@@ -642,6 +683,7 @@ impl Rewriter<'_, '_> {
         // otherwise fall back to `--runtime`.
         let runtime = match unanimous_inner_runtime(module) {
             Some(unanimous) => unanimous,
+            // TODO(lint/hand-written-fallback): hand-rolled `None` fallback silently substitutes a value where the missing case must propagate as a typed error (return `Err`, `bail!`, or use `?`)
             None => self.default_runtime,
         };
         let runtime_path = make_static_path(runtime.suite_path());
@@ -661,10 +703,12 @@ impl Rewriter<'_, '_> {
         // a resolved `#[test_context(T)]`.
         let resolved_ctx = first_resolved_test_context(module, self.test_contexts);
         let (suite_path, test_path) = if let Some(plan) = resolved_ctx {
+            // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
             let base = plan.module_path.as_deref().map_or("crate", |path| path);
             if plan.module_path.is_none() {
                 self.warn_span(
                     module.ident.span(),
+                    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "bridge for `{}` was generated in `{}`, which isn't reachable from `crate::` (typically because it lives under `tests/`). Emitted `crate::{}` as a best-effort placeholder \u{2014} adjust the `suite = ...` / `test = ...` paths by hand to match your test binary's module tree.",
                     format!(
                         "bridge for `{}` was generated in `{}`, which isn't reachable from `crate::` (typically because it lives under `tests/`). Emitted `crate::{}` as a best-effort placeholder \u{2014} adjust the `suite = ...` / `test = ...` paths by hand to match your test binary's module tree.",
                         plan.ctx_ident,
@@ -674,7 +718,9 @@ impl Rewriter<'_, '_> {
                 )?;
             }
             (
+                // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{base}::{}", plan.suite_ident)`; use a memory-mapped, reused-buffer, or borrowed alternative
                 make_static_path(&format!("{base}::{}", plan.suite_ident)),
+                // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{base}::{}", plan.bridge_ident)`; use a memory-mapped, reused-buffer, or borrowed alternative
                 make_static_path(&format!("{base}::{}", plan.bridge_ident)),
             )
         } else {
@@ -714,6 +760,7 @@ impl Rewriter<'_, '_> {
         // expect, user-written lints) and after the hoisted inner
         // attrs — exactly the ordering the user expects.
         module.attrs.push(suite_attr);
+        // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
         let _: bool = self.rewrite.runtimes_used.insert(runtime);
         self.rewrite.changed = true;
         Ok(())
@@ -721,6 +768,7 @@ impl Rewriter<'_, '_> {
 
     /// Surface a span-attached warning to the report sink. Centralises
     /// the byte-range translation so callers don't repeat it.
+    // TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
     fn warn_span(&mut self, span: Span, message: impl Into<String>) -> Result<(), TypedError> {
         let range = span.byte_range();
         let offset = range.start;
@@ -729,10 +777,12 @@ impl Rewriter<'_, '_> {
             .checked_sub(range.start)
             .ok_or(TypedError::ByteOffset)?;
         self.report.warn_with_span(
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             self.file_path.clone(),
             span.start().line,
             offset,
             len,
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             Arc::clone(&self.source),
             message,
         );
@@ -744,7 +794,9 @@ impl Rewriter<'_, '_> {
     /// tests { ... }` so rudzio's runner actually sees them (a bare
     /// `#[rudzio::test]` at file scope registers no tokens and leaves
     /// the `Test` type unresolved).
+    // TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
     fn wrap_file_scope_test_fns(&mut self, file: &mut syn::File) -> Result<(), TypedError> {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `file .items
         let indices: Vec<usize> = file
             .items
             .iter()
@@ -759,9 +811,11 @@ impl Rewriter<'_, '_> {
                 }
             })
             .collect();
+        // TODO(lint/let-else-fallback): let-else diverts to `return Ok(..)` — the missing/error case is silently converted to success; propagate instead (`?`, `return Err(..)`, `bail!`) or use `ok_or(..)?`
         let Some(&first_idx) = indices.first() else {
             return Ok(());
         };
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::with_capacity(indices.len())`; use a memory-mapped, reused-buffer, or borrowed alternative
         let mut fns: Vec<Item> = Vec::with_capacity(indices.len());
         for &i in indices.iter().rev() {
             fns.push(file.items.remove(i));
@@ -782,6 +836,7 @@ impl Rewriter<'_, '_> {
         // in that case would produce a type mismatch the moment
         // rudzio's macro tries to resolve `Test<'tc>` against the fn's
         // param type. Use the generated bridge paths instead.
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         let (suite_path, test_path) = self.file_scope_test_context_plan.as_ref().map_or_else(
             || {
                 (
@@ -790,9 +845,12 @@ impl Rewriter<'_, '_> {
                 )
             },
             |plan| {
+                // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
                 let base = plan.module_path.as_deref().map_or("crate", |path| path);
                 (
+                    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{base}::{}", plan.suite_ident)`; use a memory-mapped, reused-buffer, or borrowed alternative
                     make_static_path(&format!("{base}::{}", plan.suite_ident)),
+                    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{base}::{}", plan.bridge_ident)`; use a memory-mapped, reused-buffer, or borrowed alternative
                     make_static_path(&format!("{base}::{}", plan.bridge_ident)),
                 )
             },
@@ -801,6 +859,7 @@ impl Rewriter<'_, '_> {
         // The synth module is already `#[cfg(test)]`, so the fns we
         // just pulled in no longer need their own `#[cfg(test)]` attr
         // — strip it to keep the generated code clean.
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `fns .into_iter()
         let cleaned_fns: Vec<Item> = fns
             .into_iter()
             .map(|item| {
@@ -813,6 +872,7 @@ impl Rewriter<'_, '_> {
             })
             .collect();
 
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::with_capacity(capacity_hint(cleaned_fns.len(), 3)?)`; use a memory-mapped, reused-buffer, or borrowed alternative
         let mut synth_items: Vec<Item> = Vec::with_capacity(capacity_hint(cleaned_fns.len(), 3)?);
         synth_items.push(syn::parse_quote! {
             use super::*;
@@ -824,8 +884,10 @@ impl Rewriter<'_, '_> {
             // `crate::` with a warning (emitted once per plan at
             // module-promotion time; repeating it here would be
             // noise).
+            // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
             let base = plan.module_path.as_deref().map_or("crate", |path| path);
             let bridge_path: syn::Path =
+                // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{base}::{}", plan.bridge_ident)`; use a memory-mapped, reused-buffer, or borrowed alternative
                 make_static_path(&format!("{base}::{}", plan.bridge_ident));
             synth_items.push(syn::parse_quote! {
                 use #bridge_path;
@@ -847,9 +909,11 @@ impl Rewriter<'_, '_> {
             ])]
             mod tests {}
         };
+        // TODO(lint/default-construction): `Default`-based construction silently creates a zero-value; make the field/state explicit or propagate a typed error instead
         synth.content = Some((token::Brace::default(), synth_items));
         file.items.insert(first_idx, Item::Mod(synth));
 
+        // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
         let _: bool = self.rewrite.runtimes_used.insert(runtime);
         self.rewrite.changed = true;
         Ok(())
@@ -858,6 +922,7 @@ impl Rewriter<'_, '_> {
 
 impl VisitMut for CfgAttrTestRewriter {
     #[inline]
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     fn visit_attribute_mut(&mut self, i: &mut Attribute) {
         if self.first_error.is_some() {
             return;
@@ -877,6 +942,7 @@ impl VisitMut for CfgAttrTestRewriter {
 
 impl VisitMut for Rewriter<'_, '_> {
     #[inline]
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     fn visit_file_mut(&mut self, i: &mut syn::File) {
         if self.first_error.is_some() {
             return;
@@ -890,10 +956,12 @@ impl VisitMut for Rewriter<'_, '_> {
             }
         }
         visit_mut::visit_file_mut(self, i);
+        // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
         if let Err(err) = self.wrap_file_scope_test_fns(i) {
             self.first_error = Some(err);
             return;
         }
+        // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
         if let Err(err) = self.ensure_tests_binary_has_main(i) {
             self.first_error = Some(err);
             return;
@@ -904,6 +972,7 @@ impl VisitMut for Rewriter<'_, '_> {
     }
 
     #[inline]
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     fn visit_item_fn_mut(&mut self, i: &mut ItemFn) {
         if self.first_error.is_some() {
             return;
@@ -915,6 +984,7 @@ impl VisitMut for Rewriter<'_, '_> {
         if i.attrs.iter().any(detect::is_rstest_attr)
             || i.sig.inputs.iter().any(fn_arg_has_rstest_attr)
         {
+            // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
             if let Err(err) = self.warn_span(
                 i.sig.ident.span(),
                 "test fn uses rstest (`#[rstest]` / `#[case]` / `#[values]`); left unchanged \u{2014} rudzio has no parameterised-test equivalent, rewrite by hand",
@@ -928,6 +998,7 @@ impl VisitMut for Rewriter<'_, '_> {
         // a synthesised `#[cfg(test)] #[rudzio::suite(...)] mod { ... }`
         // by the post-pass in `visit_file_mut`. See
         // `wrap_file_scope_test_fns`.
+        // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
         if let Err(err) = self.try_convert_fn(i) {
             self.first_error = Some(err);
             return;
@@ -936,10 +1007,12 @@ impl VisitMut for Rewriter<'_, '_> {
     }
 
     #[inline]
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     fn visit_item_mod_mut(&mut self, i: &mut ItemMod) {
         if self.first_error.is_some() {
             return;
         }
+        // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
         if let Err(err) = self.try_promote_cfg_test_mod(i) {
             self.first_error = Some(err);
             return;
@@ -976,6 +1049,7 @@ impl VisitMut for Rewriter<'_, '_> {
 /// no per-fn flavor forces a different choice. `test_contexts` carries
 /// the bridge-plan lookup table from the prior discovery pass.
 #[inline]
+// TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
 pub fn apply(
     source: Arc<str>,
     file: &mut syn::File,
@@ -988,6 +1062,7 @@ pub fn apply(
     let mut walker = Rewriter {
         default_runtime,
         file_path: file_path.to_path_buf(),
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `BTreeSet::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         file_scope_runtimes: BTreeSet::new(),
         file_scope_test_context_plan: None,
         first_error: None,
@@ -997,7 +1072,9 @@ pub fn apply(
         rewrite: Outcome {
             changed: false,
             needs_anyhow: false,
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             original_snippets: Vec::new(),
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `BTreeSet::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             runtimes_used: BTreeSet::new(),
         },
         source,
@@ -1025,6 +1102,7 @@ fn collect_runtime_hints(items: &[Item], out: &mut BTreeSet<RuntimeChoice>) {
                 if let Some(detected) = detect::classify_test_attr(attr)
                     && let Some(runtime) = detected.kind.forced_runtime()
                 {
+                    // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
                     let _: bool = out.insert(runtime);
                 }
             }
@@ -1049,6 +1127,8 @@ fn drop_test_context_leaf(tree: &mut UseTree) -> bool {
             // `Punctuated` doesn't expose `retain_mut`; rebuild via a
             // Vec round-trip. The Group's items get reassembled with
             // the same comma punctuation.
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `mem::take(&mut group.items)
+            // TODO(lint/default-construction): `Default`-based construction silently creates a zero-value; make the field/state explicit or propagate a typed error instead
             let kept: Vec<UseTree> = mem::take(&mut group.items)
                 .into_iter()
                 .filter_map(|mut inner| {
@@ -1128,10 +1208,13 @@ fn fn_return_kind(ret: &ReturnType) -> ReturnKind {
         return ReturnKind::UnitExplicit;
     }
     if let Type::Path(path_ty) = ty.as_ref() {
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         let last = path_ty
             .path
             .segments
             .last()
+            // TODO(lint/no-to-string): owned-string conversion via `segment.ident.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             .map_or_else(String::new, |segment| segment.ident.to_string());
         return if last == "Result" {
             ReturnKind::Result
@@ -1152,6 +1235,7 @@ fn group_test_fns_by_ctx(
     module: &ItemMod,
     resolver: &TestContextResolver,
 ) -> BTreeSet<Option<String>> {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `BTreeSet::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut groups: BTreeSet<Option<String>> = BTreeSet::new();
     let Some((_, items)) = &module.content else {
         return groups;
@@ -1165,11 +1249,13 @@ fn group_test_fns_by_ctx(
             {
                 continue;
             }
+            // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
             let key = func.attrs.iter().find_map(|attr| {
                 let path = detect::as_test_context(attr)?;
                 let key_str = detect::path_to_string(&path);
                 resolver.plan_for(&key_str).map(|_| key_str)
             });
+            // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
             let _: bool = groups.insert(key);
         }
     }
@@ -1241,30 +1327,36 @@ fn is_cfg_test_attr(attr: &Attribute) -> bool {
     let Meta::List(list) = &attr.meta else {
         return false;
     };
+    // TODO(lint/no-to-string): owned-string conversion via `list.tokens.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     list.tokens.to_string().trim() == "test"
 }
 
 /// Checked `len + extra` capacity-hint computation. Isolated so the
 /// (in-practice unreachable) overflow path is unit-testable with
 /// boundary inputs such as `usize::MAX`.
+// TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
 fn capacity_hint(len: usize, extra: usize) -> Result<usize, TypedError> {
     len.checked_add(extra).ok_or(TypedError::CapacityHint)
 }
 
 /// Checked `count + 1` for the `cfg_attr` rewrite counter. Isolated so
 /// the overflow path is unit-testable with a boundary input.
+// TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
 fn count_increment(count: usize) -> Result<usize, TypedError> {
     count.checked_add(1).ok_or(TypedError::RewriteCount)
 }
 
 /// Checked `depth + 1` for [`Rewriter::mod_depth`]. Isolated for
 /// boundary testing.
+// TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
 fn depth_increment(depth: usize) -> Result<usize, TypedError> {
     depth.checked_add(1).ok_or(TypedError::ModuleDepth)
 }
 
 /// Checked `depth - 1` for [`Rewriter::mod_depth`]. Isolated for
 /// boundary testing.
+// TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
 fn depth_decrement(depth: usize) -> Result<usize, TypedError> {
     depth.checked_sub(1).ok_or(TypedError::ModuleDepth)
 }
@@ -1273,8 +1365,11 @@ fn depth_decrement(depth: usize) -> Result<usize, TypedError> {
 /// count: a direct child `tests/<stem>.rs`, or a suite-dir
 /// `tests/<suite>/mod.rs`. Anything deeper is a submodule and inherits
 /// its main from the root via `mod` declarations.
+// TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
 fn is_tests_binary_root(path: &Path) -> Result<bool, TypedError> {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `path.components().map(Component::as_os_str).collect`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut components: Vec<&OsStr> = path.components().map(Component::as_os_str).collect();
+    // TODO(lint/let-else-fallback): let-else diverts to `return Ok(..)` — the missing/error case is silently converted to success; propagate instead (`?`, `return Err(..)`, `bail!`) or use `ok_or(..)?`
     let Some(tests_idx) = components
         .iter()
         .position(|seg| *seg == OsStr::new("tests"))
@@ -1317,8 +1412,11 @@ fn item_is_fn_main(item: &Item) -> bool {
 
 /// Convert `crate::foo::DbCtx` → `db_ctx`. Used to derive a snake-case
 /// suffix for split-child module names (`tests_with_db_ctx`).
+// TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
 fn last_segment_snake(path: &str) -> Result<String, TypedError> {
+    // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
     let last = path.rsplit("::").next().map_or(path, |segment| segment);
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::with_capacity(capacity_hint(last.len(), 4)?)`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut out = String::with_capacity(capacity_hint(last.len(), 4)?);
     for (i, ch) in last.chars().enumerate() {
         if ch.is_ascii_uppercase() {
@@ -1339,6 +1437,7 @@ fn last_segment_snake(path: &str) -> Result<String, TypedError> {
 /// the fallback exists strictly to keep the rewriter free of
 /// `.expect()` calls.
 fn make_static_path(text: &str) -> syn::Path {
+    // TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
     if let Ok(path) = syn::parse_str::<syn::Path>(text) {
         return path;
     }
@@ -1394,8 +1493,11 @@ fn prune_unused_test_context_import(module: &mut ItemMod) {
         let Item::Use(use_item) = item else {
             return true;
         };
+        // TODO(lint/no-to-string): owned-string conversion via `quote::ToTokens::to_token_stream(&use_item.tree).to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         let tokens = quote::ToTokens::to_token_stream(&use_item.tree).to_string();
         // Canonical form prettyplease emits for `use test_context::test_context;`.
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `tokens.split_whitespace().collect`; use a memory-mapped, reused-buffer, or borrowed alternative
         let normalized: String = tokens.split_whitespace().collect::<Vec<_>>().join("");
         !(normalized == "test_context::test_context"
             || normalized == "::test_context::test_context")
@@ -1435,6 +1537,7 @@ fn rewrite_cfg_attr_test_attr(attr: &mut Attribute) -> bool {
     if !first_is_bare_test {
         return false;
     }
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `metas.iter().skip(1).collect`; use a memory-mapped, reused-buffer, or borrowed alternative
     let rest: Vec<&Meta> = metas.iter().skip(1).collect();
     let rebuilt: Attribute = if rest.is_empty() {
         // `#[cfg_attr(test)]` — degenerate; still rewrite predicate.
@@ -1462,6 +1565,7 @@ fn rewrite_cfg_attr_test_attr(attr: &mut Attribute) -> bool {
 /// left alone — same v1-scope policy as
 /// [`rewrite_cfg_test_to_cfg_any`]. Returns the number of attributes
 /// rewritten so the caller can mark the file as changed.
+// TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
 fn rewrite_cfg_attr_test_in_file(file: &mut syn::File) -> Result<usize, TypedError> {
     let mut walker = CfgAttrTestRewriter {
         first_error: None,
@@ -1527,6 +1631,7 @@ fn unanimous_inner_runtime(module: &ItemMod) -> Option<RuntimeChoice> {
     let Some((_, items)) = &module.content else {
         return None;
     };
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `BTreeSet::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut runtimes: BTreeSet<RuntimeChoice> = BTreeSet::new();
     collect_runtime_hints(items, &mut runtimes);
     if runtimes.len() == 1 {

@@ -37,6 +37,7 @@ use rudzio::common::context::Test;
     ),
 ])]
 mod tests {
+    // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     #![allow(unused_variables)]
 
     use super::Test;
@@ -50,6 +51,7 @@ mod tests {
         // compile if the inner attribute is preserved AND bound at
         // the mod body scope.
         let unused: i32 = 42;
+        // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
         let _ = unused;
         Ok(())
     }

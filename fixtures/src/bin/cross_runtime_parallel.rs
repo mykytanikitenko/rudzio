@@ -19,6 +19,7 @@ use rudzio::Config;
 use rudzio::context;
 use rudzio::runtime::Runtime;
 use rudzio::runtime::compio::Runtime as CompioRuntime;
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::Multithread;
 use rudzio::tokio_util::sync::CancellationToken;
 use rudzio::tokio_util::task::TaskTracker;
@@ -58,6 +59,7 @@ where
 #[derive(Debug)]
 struct NeverFails;
 
+// TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
 impl fmt::Display for NeverFails {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("NeverFails")
@@ -66,6 +68,7 @@ impl fmt::Display for NeverFails {
 
 impl Error for NeverFails {}
 
+// TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
 impl<'suite_context, R> fmt::Debug for CrossSuite<'suite_context, R>
 where
     R: Runtime<'suite_context> + Sync,
@@ -75,6 +78,7 @@ where
     }
 }
 
+// TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
 impl<'test_context, R> fmt::Debug for CrossTest<'test_context, R>
 where
     R: Runtime<'test_context> + Sync,
@@ -100,6 +104,7 @@ where
         &self.cancel
     }
 
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     fn context<'test_context>(
         &'test_context self,
         cancel: CancellationToken,
@@ -118,6 +123,7 @@ where
         self.rt
     }
 
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     fn setup(
         rt: &'suite_context R,
         cancel: CancellationToken,
@@ -131,6 +137,7 @@ where
         }))
     }
 
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     fn teardown(
         self,
         _cancel: CancellationToken,
@@ -161,6 +168,7 @@ where
         self.rt
     }
 
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     fn teardown(
         self,
         _cancel: CancellationToken,
@@ -176,11 +184,14 @@ where
 /// Lazily construct the `Barrier` shared across the two runtime groups.
 fn shared_barrier() -> Arc<Barrier> {
     static BARRIER: OnceLock<Arc<Barrier>> = OnceLock::new();
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Arc::new(Barrier::new(2))`; use a memory-mapped, reused-buffer, or borrowed alternative
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     Arc::clone(BARRIER.get_or_init(|| Arc::new(Barrier::new(2))))
 }
 
 /// Spawn a one-shot watchdog thread that aborts the process if the
 /// cross-runtime barrier hasn't released within [`WATCHDOG_TIMEOUT`].
+// TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
 #[expect(
     clippy::print_stderr,
     clippy::exit,

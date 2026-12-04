@@ -78,7 +78,9 @@
 //! `consumer/Cargo.toml` overwrites reference them via
 //! `{ workspace = true }`.
 
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
 use std::fs;
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
@@ -87,6 +89,7 @@ use cargo_rudzio_test_helpers::{
     IsolatedCargoSuite, IsolatedCargoTest, RunSummary, assert_exact_test_names, assert_summary,
     combined_output,
 };
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::Multithread;
 
 /// **Test 1 fixture** — user's exact Bug #19 repro:
@@ -107,6 +110,7 @@ use rudzio::runtime::tokio::Multithread;
 /// The test inside `api/mod.rs` references `crate::api::helper()`
 /// — pre-fix this fails to compile because `crate::` resolves to
 /// the BRIDGE, not the bin.
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn customize_test_1_crate_api_helper(workspace: &Path) -> io::Result<()> {
     let consumer = workspace.join("consumer");
     let api_dir = consumer.join("src").join("bin").join("server").join("api");
@@ -180,6 +184,7 @@ fn customize_test_1_crate_api_helper(workspace: &Path) -> io::Result<()> {
 /// bridge so `crate::api_one::value()` in bin one and
 /// `crate::api_two::value()` in bin two resolve INDEPENDENTLY,
 /// without cross-contamination.
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn customize_test_2_multi_bin_crate_isolation(workspace: &Path) -> io::Result<()> {
     let consumer = workspace.join("consumer");
     let bin_one_dir = consumer.join("src").join("bin").join("one");
@@ -284,6 +289,7 @@ fn customize_test_2_multi_bin_crate_isolation(workspace: &Path) -> io::Result<()
 /// │   │   ├── common.rs        (pub type Resp = i32;)
 /// │   │   └── create.rs        (uses crate::api::handler::common::Resp + test)
 /// ```
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn customize_test_3_deep_crate_paths(workspace: &Path) -> io::Result<()> {
     let consumer = workspace.join("consumer");
     let server_dir = consumer.join("src").join("bin").join("server");
@@ -357,6 +363,7 @@ fn customize_test_3_deep_crate_paths(workspace: &Path) -> io::Result<()> {
 /// └── src/bin/server/
 ///     └── main.rs             (use consumer::lib_helper; + test asserting == 17)
 /// ```
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn customize_test_4_bin_uses_member_lib(workspace: &Path) -> io::Result<()> {
     let consumer = workspace.join("consumer");
     let server_dir = consumer.join("src").join("bin").join("server");
@@ -430,6 +437,7 @@ fn customize_test_4_bin_uses_member_lib(workspace: &Path) -> io::Result<()> {
 /// The structural test for the regression: `cargo rudzio test`
 /// reports the bin's test exactly ONCE (it self-aggregates as a
 /// standalone runner, not via the aggregator's main).
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn customize_test_5_standalone_bin(workspace: &Path) -> io::Result<()> {
     let consumer = workspace.join("consumer");
     let bin_dir = consumer.join("src").join("bin");
@@ -497,6 +505,7 @@ fn customize_test_5_standalone_bin(workspace: &Path) -> io::Result<()> {
 /// bridge creation — `is_directory_style_bin` is false for this
 /// layout, so no per-bin bridge is built, and `common_shared_test`
 /// runs exactly once via the lib mount only.
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn customize_test_6_default_bin_shared_mod(workspace: &Path) -> io::Result<()> {
     let consumer = workspace.join("consumer");
     let src_dir = consumer.join("src");
@@ -802,9 +811,11 @@ mod tests {
         root: &Path,
         cargo_home: &Path,
         cargo_target_dir: &Path,
+        // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
     ) -> io::Result<Output> {
         let cargo_rudzio_bin =
             cargo_rudzio_test_helpers::assert_fresh_binary(env!("CARGO_BIN_EXE_cargo-rudzio"))
+                // TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
                 .map_err(io::Error::other)?;
         Command::new(cargo_rudzio_bin)
             .arg("test")

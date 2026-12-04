@@ -8,11 +8,13 @@ pub enum JoinError {
     /// The task was cancelled.
     Cancelled {
         /// The underlying error if available.
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         source: Option<Box<dyn Error + Send + Sync + 'static>>,
     },
     /// The task panicked.
     Panicked {
         /// The underlying error if available.
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         source: Option<Box<dyn Error + Send + Sync + 'static>>,
     },
 }
@@ -23,9 +25,11 @@ impl JoinError {
     #[must_use]
     pub fn cancelled<E>(source: E) -> Self
     where
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         E: Error + Send + Sync + 'static,
     {
         Self::Cancelled {
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `Box::new(source)`; use a memory-mapped, reused-buffer, or borrowed alternative
             source: Some(Box::new(source)),
         }
     }
@@ -42,9 +46,11 @@ impl JoinError {
     #[must_use]
     pub fn panicked<E>(source: E) -> Self
     where
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         E: Error + Send + Sync + 'static,
     {
         Self::Panicked {
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `Box::new(source)`; use a memory-mapped, reused-buffer, or borrowed alternative
             source: Some(Box::new(source)),
         }
     }
@@ -57,6 +63,7 @@ impl JoinError {
     }
 }
 
+// TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
 impl fmt::Display for JoinError {
     #[inline]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -69,11 +76,13 @@ impl fmt::Display for JoinError {
 
 impl Error for JoinError {
     #[inline]
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         let source = match self {
             Self::Panicked { source } | Self::Cancelled { source } => source,
         };
         source.as_ref().map(|boxed| {
+            // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
             let err: &(dyn Error + 'static) = boxed.as_ref();
             err
         })

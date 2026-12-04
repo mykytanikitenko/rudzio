@@ -12,6 +12,7 @@
 //!   and the partial summary computed inside `rt.block_on` is lost.
 
 use rudzio::common::context::Test;
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::Multithread;
 
 #[rudzio::suite([
@@ -25,6 +26,7 @@ mod tests {
     use super::Test;
 
     #[rudzio::test]
+    // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     #[expect(
         clippy::unnecessary_wraps,
         reason = "this fixture asserts panic-in-test isolation by sandwiching a panicking test between two passing ones; the surrounding pass tests must succeed without doing anything else, and the framework requires the test fn signature to return anyhow::Result<()>"
@@ -34,15 +36,18 @@ mod tests {
     }
 
     #[rudzio::test]
+    // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     #[expect(
         clippy::panic,
         reason = "this fixture deliberately triggers a panic to verify the runner isolates it (records 1 panicked test) and continues running subsequent tests; panicking is the test scenario being exercised"
     )]
     fn panics(_ctx: &Test) -> anyhow::Result<()> {
+        // TODO(lint/panic-macros): `panic!` panics or aborts the program. Return a `Result` and propagate the error with `?` instead.
         panic!("intentional panic to exercise the isolation bug");
     }
 
     #[rudzio::test]
+    // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     #[expect(
         clippy::unnecessary_wraps,
         reason = "this fixture asserts panic-in-test isolation by sandwiching a panicking test between two passing ones; the surrounding pass tests must succeed without doing anything else, and the framework requires the test fn signature to return anyhow::Result<()>"

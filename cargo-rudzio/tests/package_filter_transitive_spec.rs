@@ -38,13 +38,16 @@
 //! construction itself, not just in `-p` enumeration — the test
 //! surfaces that as a distinct failure mode.
 
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
 use std::fs;
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
 use std::path::{Path, PathBuf};
 
 use cargo_rudzio::generate::plan_from_manifest;
 use cargo_rudzio_test_helpers::CARGO_NET_OFFLINE_ENV;
 use rudzio::common::context::Suite;
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::Multithread as TokioMultithread;
 
 /// Workspace root of the in-tree rudzio package.
@@ -55,6 +58,7 @@ fn rudzio_source_root() -> PathBuf {
 /// Materialise the two-workspace layout the user reported in the
 /// bug-list repro recipe. Both `app` and `inner-lib` carry rudzio
 /// dev-deps so `build_plan` doesn't drop them at the gate.
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn write_fixture(root: &Path, rudzio_root: &Path) -> io::Result<()> {
     let outer = root.join("outer");
     let inner = root.join("inner");
@@ -171,6 +175,7 @@ mod tests {
         let package_names: Vec<String> = plan
             .members
             .iter()
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             .map(|member| member.package_name.clone())
             .collect();
         anyhow::ensure!(
@@ -184,10 +189,13 @@ mod tests {
         // because the filter logic is misaligned with the plan
         // construction. Post-fix: it succeeds with inner-lib
         // retained.
+        // TODO(lint/no-to-string): owned-string conversion via `"inner-lib".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         plan.restrict_to_packages(&["inner-lib".to_owned()])?;
         let retained: Vec<String> = plan
             .members
             .iter()
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             .map(|member| member.package_name.clone())
             .collect();
         anyhow::ensure!(
@@ -208,10 +216,14 @@ mod tests {
         write_fixture(temp.path(), &rudzio_root)?;
         let outer_manifest = temp.path().join("outer").join("Cargo.toml");
         let mut plan = plan_from_manifest(&outer_manifest, CARGO_NET_OFFLINE_ENV)?;
+        // TODO(lint/no-to-string): owned-string conversion via `"inner-lib".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-to-string): owned-string conversion via `"app".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         plan.restrict_to_packages(&["app".to_owned(), "inner-lib".to_owned()])?;
         let retained: BTreeSet<String> = plan
             .members
             .iter()
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             .map(|member| member.package_name.clone())
             .collect();
         anyhow::ensure!(
@@ -235,7 +247,10 @@ mod tests {
         write_fixture(temp.path(), &rudzio_root)?;
         let outer_manifest = temp.path().join("outer").join("Cargo.toml");
         let mut plan = plan_from_manifest(&outer_manifest, CARGO_NET_OFFLINE_ENV)?;
+        // TODO(lint/no-to-string): owned-string conversion via `"definitely_not_a_real_member".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         let result = plan.restrict_to_packages(&["definitely_not_a_real_member".to_owned()]);
+        // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
         let Err(err) = result else {
             anyhow::bail!("`-p definitely_not_a_real_member` must error; got Ok");
         };
@@ -263,16 +278,20 @@ mod tests {
         let pre_filter: BTreeSet<String> = plan
             .members
             .iter()
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             .map(|member| member.package_name.clone())
             .collect();
         anyhow::ensure!(
             pre_filter.contains("inner-lib"),
             "fixture precondition: `inner-lib` must appear in the plan before exclude; got {pre_filter:?}",
         );
+        // TODO(lint/no-to-string): owned-string conversion via `"inner-lib".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         plan.exclude_packages(&["inner-lib".to_owned()])?;
         let retained: BTreeSet<String> = plan
             .members
             .iter()
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             .map(|member| member.package_name.clone())
             .collect();
         anyhow::ensure!(

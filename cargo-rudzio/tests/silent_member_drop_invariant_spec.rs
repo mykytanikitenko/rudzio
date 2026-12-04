@@ -59,12 +59,15 @@
 //! metadata". Different root cause, different fix surface, so the
 //! tests live apart for clarity.
 
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
 use std::fs;
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
 
 use cargo_rudzio_test_helpers::{IsolatedCargoSuite, IsolatedCargoTest};
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::Multithread;
 
 /// Extend the template-provided consumer workspace at `workspace`
@@ -91,6 +94,7 @@ use rudzio::runtime::tokio::Multithread;
 ///    template's existing `[dev-dependencies]` rudzio + anyhow
 ///    stay; append (vs. overwrite) keeps the template content
 ///    intact.
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn extend_with_broken_helper(workspace: &Path) -> io::Result<()> {
     let broken = workspace.join("broken-helper");
     let broken_src = broken.join("src");
@@ -154,9 +158,11 @@ mod tests {
         root: &Path,
         cargo_home: &Path,
         cargo_target_dir: &Path,
+        // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
     ) -> io::Result<Output> {
         let cargo_rudzio_bin =
             cargo_rudzio_test_helpers::assert_fresh_binary(env!("CARGO_BIN_EXE_cargo-rudzio"))
+                // TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
                 .map_err(io::Error::other)?;
         Command::new(cargo_rudzio_bin)
             .arg("test")

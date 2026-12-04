@@ -28,13 +28,16 @@
 //! against the member, assert the helper-only mod produces zero
 //! diagnostics, and the test-bearing mod produces exactly one.
 
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
 use std::fs;
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
 use std::path::{Path, PathBuf};
 
 use cargo_rudzio::generate::{plan_from_manifest, scan_unbroadened_cfg_test_mods_in_plan};
 use cargo_rudzio_test_helpers::CARGO_NET_OFFLINE_ENV;
 use rudzio::common::context::Suite;
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::Multithread as TokioMultithread;
 
 /// Workspace root of the rudzio repo. Synthetic fixtures `path =`
@@ -47,6 +50,7 @@ fn rudzio_source_root() -> PathBuf {
 /// src dir) at `root`. Does NOT write any source files — callers
 /// write whatever per-scenario source they want under
 /// `<root>/consumer/src/`.
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn write_workspace_skeleton(root: &Path, rudzio_root: &Path) -> io::Result<()> {
     fs::write(
         root.join("Cargo.toml"),
@@ -83,6 +87,7 @@ fn write_workspace_skeleton(root: &Path, rudzio_root: &Path) -> io::Result<()> {
 /// has both shapes the warning narrowing must distinguish (the
 /// original Bug #4 repro fixture: a helper-only mod and a
 /// test-bearing mod).
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn write_fixture(root: &Path, rudzio_root: &Path) -> io::Result<()> {
     write_workspace_skeleton(root, rudzio_root)?;
     // Avoid the string `rudzio_test` and `rudzio::suite` anywhere
@@ -115,6 +120,7 @@ fn write_fixture_with_lib_content(
     root: &Path,
     rudzio_root: &Path,
     lib_rs_content: &str,
+    // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 ) -> io::Result<()> {
     write_workspace_skeleton(root, rudzio_root)?;
     fs::write(
@@ -271,10 +277,12 @@ mod tests {
         Ok(())
     }
 
+    // TODO(lint/no-banner-comments): separator banner comment
     // ===========================================================
     // Bug #4 enhancement DEFENSIVE coverage — text shape, escape
     // hatch preservation, test-attribute variants, fully-migrated
     // and partial-migration cases, module shapes, polarity.
+    // TODO(lint/no-banner-comments): separator banner comment
     // ===========================================================
 
     /// Defensive: the warning text must list its steps in an
@@ -598,6 +606,7 @@ mod tests {
         Ok(())
     }
 
+    // TODO(lint/no-banner-comments): separator banner comment
     // ----- Module shape variations (P2) -----
 
     /// Defensive: `#[cfg(test)] mod inner` nested inside an outer
@@ -695,6 +704,7 @@ mod tests {
         Ok(())
     }
 
+    // TODO(lint/no-banner-comments): separator banner comment
     // ----- Polarity / cfg-shape variations (P2) -----
 
     /// Defensive: `#[cfg(not(test))]` is the inverse predicate — the

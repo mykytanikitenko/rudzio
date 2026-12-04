@@ -71,12 +71,14 @@ impl ProgressSnapshot {
     /// corrupted sample set surfaces loudly instead of silently
     /// saturating into a wrong summary.
     #[inline]
+    // TODO(lint/shared-error-types): error type `Self` is returned by 17 functions; give each function its own error type and wrap shared causes as variants
     pub fn from_samples(samples: &[Duration], done: usize, total: usize) -> anyhow::Result<Self> {
         if samples.is_empty() {
             let mut snap = Self::initial(total);
             snap.done = done;
             return Ok(snap);
         }
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `samples.to_vec`; use a memory-mapped, reused-buffer, or borrowed alternative
         let mut sorted: Vec<Duration> = samples.to_vec();
         sorted.sort_unstable();
         let n = sorted.len();
@@ -140,6 +142,7 @@ impl ProgressSnapshot {
     /// distribution-summary fields.
     #[inline]
     #[must_use]
+    // TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
     pub const fn new(done: usize, total: usize, stats: DistSummary) -> Self {
         let DistSummary {
             cov_permille,
@@ -166,6 +169,7 @@ impl ProgressSnapshot {
 /// sample slice of length `n`, in pure integer math (`rank = ceil(p·n) −
 /// 1`, expressed as `ceil(permille·n/1000) − 1`). `permille` is `percent ×
 /// 10` (e.g. `500` = p50, `950` = p95).
+// TODO(lint/shared-error-types): error type `usize` is returned by 4 functions; give each function its own error type and wrap shared causes as variants
 fn percentile_index(n: usize, n_u128: u128, permille: u32) -> anyhow::Result<usize> {
     let permille_u128 = u128::from(permille);
     let numerator = permille_u128

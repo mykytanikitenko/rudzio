@@ -14,6 +14,7 @@
 //! contract the v2 implementation must satisfy.
 
 use std::collections::BTreeMap;
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -29,6 +30,7 @@ use rudzio::runtime::compio::Runtime as CompioRuntime;
 use rudzio::runtime::embassy::Runtime as EmbassyRuntime;
 use rudzio::runtime::futures::ThreadPool as FuturesThreadPool;
 use rudzio::runtime::smol::Runtime as SmolRuntime;
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::{
     CurrentThread as TokioCurrentThread, Local as TokioLocal, Multithread as TokioMultithread,
 };
@@ -38,6 +40,8 @@ use toml_edit::{DocumentMut, Item};
 /// Construct a fully-bridged `MemberPlan` (lib + suite) without bins.
 fn bridged_member(name: &str, root: &Path) -> MemberPlan {
     let dir = root.join(name);
+    // TODO(lint/no-to-string): owned-string conversion via `name.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     let mut member = MemberPlan::new(name.to_owned(), dir.clone());
     member.has_src_rudzio_suite = true;
     // `has_lib()` is derived from `src_lib_path.is_some()`.
@@ -58,6 +62,8 @@ fn bridged_member_with_bins(name: &str, root: &Path, bins: &[&str]) -> MemberPla
         .iter()
         .map(|bin| {
             MemberBin::new(
+                // TODO(lint/no-to-string): owned-string conversion via `(*bin).to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 (*bin).to_owned(),
                 dir.join("src").join("bin").join(format!("{bin}.rs")),
             )
@@ -73,6 +79,8 @@ fn bridged_member_with_bins(name: &str, root: &Path, bins: &[&str]) -> MemberPla
 /// the current `bridge_applies_to` predicate rejects them outright.
 fn bin_only_member(name: &str, root: &Path, bins: &[&str]) -> MemberPlan {
     let dir = root.join(name);
+    // TODO(lint/no-to-string): owned-string conversion via `name.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     let mut member = MemberPlan::new(name.to_owned(), dir.clone());
     // `has_lib()` returns false when `src_lib_path` is None.
     member.has_src_rudzio_suite = false;
@@ -82,6 +90,8 @@ fn bin_only_member(name: &str, root: &Path, bins: &[&str]) -> MemberPlan {
         .iter()
         .map(|bin| {
             MemberBin::new(
+                // TODO(lint/no-to-string): owned-string conversion via `(*bin).to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 (*bin).to_owned(),
                 dir.join("src").join("bin").join(format!("{bin}.rs")),
             )
@@ -94,6 +104,8 @@ fn bin_only_member(name: &str, root: &Path, bins: &[&str]) -> MemberPlan {
 fn make_plan(members: Vec<MemberPlan>, root: &Path) -> Plan {
     let rudzio_spec = RudzioSpec::new(
         RudzioLocation::Version {
+            // TODO(lint/no-to-string): owned-string conversion via `"0.1".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             req: "0.1".to_owned(),
             registry: None,
         },
@@ -125,6 +137,7 @@ fn bin_path_entries(doc: &DocumentMut) -> Vec<String> {
     };
     array
         .iter()
+        // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
         .filter_map(|table| {
             table
                 .get("path")
@@ -485,6 +498,7 @@ mod tests {
             .iter()
             .filter(|path| **path == expected_path)
             .count();
+        // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
         let total = bridge_hits.saturating_add(agg_hits);
         anyhow::ensure!(
             total == 1,
@@ -628,6 +642,8 @@ mod tests {
             .first_mut()
             .ok_or_else(|| anyhow::anyhow!("bin_only_member must produce at least one bin"))?;
         *first_bin = MemberBin::new(
+            // TODO(lint/no-to-string): owned-string conversion via `"the-bin".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             "the-bin".to_owned(),
             member_dir.join("src").join("bin").join("the-bin.rs"),
         );

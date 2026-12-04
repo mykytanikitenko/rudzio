@@ -25,6 +25,7 @@ use std::sync::Arc;
 use rudzio::common::context::{Suite, Test};
 use rudzio::parallelism::HardLimit;
 use rudzio::runtime::futures::ThreadPool;
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::{CurrentThread, Local, Multithread};
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 use rudzio::runtime::monoio;
@@ -66,6 +67,7 @@ mod tests {
         ));
         let mut workers = FuturesUnordered::new();
         for _idx in 0_i32..8_i32 {
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             let limit_clone = Arc::clone(&limit);
             workers.push(async move {
                 let _guard = limit_clone.acquire().await;
@@ -93,6 +95,7 @@ mod tests {
         ));
         let mut workers = FuturesUnordered::new();
         for _idx in 0_i32..2_i32 {
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             let limit_clone = Arc::clone(&limit);
             workers.push(async move {
                 let _guard = limit_clone.acquire().await;
@@ -118,11 +121,13 @@ mod tests {
         ));
         let mut workers = FuturesUnordered::new();
         for _idx in 0_i32..8_i32 {
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             let limit_clone = Arc::clone(&limit);
             workers.push(async move {
                 let _guard = limit_clone.acquire().await;
                 let mut sum = 0_u64;
                 for value in 0_u64..10_000_u64 {
+                    // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
                     sum = sum.wrapping_add(value);
                 }
                 ::std::hint::black_box(sum);

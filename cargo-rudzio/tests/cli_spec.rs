@@ -22,6 +22,7 @@ use rudzio::common::context::Suite;
 use rudzio::runtime::futures::ThreadPool;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 use rudzio::runtime::monoio;
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::{CurrentThread, Local, Multithread};
 use rudzio::runtime::{async_std, compio, embassy, smol};
 
@@ -49,6 +50,8 @@ mod tests {
     /// Convenience: build a `Vec<String>` from a slice of `&str` in
     /// one expression so the test bodies stay readable.
     fn argv(items: &[&str]) -> Vec<String> {
+        // TODO(lint/no-to-string): owned-string conversion via `(*item).to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         items.iter().map(|item| (*item).to_owned()).collect()
     }
 
@@ -140,6 +143,7 @@ mod tests {
     #[rudzio::test]
     async fn dash_p_without_value_errors() -> anyhow::Result<()> {
         let input = argv(&["-p"]);
+        // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
         let Err(err) = parse_package_filters(&input) else {
             anyhow::bail!("expected error for trailing -p with no value");
         };
@@ -153,6 +157,7 @@ mod tests {
     #[rudzio::test]
     async fn long_package_without_value_errors() -> anyhow::Result<()> {
         let input = argv(&["--package"]);
+        // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
         let Err(err) = parse_package_filters(&input) else {
             anyhow::bail!("expected error for trailing --package with no value");
         };
@@ -166,6 +171,7 @@ mod tests {
     #[rudzio::test]
     async fn empty_equals_form_errors() -> anyhow::Result<()> {
         for empty in [argv(&["-p="]), argv(&["--package="])] {
+            // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
             let Err(err) = parse_package_filters(&empty) else {
                 anyhow::bail!("expected error for empty value form: {empty:?}");
             };
@@ -241,6 +247,7 @@ mod tests {
     #[rudzio::test]
     async fn exclude_without_value_errors() -> anyhow::Result<()> {
         let input = argv(&["--exclude"]);
+        // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
         let Err(err) = parse_exclude_filters(&input) else {
             anyhow::bail!("expected error for trailing --exclude with no value");
         };
@@ -254,6 +261,7 @@ mod tests {
     #[rudzio::test]
     async fn exclude_empty_equals_form_errors() -> anyhow::Result<()> {
         let input = argv(&["--exclude="]);
+        // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
         let Err(err) = parse_exclude_filters(&input) else {
             anyhow::bail!("expected error for empty --exclude= value");
         };
@@ -424,6 +432,7 @@ mod tests {
     #[rudzio::test]
     async fn parse_test_args_bubbles_parser_errors() -> anyhow::Result<()> {
         let input = argv(&["-p"]);
+        // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
         let Err(err) = parse_test_args(&input, no_dirs) else {
             anyhow::bail!("expected error for trailing -p");
         };
@@ -879,6 +888,7 @@ mod tests {
     #[rudzio::test]
     async fn bin_without_value_errors() -> anyhow::Result<()> {
         let input = argv(&["--bin"]);
+        // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
         let Err(err) = parse_target_selection_flags(&input) else {
             anyhow::bail!("expected error for trailing --bin");
         };
@@ -892,6 +902,7 @@ mod tests {
     #[rudzio::test]
     async fn example_equals_empty_errors() -> anyhow::Result<()> {
         let input = argv(&["--example="]);
+        // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
         let Err(err) = parse_target_selection_flags(&input) else {
             anyhow::bail!("expected error for empty --example=");
         };
@@ -940,6 +951,9 @@ mod tests {
 
     #[rudzio::test]
     async fn format_target_flag_warning_lists_consumed_flags() -> anyhow::Result<()> {
+        // TODO(lint/no-to-string): owned-string conversion via `"--lib".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-to-string): owned-string conversion via `"--bin demo".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         let warning = format_target_flag_warning(&["--lib".to_owned(), "--bin demo".to_owned()])
             .ok_or_else(|| anyhow::anyhow!("expected Some(_) for non-empty input"))?;
         anyhow::ensure!(
@@ -1122,6 +1136,7 @@ mod tests {
 
     #[rudzio::test]
     async fn build_forwarder_lockfile_path_missing_value_errors() -> anyhow::Result<()> {
+        // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
         let Err(err) = parse_build_forwarder_flags(&argv(&["--lockfile-path"])) else {
             anyhow::bail!("expected error for trailing --lockfile-path");
         };
@@ -1225,6 +1240,7 @@ mod tests {
 
     #[rudzio::test]
     async fn build_forwarder_dash_z_missing_value_errors() -> anyhow::Result<()> {
+        // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
         let Err(err) = parse_build_forwarder_flags(&argv(&["-Z"])) else {
             anyhow::bail!("expected error for trailing -Z");
         };
@@ -1253,6 +1269,7 @@ mod tests {
 
     #[rudzio::test]
     async fn build_forwarder_value_flag_without_value_errors() -> anyhow::Result<()> {
+        // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
         let Err(err) = parse_build_forwarder_flags(&argv(&["--features"])) else {
             anyhow::bail!("expected error for trailing --features");
         };
@@ -1262,6 +1279,7 @@ mod tests {
 
     #[rudzio::test]
     async fn build_forwarder_empty_equals_value_errors() -> anyhow::Result<()> {
+        // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
         let Err(err) = parse_build_forwarder_flags(&argv(&["--features="])) else {
             anyhow::bail!("expected error for empty --features=");
         };
@@ -1433,6 +1451,7 @@ mod tests {
 
     #[rudzio::test]
     async fn manifest_path_without_value_errors() -> anyhow::Result<()> {
+        // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
         let Err(err) = parse_manifest_path_flag(&argv(&["--manifest-path"])) else {
             anyhow::bail!("expected error for trailing --manifest-path");
         };
@@ -1442,6 +1461,7 @@ mod tests {
 
     #[rudzio::test]
     async fn manifest_path_empty_equals_errors() -> anyhow::Result<()> {
+        // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
         let Err(err) = parse_manifest_path_flag(&argv(&["--manifest-path="])) else {
             anyhow::bail!("expected error for empty --manifest-path=");
         };

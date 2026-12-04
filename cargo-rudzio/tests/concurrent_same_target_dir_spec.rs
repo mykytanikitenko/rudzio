@@ -42,11 +42,13 @@
 
 use std::collections::BTreeSet;
 use std::env;
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
 
 use cargo_rudzio_test_helpers::{IsolatedCargoSuite, IsolatedCargoTest};
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::Multithread as TokioMultithread;
 
 /// The three test names each concurrent invocation filters to, and the
@@ -103,6 +105,7 @@ fn spawn_run(
     shared: &Path,
     cargo_home: &Path,
     filter: &str,
+    // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 ) -> io::Result<Child> {
     Command::new(bin)
         .arg("test")
@@ -110,6 +113,7 @@ fn spawn_run(
         .current_dir(workspace)
         .env(
             "CARGO",
+            // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
             env::var_os("CARGO").unwrap_or_else(|| "cargo".into()),
         )
         .env("CARGO_HOME", cargo_home)
@@ -132,11 +136,15 @@ fn passed_leaf_names(stdout: &str) -> BTreeSet<String> {
         let Some(rest) = line.strip_prefix("[OK] ") else {
             continue;
         };
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         let name = rest.split_whitespace().next().unwrap_or("");
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         let leaf = name.rsplit("::").next().unwrap_or(name);
         if leaf == "setup" || leaf == "teardown" {
             continue;
         }
+        // TODO(lint/no-to-string): owned-string conversion via `leaf.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         let _inserted: bool = leaves.insert(leaf.to_owned());
     }
     leaves
@@ -174,6 +182,7 @@ fn assert_run_reports_only(output: &Output, filter: &str) -> anyhow::Result<()> 
 
 #[rudzio::suite([(runtime = TokioMultithread::new, suite = IsolatedCargoSuite, test = IsolatedCargoTest)])]
 mod tests {
+    // TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
     use std::fs;
     use std::path::Path;
 

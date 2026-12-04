@@ -6,6 +6,7 @@ use rudzio::common::context::{Suite, Test};
 use rudzio::runtime::futures::ThreadPool;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 use rudzio::runtime::monoio;
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::{CurrentThread, Local, Multithread};
 use rudzio::runtime::{async_std, compio, embassy, smol};
 use rudzio_macro_internals::codegen::extract_ignore_reason;
@@ -29,7 +30,9 @@ mod tests {
     /// assert on their string forms.
     fn assert_ignore(func: &ItemFn, ignored: &str, reason: &str) {
         let (ignored_tokens, reason_tokens) = extract_ignore_reason(func);
+        // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert_eq!(ignored_tokens.to_string(), ignored, "ignored tokens");
+        // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert_eq!(reason_tokens.to_string(), reason, "reason tokens");
     }
 
@@ -91,6 +94,8 @@ mod tests {
             async fn t() -> anyhow::Result<()> { Ok(()) }
         };
         let (ignored, reason) = extract_ignore_reason(&func);
+        // TODO(lint/no-to-string): owned-string conversion via `ignored.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         let ignored_str = ignored.to_string();
         anyhow::ensure!(
             ignored_str.contains("cfg"),
@@ -115,7 +120,11 @@ mod tests {
             async fn t() -> anyhow::Result<()> { Ok(()) }
         };
         let (ignored, reason) = extract_ignore_reason(&func);
+        // TODO(lint/no-to-string): owned-string conversion via `ignored.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         let ignored_str = ignored.to_string();
+        // TODO(lint/no-to-string): owned-string conversion via `reason.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         let reason_str = reason.to_string();
         anyhow::ensure!(
             ignored_str.contains("cfg"),

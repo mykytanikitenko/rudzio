@@ -18,6 +18,7 @@
 /// build ran outside a git checkout or without a `git` binary on PATH.
 pub const GIT_HEAD: &str = match option_env!("CARGO_RUDZIO_BUILD_GIT_HEAD") {
     Some(value) => value,
+    // TODO(lint/hand-written-fallback): hand-rolled `None` fallback silently substitutes a value where the missing case must propagate as a typed error (return `Err`, `bail!`, or use `?`)
     None => "unknown",
 };
 
@@ -25,6 +26,7 @@ pub const GIT_HEAD: &str = match option_env!("CARGO_RUDZIO_BUILD_GIT_HEAD") {
 /// `"unknown"` (git unavailable / not a repository).
 pub const GIT_DIRTY: &str = match option_env!("CARGO_RUDZIO_BUILD_GIT_DIRTY") {
     Some(value) => value,
+    // TODO(lint/hand-written-fallback): hand-rolled `None` fallback silently substitutes a value where the missing case must propagate as a typed error (return `Err`, `bail!`, or use `?`)
     None => "unknown",
 };
 
@@ -46,6 +48,7 @@ pub const BUILD_STAMP: &str = env!("CARGO_RUDZIO_BUILD_STAMP");
 /// Cargo profile the binary was compiled under (`debug`, `release`, …).
 pub const PROFILE: &str = match option_env!("CARGO_RUDZIO_BUILD_PROFILE") {
     Some(value) => value,
+    // TODO(lint/hand-written-fallback): hand-rolled `None` fallback silently substitutes a value where the missing case must propagate as a typed error (return `Err`, `bail!`, or use `?`)
     None => "unknown",
 };
 
@@ -59,6 +62,7 @@ pub const PROFILE: &str = match option_env!("CARGO_RUDZIO_BUILD_PROFILE") {
 /// stale.
 pub const SOURCE_HASH: &str = match option_env!("CARGO_RUDZIO_BUILD_SOURCE_HASH") {
     Some(value) => value,
+    // TODO(lint/hand-written-fallback): hand-rolled `None` fallback silently substitutes a value where the missing case must propagate as a typed error (return `Err`, `bail!`, or use `?`)
     None => "unknown",
 };
 
@@ -70,6 +74,7 @@ pub const SOURCE_HASH: &str = match option_env!("CARGO_RUDZIO_BUILD_SOURCE_HASH"
 #[inline]
 #[must_use]
 pub fn line() -> String {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "cargo-rudzio-build-id git-head={GIT_HEAD} git-dirty={GIT_DIRTY} version={VERSION} build-stamp={BUILD_STAMP} profile={PROFILE} source-hash={SOURCE_HASH}"
     format!(
         "cargo-rudzio-build-id git-head={GIT_HEAD} git-dirty={GIT_DIRTY} version={VERSION} build-stamp={BUILD_STAMP} profile={PROFILE} source-hash={SOURCE_HASH}"
     )

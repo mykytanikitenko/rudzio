@@ -31,7 +31,9 @@
 //! test against the public `normalize_module_path` function.
 
 use std::env;
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
 use std::fs;
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -39,6 +41,7 @@ use std::process::Command;
 use cargo_rudzio::generate::{plan_from_manifest, write_runner};
 use cargo_rudzio_test_helpers::CARGO_NET_OFFLINE_ENV;
 use cargo_rudzio_test_helpers::{IsolatedCargoSuite, IsolatedCargoTest};
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::Multithread as TokioMultithread;
 use rudzio::{normalize_module_path, qualified_test_name};
 
@@ -75,6 +78,7 @@ const SYNTH_MARKER: &str = "__rudzio";
 /// The template's workspace `Cargo.toml` already path-pins rudzio
 /// with the features this spec needs; `customize_fixture` only
 /// mutates the consumer member.
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn customize_fixture(workspace: &Path) -> io::Result<()> {
     let consumer = workspace.join("consumer");
     fs::create_dir_all(consumer.join("src"))?;
@@ -111,6 +115,7 @@ fn customize_fixture(workspace: &Path) -> io::Result<()> {
 /// One `[[test]]` binary at `consumer/tests/<name>/` with a private
 /// `common.rs` helper whose `token_name` constant disambiguates it
 /// from the other binary's `common.rs`.
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn write_test_binary(consumer: &Path, name: &str, token_name: &str) -> io::Result<()> {
     let dir = consumer.join("tests").join(name);
     fs::create_dir_all(&dir)?;
@@ -151,6 +156,7 @@ fn write_test_binary(consumer: &Path, name: &str, token_name: &str) -> io::Resul
 }
 
 /// Recursively concatenate every `.rs` + `.toml` under `out_dir`.
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn read_emitted_sources(out_dir: &Path) -> io::Result<String> {
     let mut buf = String::new();
     let mut stack: Vec<PathBuf> = vec![out_dir.to_path_buf()];
@@ -341,6 +347,7 @@ mod tests {
             .arg(&manifest)
             .env(
                 "CARGO",
+                // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
                 env::var_os("CARGO").unwrap_or_else(|| "cargo".into()),
             )
             .env("CARGO_HOME", ctx.cargo_home())
@@ -537,6 +544,7 @@ mod tests {
         );
         // The fixture targets the freshly-built binary; prove it before
         // any sibling test spawns it (also keeps the `Path` import used).
+        // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
         let _: &Path =
             &cargo_rudzio_test_helpers::assert_fresh_binary(env!("CARGO_BIN_EXE_cargo-rudzio"))?;
         Ok(())

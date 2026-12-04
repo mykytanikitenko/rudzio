@@ -5,6 +5,7 @@ edition = "2024"
 autotests = false
 
 [dependencies]
+# TODO(lint/workspace-deps): [dependencies] tokio: inline version "1" (must be workspace = true)
 tokio = { version = "1", features = ["full"] }
 
 [lib]
@@ -12,6 +13,7 @@ harness = false
 test = false
 
 [dev-dependencies]
+# TODO(lint/workspace-deps): [dev-dependencies] rudzio: inline version "0.1" (must be workspace = true)
 rudzio = { version = "0.1", features = ["common", "runtime-tokio-current-thread"] }
 
 [lints.rust]

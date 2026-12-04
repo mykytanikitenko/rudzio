@@ -14,6 +14,7 @@
 
 use std::error::Error as StdError;
 use std::fmt;
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
 use std::path::PathBuf;
 
@@ -58,6 +59,7 @@ pub enum TypedError {
     /// A resolved worker-thread count was zero.
     InvalidThreadCount,
     /// An I/O operation in the output / terminal layer failed.
+    // TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
     Io(io::Error),
     /// A benchmark iteration / panic counter increment overflowed `usize`.
     IterationCount,
@@ -66,6 +68,7 @@ pub enum TypedError {
         /// The path that failed to open.
         path: PathBuf,
         /// The underlying I/O error.
+        // TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
         source: io::Error,
     },
     /// A value-taking flag was the last argument and had no value.
@@ -85,6 +88,7 @@ pub enum TypedError {
     StatusLineCapacityOverflow,
 }
 
+// TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
 impl fmt::Display for TypedError {
     #[inline]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -149,6 +153,7 @@ impl fmt::Display for TypedError {
 
 impl StdError for TypedError {
     #[inline]
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     fn source(&self) -> Option<&(dyn StdError + 'static)> {
         match self {
             Self::Io(err) => Some(err),

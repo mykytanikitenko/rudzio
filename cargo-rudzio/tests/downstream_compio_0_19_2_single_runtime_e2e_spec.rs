@@ -35,13 +35,16 @@
 #![cfg(target_os = "linux")]
 
 use std::env;
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
 use std::fs;
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
 use std::path::Path;
 use std::process::{Command, Output};
 
 use cargo_rudzio_test_helpers::ANYHOW_VERSION;
 use cargo_rudzio_test_helpers::{IsolatedCargoSuite, IsolatedCargoTest};
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::Multithread as TokioMultithread;
 use tempfile::TempDir;
 
@@ -74,6 +77,7 @@ mod tests {
 
 /// Repo root = parent of `cargo-rudzio/`. The fixture's `rudzio` dependency is
 /// a path dep pointing here, so it builds against the code under test.
+// TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
 fn rudzio_source_root() -> Option<&'static Path> {
     Path::new(env!("CARGO_MANIFEST_DIR")).parent()
 }
@@ -81,8 +85,10 @@ fn rudzio_source_root() -> Option<&'static Path> {
 /// Materialise a single-member workspace whose `consumer` lib depends on the
 /// `compio` facade (`0.19.2`) in `[dependencies]` and on `rudzio`
 /// (`runtime-compio` + `common`) in `[dev-dependencies]`.
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn write_fixture(root: &Path) -> io::Result<()> {
     let rudzio_root = rudzio_source_root()
+        // TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
         .ok_or_else(|| io::Error::other("cargo-rudzio/tests must live under the workspace root"))?;
 
     fs::write(
@@ -132,7 +138,9 @@ anyhow = "={ANYHOW_VERSION}"
 /// `-d` restricts output to *duplicated* packages, so an empty `compio-runtime`
 /// / `compio-driver` result set proves a unified graph. `CARGO_NET_OFFLINE=false`
 /// lets the `compio` facade resolve (see module doc).
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn run_cargo_tree_d(root: &Path, cargo_home: &Path, cargo_target_dir: &Path) -> io::Result<Output> {
+    // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
     Command::new(env::var_os("CARGO").unwrap_or_else(|| "cargo".into()))
         .args(["tree", "-d", "-e", "normal"])
         .current_dir(root)
@@ -147,15 +155,18 @@ fn run_cargo_tree_d(root: &Path, cargo_home: &Path, cargo_target_dir: &Path) -> 
 }
 
 /// Spawn `cargo rudzio test` against `root` with the isolated cargo env.
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn run_cargo_rudzio(root: &Path, cargo_home: &Path, cargo_target_dir: &Path) -> io::Result<Output> {
     Command::new(
         cargo_rudzio_test_helpers::assert_fresh_binary(env!("CARGO_BIN_EXE_cargo-rudzio"))
+            // TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
             .map_err(io::Error::other)?,
     )
     .arg("test")
     .current_dir(root)
     .env(
         "CARGO",
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         env::var_os("CARGO").unwrap_or_else(|| "cargo".into()),
     )
     .env("CARGO_HOME", cargo_home)

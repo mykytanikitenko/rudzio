@@ -22,8 +22,10 @@ use syn::LitStr;
 ///
 /// `input` is not a single string literal.
 #[inline]
+// TODO(lint/shared-error-types): error type `TokenStream` is returned by 6 functions; give each function its own error type and wrap shared causes as variants
 pub fn expand(input: TokenStream) -> syn::Result<TokenStream> {
     let var: LitStr = syn::parse2(input)?;
+    // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
     let value = env::var(var.value()).unwrap_or_default();
     let lit = LitStr::new(&value, var.span());
     Ok(quote! { #lit })

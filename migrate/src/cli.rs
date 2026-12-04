@@ -146,6 +146,7 @@ pub enum RuntimeChoice {
     TokioMt,
 }
 
+// TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
 impl fmt::Display for ParseError {
     #[inline]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -167,6 +168,7 @@ impl RuntimeChoice {
     /// Cargo feature gate this runtime corresponds to.
     #[inline]
     #[must_use]
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     pub const fn cargo_feature(self) -> &'static str {
         match self {
             Self::Compio => "runtime-compio",
@@ -180,6 +182,7 @@ impl RuntimeChoice {
     /// to drop into a generated `runtime = ...` field.
     #[inline]
     #[must_use]
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     pub const fn suite_path(self) -> &'static str {
         match self {
             Self::Compio => "::rudzio::runtime::compio::Compio::new",
@@ -201,6 +204,7 @@ impl RuntimeChoice {
 /// none, and [`ParseError::UnknownRuntime`] when `--runtime <NAME>`
 /// gets an unknown name.
 #[inline]
+// TODO(lint/shared-error-types): error type `ParseError` is returned by 2 functions; give each function its own error type and wrap shared causes as variants
 pub fn parse<I>(args: I) -> Result<Cli, ParseError>
 where
     I: IntoIterator<Item = String>,
@@ -223,35 +227,49 @@ where
             "--path" => {
                 let value = iter
                     .next()
+                    // TODO(lint/no-to-string): owned-string conversion via `"--path".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+                    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                     .ok_or_else(|| ParseError::MissingValue("--path".to_owned()))?;
                 path = Some(PathBuf::from(value));
             }
             "--runtime" => {
                 let value = iter
                     .next()
+                    // TODO(lint/no-to-string): owned-string conversion via `"--runtime".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+                    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                     .ok_or_else(|| ParseError::MissingValue("--runtime".to_owned()))?;
                 runtime = parse_runtime(&value)?;
             }
             "--only-package" => {
                 let value = iter
                     .next()
+                    // TODO(lint/no-to-string): owned-string conversion via `"--only-package".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+                    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                     .ok_or_else(|| ParseError::MissingValue("--only-package".to_owned()))?;
                 only_package = Some(value);
             }
             flag if flag.starts_with("--path=") => {
+                // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
                 path = Some(PathBuf::from(flag.get("--path=".len()..).unwrap_or("")));
             }
             flag if flag.starts_with("--runtime=") => {
+                // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
                 runtime = parse_runtime(flag.get("--runtime=".len()..).unwrap_or(""))?;
             }
             flag if flag.starts_with("--only-package=") => {
+                // TODO(lint/no-to-string): owned-string conversion via `flag.get("--only-package=".len()..).unwrap_or("").to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
+                // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
                 only_package = Some(flag.get("--only-package=".len()..).unwrap_or("").to_owned());
             }
+            // TODO(lint/no-to-string): owned-string conversion via `other.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             other => return Err(ParseError::UnknownFlag(other.to_owned())),
         }
     }
 
     let resolved_path =
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         path.unwrap_or_else(|| env::current_dir().unwrap_or_else(|_err| PathBuf::from(".")));
 
     Ok(Cli {
@@ -264,6 +282,7 @@ where
 }
 
 /// Map a `--runtime` value to a [`RuntimeChoice`].
+// TODO(lint/shared-error-types): error type `ParseError` is returned by 2 functions; give each function its own error type and wrap shared causes as variants
 fn parse_runtime(name: &str) -> Result<RuntimeChoice, ParseError> {
     match name {
         "tokio-mt" => Ok(RuntimeChoice::TokioMt),
@@ -271,6 +290,8 @@ fn parse_runtime(name: &str) -> Result<RuntimeChoice, ParseError> {
         "compio" => Ok(RuntimeChoice::Compio),
         "futures-mt" => Ok(RuntimeChoice::FuturesMt),
         "futures-ct" => Ok(RuntimeChoice::FuturesCt),
+        // TODO(lint/no-to-string): owned-string conversion via `other.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         other => Err(ParseError::UnknownRuntime(other.to_owned())),
     }
 }

@@ -6,8 +6,11 @@
 //! The tool's `catch_unwind` around `prettyplease::unparse` must turn
 //! that into a specific warning and leave this file untouched
 //! (post-migration content byte-identical to pre-migration).
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 pub struct MockGenerator;
+// TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
 #[allow(dead_code)]
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 impl std::sync::Arc<MockGenerator> {
     fn as_ref(&self) -> &MockGenerator;
 }
@@ -20,6 +23,7 @@ impl std::sync::Arc<MockGenerator> {
     ),
     ]
 )]
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 mod tests {
     /* pre-migration (rudzio-migrate):
     #[test]
@@ -29,9 +33,11 @@ mod tests {
     */
     #[::rudzio::test]
     async fn trivial() {
+        // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert!(true);
     }
 }
 #[cfg(test)]
 #[::rudzio::main]
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 fn main() {}

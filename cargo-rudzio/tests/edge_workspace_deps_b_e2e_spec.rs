@@ -16,13 +16,16 @@
 
 use std::collections::BTreeSet;
 use std::env;
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
 use std::fs;
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
 use std::path::Path;
 use std::process::{Command, Output};
 
 use cargo_rudzio_test_helpers::ANYHOW_VERSION;
 use cargo_rudzio_test_helpers::{IsolatedCargoSuite, IsolatedCargoTest};
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::Multithread as TokioMultithread;
 
 /// `b`: a type and constructor consumed by dependents, a function that
@@ -289,14 +292,17 @@ struct CargoEnv<'paths> {
 /// Repo root = parent of `cargo-rudzio/`. The fixture's `rudzio`
 /// workspace dependency points here so it builds against the code under
 /// test.
+// TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
 fn rudzio_source_root() -> Option<&'static Path> {
     Path::new(env!("CARGO_MANIFEST_DIR")).parent()
 }
 
 /// Materialise a workspace-root `Cargo.toml` with the given `members`
 /// array (already TOML-serialised) and the shared `[workspace.dependencies]`.
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn write_workspace(root: &Path, members: &str) -> io::Result<()> {
     let rudzio = rudzio_source_root()
+        // TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
         .ok_or_else(|| io::Error::other("cargo-rudzio/tests must live under the workspace root"))?;
     fs::write(
         root.join("Cargo.toml"),
@@ -317,6 +323,7 @@ fn manifest(name: &str, sections: &str) -> String {
 }
 
 /// Write a member crate at repo-relative path `rel` (e.g. `crates/a`).
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn write_member(root: &Path, rel: &str, manifest: &str, lib_rs: &str) -> io::Result<()> {
     let dir = root.join(rel);
     fs::create_dir_all(dir.join("src"))?;
@@ -337,6 +344,7 @@ fn run(cargo: &CargoEnv<'_>, root: &Path, extra: &[&str]) -> anyhow::Result<Outp
         .current_dir(root)
         .env(
             "CARGO",
+            // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
             env::var_os("CARGO").unwrap_or_else(|| "cargo".into()),
         )
         .env("CARGO_HOME", cargo.home)
@@ -357,11 +365,15 @@ fn passed_leaf_names(stdout: &str) -> BTreeSet<String> {
         let Some(rest) = line.strip_prefix("[OK] ") else {
             continue;
         };
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         let name = rest.split_whitespace().next().unwrap_or("");
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         let leaf = name.rsplit("::").next().unwrap_or(name);
         if leaf == "setup" || leaf == "teardown" {
             continue;
         }
+        // TODO(lint/no-to-string): owned-string conversion via `leaf.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         let _inserted: bool = leaves.insert(leaf.to_owned());
     }
     leaves
@@ -379,6 +391,7 @@ fn passed_count(stdout: &str) -> Option<usize> {
             .take_while(char::is_ascii_digit)
             .collect();
         if !digits.is_empty() {
+            // TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
             return digits.parse().ok();
         }
     }
@@ -398,6 +411,8 @@ fn assert_exact_passes(output: &Output, expected: &[&str]) -> anyhow::Result<()>
         output.status.code(),
     );
     let leaves = passed_leaf_names(&stdout);
+    // TODO(lint/no-to-string): owned-string conversion via `(*name).to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     let expected_set: BTreeSet<String> = expected.iter().map(|name| (*name).to_owned()).collect();
     anyhow::ensure!(
         leaves == expected_set,
@@ -422,6 +437,7 @@ mod tests {
         CargoEnv, IsolatedCargoTest, assert_exact_passes, manifest, run, write_member,
         write_workspace,
     };
+    // TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
     use std::fs;
     use tempfile::TempDir;
 

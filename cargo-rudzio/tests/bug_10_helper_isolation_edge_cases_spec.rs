@@ -21,13 +21,16 @@
 //!   collision when the same helper name appears in two binaries
 //!   against different files.
 
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
 use std::fs;
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
 use std::path::{Path, PathBuf};
 
 use cargo_rudzio::generate::{plan_from_manifest, write_runner};
 use cargo_rudzio_test_helpers::CARGO_NET_OFFLINE_ENV;
 use rudzio::common::context::Suite;
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::Multithread as TokioMultithread;
 
 /// Workspace root of the in-tree rudzio package.
@@ -37,6 +40,7 @@ fn rudzio_source_root() -> PathBuf {
 
 /// Workspace `Cargo.toml` + consumer `Cargo.toml` boilerplate.
 /// `test_bins` is the list of `[[test]]` table entries to embed.
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn write_workspace(root: &Path, rudzio_root: &Path, test_bins: &str) -> io::Result<()> {
     fs::write(
         root.join("Cargo.toml"),
@@ -81,6 +85,7 @@ fn write_workspace(root: &Path, rudzio_root: &Path, test_bins: &str) -> io::Resu
 /// Materialise one `[[test]]` binary at `consumer/tests/<name>/mod.rs`
 /// declaring the listed `mod_decls` (each must have a matching helper
 /// file written by the caller).
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn write_test_root(consumer_tests: &Path, name: &str, mod_decls: &str) -> io::Result<()> {
     let dir = consumer_tests.join(name);
     fs::create_dir_all(&dir)?;
@@ -130,6 +135,7 @@ mod tests {
         let plan = plan_from_manifest(&manifest, CARGO_NET_OFFLINE_ENV)?;
         let out_dir = plan.default_output_dir();
         let result = write_runner(&plan, &out_dir);
+        // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
         let Err(err) = result else {
             anyhow::bail!("3-way `common` helper collision must bail; got Ok");
         };
@@ -251,6 +257,7 @@ mod tests {
         // the four into two and tests in one binary would see the
         // other's helpers.
         let result = write_runner(&plan, &out_dir);
+        // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
         let Err(err) = result else {
             // Expected post-fix: write_runner errors loudly because
             // both helper_a and helper_b appear across two distinct

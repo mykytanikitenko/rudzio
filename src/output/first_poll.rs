@@ -33,24 +33,31 @@ pub struct FirstPoll<F> {
     /// The wrapped test-body future; subsequent polls delegate to it.
     inner: F,
     /// `module_path!()` of the test, forwarded into the event.
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     module_path: &'static str,
     /// Display name of the runtime hosting this test.
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     runtime_name: &'static str,
     /// Identifier used by the drawer to correlate lifecycle and pipe
     /// events for this test.
     test_id: TestId,
     /// The test's identifier within its module.
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     test_name: &'static str,
 }
 
 impl<F> FirstPoll<F> {
     #[must_use]
     #[inline]
+    // TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
     pub const fn new(
         inner: F,
         test_id: TestId,
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         module_path: &'static str,
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         test_name: &'static str,
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         runtime_name: &'static str,
     ) -> Self {
         Self {

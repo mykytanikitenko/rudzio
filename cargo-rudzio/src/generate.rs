@@ -1,3 +1,4 @@
+// TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
 #![allow(
     unused_results,
     clippy::needless_pass_by_value,
@@ -6,7 +7,9 @@
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fmt::{Result as FmtResult, Write as _};
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
 use std::fs;
+// TODO(lint/no-std-io): forbidden `use std::io::Result as IoResult;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io::Result as IoResult;
 use std::path::{Path, PathBuf};
 
@@ -17,6 +20,7 @@ use cargo_metadata::{Metadata, MetadataCommand, Package, TargetKind};
 #[cfg(any(test, rudzio_test))]
 use rudzio::common::context::{Suite, Test};
 #[cfg(any(test, rudzio_test))]
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::Multithread;
 use syn::meta::ParseNestedMeta;
 use syn::spanned::Spanned as _;
@@ -185,6 +189,7 @@ impl UnmountedTargetKind {
     /// Render as the cargo manifest section name for error messages.
     #[inline]
     #[must_use]
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     pub const fn label(self) -> &'static str {
         match self {
             Self::Bench => "[[bench]]",
@@ -290,6 +295,7 @@ impl MemberBin {
     /// Construct a `MemberBin` with the given name and absolute source path.
     #[inline]
     #[must_use]
+    // TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
     pub const fn new(name: String, src_path: PathBuf) -> Self {
         Self { name, src_path }
     }
@@ -636,6 +642,7 @@ impl VisitMut for CratePathRewriter<'_> {
                 && second.ident == self.member_lib_ident
             {
                 let tail: Punctuated<syn::PathSegment, syn::Token![::]> =
+                    // TODO(lint/no-implicit-alloc): implicit heap allocation via `i.segments.iter().skip(1).cloned().collect`; use a memory-mapped, reused-buffer, or borrowed alternative
                     i.segments.iter().skip(1).cloned().collect();
                 i.segments = tail;
             }
@@ -645,6 +652,8 @@ impl VisitMut for CratePathRewriter<'_> {
             if let (Some(head), Some(second)) = (i.segments.first(), i.segments.get(1))
                 && head.ident == "crate"
             {
+                // TODO(lint/no-to-string): owned-string conversion via `second.ident.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 let second_ident = second.ident.to_string();
                 if let Some(synth) = self.helpers.get(&second_ident) {
                     let span = second.ident.span();
@@ -785,8 +794,10 @@ impl DevDepSpec {
     /// assignment to populate the rest.
     #[inline]
     #[must_use]
+    // TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
     pub const fn new(name: String) -> Self {
         Self {
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             features: Vec::new(),
             git: None,
             git_ref: None,
@@ -797,6 +808,7 @@ impl DevDepSpec {
             rename: None,
             section: Section::Regular,
             uses_default_features: true,
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             version_req: String::new(),
             workspace_inherited: false,
         }
@@ -833,37 +845,61 @@ impl MemberPlan {
     /// generator (and by tests) after construction.
     #[inline]
     #[must_use]
+    // TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
     pub fn new(package_name: String, manifest_dir: PathBuf) -> Self {
         Self {
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             authors: String::new(),
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             bin_targets: Vec::new(),
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             build_deps: Vec::new(),
             build_rs: None,
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             description: String::new(),
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             dev_deps: Vec::new(),
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             edition: String::new(),
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `BTreeMap::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             features: BTreeMap::new(),
             force_bridge: false,
             has_src_rudzio_suite: false,
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             homepage: String::new(),
             is_proc_macro: false,
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             license: String::new(),
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             license_file: String::new(),
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             links: String::new(),
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             lib_name: package_name.clone(),
             manifest_dir,
             package_name,
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             readme: String::new(),
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             repository: String::new(),
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             rudzio_activated_features: Vec::new(),
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             rust_version: String::new(),
             src_lib_path: None,
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             test_files: Vec::new(),
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             test_entry_files: Vec::new(),
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             version: String::new(),
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             version_major: String::new(),
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             version_minor: String::new(),
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             version_patch: String::new(),
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             version_pre: String::new(),
         }
     }
@@ -909,6 +945,7 @@ impl Plan {
         let mut workspace_hash: u64 = FNV_OFFSET_64;
         for byte in self.workspace_root.as_str().as_bytes() {
             workspace_hash ^= u64::from(*byte);
+            // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
             workspace_hash = workspace_hash.overflowing_mul(FNV_PRIME_64).0;
         }
         // Bug #18: hashing `BUILD_STAMP` into the subdir name ensures
@@ -919,8 +956,10 @@ impl Plan {
         let mut stamp_hash: u64 = FNV_OFFSET_64;
         for byte in BUILD_STAMP.as_bytes() {
             stamp_hash ^= u64::from(*byte);
+            // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
             stamp_hash = stamp_hash.overflowing_mul(FNV_PRIME_64).0;
         }
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{AGGREGATOR_NAME}-{workspace_hash:016x}-{stamp_hash:016x}")`; use a memory-mapped, reused-buffer, or borrowed alternative
         format!("{AGGREGATOR_NAME}-{workspace_hash:016x}-{stamp_hash:016x}")
     }
 
@@ -946,6 +985,7 @@ impl Plan {
     #[inline]
     #[must_use]
     pub fn coverage_crate_names(&self) -> Vec<String> {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `vec![crate_name_to_ident(AGGREGATOR_NAME)]`; use a memory-mapped, reused-buffer, or borrowed alternative
         let mut names = vec![crate_name_to_ident(AGGREGATOR_NAME)];
         for member in &self.members {
             for bin in collect_bridged_bin_targets(member) {
@@ -972,6 +1012,7 @@ impl Plan {
     pub fn coverage_object_name(&self) -> Option<String> {
         self.members
             .first()
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("lib{}", crate_name_to_ident(&member.package_name))`; use a memory-mapped, reused-buffer, or borrowed alternative
             .map(|member| format!("lib{}", crate_name_to_ident(&member.package_name)))
     }
 
@@ -1002,17 +1043,20 @@ impl Plan {
     #[inline]
     #[must_use]
     pub fn coverage_remap_prefixes(&self) -> Vec<(PathBuf, PathBuf)> {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         let mut pairs = Vec::new();
         for member in &self.members {
             if bridge_applies_to(member) {
                 pairs.push((
                     PathBuf::from("members").join(bridge_dir_name(member)),
+                    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                     member.manifest_dir.clone(),
                 ));
             }
             for bin in collect_bridged_bin_targets(member) {
                 pairs.push((
                     PathBuf::from("members").join(bin_bridge_dir_name(member, bin)),
+                    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                     member.manifest_dir.clone(),
                 ));
             }
@@ -1038,10 +1082,12 @@ impl Plan {
     /// usually means the user paired `--exclude` with a too-narrow
     /// `-p` set; surfacing it is friendlier than a silent "0 tests" run.
     #[inline]
+    // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
     pub fn exclude_packages(&mut self, excluded: &[String]) -> Result<()> {
         if excluded.is_empty() {
             return Ok(());
         }
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `excluded.iter().map(String::as_str).collect`; use a memory-mapped, reused-buffer, or borrowed alternative
         let unwanted: BTreeSet<&str> = excluded.iter().map(String::as_str).collect();
         self.members
             .retain(|member| !unwanted.contains(member.package_name.as_str()));
@@ -1058,15 +1104,18 @@ impl Plan {
     /// Construct an empty `Plan` keyed by workspace root, target directory, and rudzio spec.
     #[inline]
     #[must_use]
+    // TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
     pub const fn new(
         workspace_root: Utf8PathBuf,
         target_directory: Utf8PathBuf,
         rudzio_spec: RudzioSpec,
     ) -> Self {
         Self {
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             members: Vec::new(),
             rudzio_spec,
             target_directory,
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `BTreeMap::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             workspace_deps: BTreeMap::new(),
             profile: None,
             workspace_root,
@@ -1090,7 +1139,9 @@ impl Plan {
     /// in `packages` — typically because the user typo'd a name or the
     /// requested package isn't in the rudzio dep graph.
     #[inline]
+    // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
     pub fn restrict_to_packages(&mut self, packages: &[String]) -> Result<()> {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `packages.iter().map(String::as_str).collect`; use a memory-mapped, reused-buffer, or borrowed alternative
         let wanted: BTreeSet<&str> = packages.iter().map(String::as_str).collect();
         self.members
             .retain(|member| wanted.contains(member.package_name.as_str()));
@@ -1108,7 +1159,9 @@ impl Plan {
     ///
     /// Returns an error when no remaining member matches any of `roots`.
     #[inline]
+    // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
     pub fn restrict_to_paths(&mut self, roots: &[PathBuf]) -> Result<()> {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `roots .iter()
         let abs_roots: Vec<PathBuf> = roots
             .iter()
             .map(|root| canonicalize_or_keep(root))
@@ -1118,8 +1171,11 @@ impl Plan {
             member_under_any_root(&abs, &abs_roots)
         });
         if self.members.is_empty() {
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `roots .iter()
             let shown = roots
                 .iter()
+                // TODO(lint/no-to-string): owned-string conversion via `root.display().to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 .map(|root| root.display().to_string())
                 .collect::<Vec<_>>()
                 .join(", ");
@@ -1144,10 +1200,12 @@ impl Plan {
     /// binary survives — typically a typo in the `--test <name>`
     /// argument.
     #[inline]
+    // TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
     pub fn restrict_to_test_binaries(&mut self, wanted: &[String]) -> Result<()> {
         if wanted.is_empty() {
             return Ok(());
         }
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `wanted.iter().map(String::as_str).collect`; use a memory-mapped, reused-buffer, or borrowed alternative
         let wanted_set: BTreeSet<&str> = wanted.iter().map(String::as_str).collect();
         for member in &mut self.members {
             member.test_files.retain(|file| {
@@ -1171,6 +1229,7 @@ impl RudzioSpec {
     /// Construct a `RudzioSpec` from its three required fields.
     #[inline]
     #[must_use]
+    // TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
     pub const fn new(
         location: RudzioLocation,
         features: Vec<String>,
@@ -1195,6 +1254,7 @@ impl WorkspaceDepSpec {
     #[must_use]
     pub const fn empty() -> Self {
         Self {
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             features: Vec::new(),
             git: None,
             git_ref: None,
@@ -1221,6 +1281,7 @@ pub fn member_under_any_root(member_dir: &Path, roots: &[PathBuf]) -> bool {
 
 /// Canonicalize `path`, falling back to the input when the OS call fails.
 fn canonicalize_or_keep(path: &Path) -> PathBuf {
+    // TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
     if let Ok(canonical) = fs::canonicalize(path) {
         return canonical;
     }
@@ -1228,6 +1289,7 @@ fn canonicalize_or_keep(path: &Path) -> PathBuf {
 }
 
 /// Reconcile the workspace's `cargo metadata` output into a `Plan` for the generator.
+// TODO(lint/shared-error-types): error type `Plan` is returned by 4 functions; give each function its own error type and wrap shared causes as variants
 fn build_plan(metadata: &Metadata) -> Result<Plan> {
     let workspace_root_std = metadata.workspace_root.as_std_path();
     let workspace_deps =
@@ -1235,9 +1297,12 @@ fn build_plan(metadata: &Metadata) -> Result<Plan> {
     let profile =
         read_workspace_profiles(workspace_root_std).context("reading workspace root Cargo.toml")?;
 
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut members: Vec<MemberPlan> = Vec::new();
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `BTreeSet::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut runtime_features: BTreeSet<String> = BTreeSet::new();
 
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `metadata.workspace_members.iter().collect`; use a memory-mapped, reused-buffer, or borrowed alternative
     let member_ids: BTreeSet<_> = metadata.workspace_members.iter().collect();
     for pkg in &metadata.packages {
         if !member_ids.contains(&pkg.id) {
@@ -1247,6 +1312,7 @@ fn build_plan(metadata: &Metadata) -> Result<Plan> {
         // `[package.metadata.rudzio] force_bridge = true` bypasses this
         // gate so passthrough consumers of bridged siblings don't have
         // to add a synthetic rudzio dev-dep just to be eligible.
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `pkg .dependencies
         let rudzio_deps: Vec<_> = pkg
             .dependencies
             .iter()
@@ -1254,6 +1320,7 @@ fn build_plan(metadata: &Metadata) -> Result<Plan> {
             .collect();
         let force_bridge =
             load_rudzio_force_bridge(pkg.manifest_path.as_std_path()).with_context(|| {
+                // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "loading `[package.metadata.rudzio].force_bridge` from {}",
                 format!(
                     "loading `[package.metadata.rudzio].force_bridge` from {}",
                     pkg.manifest_path.as_std_path().display()
@@ -1265,6 +1332,7 @@ fn build_plan(metadata: &Metadata) -> Result<Plan> {
         for rdep in &rudzio_deps {
             for feat in &rdep.features {
                 if feat.starts_with("runtime-") {
+                    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                     let _newly_inserted: bool = runtime_features.insert(feat.clone());
                 }
             }
@@ -1292,7 +1360,9 @@ fn build_plan(metadata: &Metadata) -> Result<Plan> {
     let rudzio_spec = inject_required_features(initial_spec, &runtime_features);
 
     Ok(Plan {
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         workspace_root: metadata.workspace_root.clone(),
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         target_directory: metadata.target_directory.clone(),
         members,
         rudzio_spec,
@@ -1315,14 +1385,17 @@ fn build_plan(metadata: &Metadata) -> Result<Plan> {
 /// missing file). Read failures on the manifest path itself are
 /// non-fatal: a path-dep pointing at a missing dir is skipped so
 /// the outer plan still builds.
+// TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
 fn extend_with_transitive_path_dep_members(
     members: &mut Vec<MemberPlan>,
     runtime_features: &mut BTreeSet<String>,
 ) -> Result<()> {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `members .iter()
     let mut visited: BTreeSet<PathBuf> = members
         .iter()
         .map(|member| canonicalize_or_keep(member.manifest_dir.as_path()))
         .collect();
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `members .iter()
     let mut frontier: VecDeque<PathBuf> = members
         .iter()
         .flat_map(|member| member.dev_deps.iter())
@@ -1334,6 +1407,7 @@ fn extend_with_transitive_path_dep_members(
         .filter(|path| !visited.contains(path))
         .collect();
     while let Some(path_dep_dir) = frontier.pop_front() {
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         if !visited.insert(path_dep_dir.clone()) {
             continue;
         }
@@ -1381,12 +1455,14 @@ fn extend_with_transitive_path_dep_members(
             if pkg.name == RUDZIO_DEP {
                 continue;
             }
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `pkg .dependencies
             let rudzio_deps: Vec<_> = pkg
                 .dependencies
                 .iter()
                 .filter(|dep| dep.name == RUDZIO_DEP)
                 .collect();
             let force_bridge = load_rudzio_force_bridge(&pkg_manifest).with_context(|| {
+                // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "loading `[package.metadata.rudzio].force_bridge` from {}",
                 format!(
                     "loading `[package.metadata.rudzio].force_bridge` from {}",
                     pkg_manifest.display()
@@ -1398,6 +1474,7 @@ fn extend_with_transitive_path_dep_members(
             for rdep in &rudzio_deps {
                 for feat in &rdep.features {
                     if feat.starts_with("runtime-") {
+                        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                         let _newly_inserted: bool = runtime_features.insert(feat.clone());
                     }
                 }
@@ -1423,6 +1500,7 @@ fn extend_with_transitive_path_dep_members(
 /// Collect every `[[bin]]` target in `pkg` into the `MemberBin` shape
 /// the bridge codegen consumes (name + absolute src path).
 fn collect_bin_targets(pkg: &Package) -> Vec<MemberBin> {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `pkg.targets .iter()
     pkg.targets
         .iter()
         .filter(|target| {
@@ -1433,6 +1511,7 @@ fn collect_bin_targets(pkg: &Package) -> Vec<MemberBin> {
         })
         .map(|target| {
             MemberBin::new(
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 target.name.clone(),
                 target.src_path.as_std_path().to_path_buf(),
             )
@@ -1473,6 +1552,7 @@ fn locate_src_lib_path(pkg: &Package) -> Option<PathBuf> {
 /// reports `renamed_lib` verbatim). Falls back to the package name for
 /// bin-only members, which have no lib target.
 fn locate_lib_name(pkg: &Package) -> String {
+    // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
     pkg.targets
         .iter()
         .find(|target| {
@@ -1481,6 +1561,8 @@ fn locate_lib_name(pkg: &Package) -> String {
                 .iter()
                 .any(|kind| matches!(kind, TargetKind::Lib))
         })
+        // TODO(lint/no-to-string): owned-string conversion via `pkg.name.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         .map_or_else(|| pkg.name.to_string(), |target| target.name.clone())
 }
 
@@ -1513,8 +1595,10 @@ fn locate_build_rs(pkg: &Package, manifest_dir: &Path) -> Option<PathBuf> {
 /// Project `pkg.features` into the owned `BTreeMap` shape the bridge
 /// `[features]` mirror expects.
 fn collect_features_map(pkg: &Package) -> BTreeMap<String, Vec<String>> {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `pkg.features .iter()
     pkg.features
         .iter()
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         .map(|(name, deps)| (name.clone(), deps.clone()))
         .collect()
 }
@@ -1523,16 +1607,34 @@ fn collect_features_map(pkg: &Package) -> BTreeMap<String, Vec<String>> {
 fn collect_package_metadata_fields(pkg: &Package) -> Result<PackageMetadataFields> {
     Ok(PackageMetadataFields {
         authors: pkg.authors.join(":"),
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         description: pkg.description.clone().unwrap_or_default(),
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         homepage: pkg.homepage.clone().unwrap_or_default(),
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         license: pkg.license.clone().unwrap_or_default(),
+        // TODO(lint/no-to-string): owned-string conversion via `pkg.license_file.clone().unwrap_or_default().to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         license_file: pkg.license_file.clone().unwrap_or_default().to_string(),
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         links: pkg.links.clone().unwrap_or_default(),
+        // TODO(lint/no-to-string): owned-string conversion via `pkg.readme.clone().unwrap_or_default().to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         readme: pkg.readme.clone().unwrap_or_default().to_string(),
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         repository: pkg.repository.clone().unwrap_or_default(),
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         rust_version: pkg
             .rust_version
             .as_ref()
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             .map_or_else(String::new, ToString::to_string),
     })
 }
@@ -1541,10 +1643,20 @@ fn collect_package_metadata_fields(pkg: &Package) -> Result<PackageMetadataField
 /// version-string bundle.
 fn collect_package_version_fields(pkg: &Package) -> PackageVersionFields {
     PackageVersionFields {
+        // TODO(lint/no-to-string): owned-string conversion via `pkg.version.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         version: pkg.version.to_string(),
+        // TODO(lint/no-to-string): owned-string conversion via `pkg.version.major.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         version_major: pkg.version.major.to_string(),
+        // TODO(lint/no-to-string): owned-string conversion via `pkg.version.minor.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         version_minor: pkg.version.minor.to_string(),
+        // TODO(lint/no-to-string): owned-string conversion via `pkg.version.patch.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         version_patch: pkg.version.patch.to_string(),
+        // TODO(lint/no-to-string): owned-string conversion via `pkg.version.pre.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         version_pre: pkg.version.pre.to_string(),
     }
 }
@@ -1554,18 +1666,21 @@ fn collect_package_version_fields(pkg: &Package) -> PackageVersionFields {
 /// failures name the offending crate. Kept as a single call site so
 /// [`build_member_plan`] stays under its line budget while both the shim
 /// entry files and the test files reach the plan (Bug #10).
+// TODO(lint/shared-error-types): error type `(Vec<PathBuf>, Vec<PathBuf>)` is returned by 2 functions; give each function its own error type and wrap shared causes as variants
 fn discover_member_test_surface(
     pkg: &Package,
     manifest_dir: &Path,
 ) -> Result<(Vec<PathBuf>, Vec<PathBuf>)> {
     let exclude_list =
         load_rudzio_exclude_list(pkg.manifest_path.as_std_path()).with_context(|| {
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "loading `[package.metadata.rudzio].exclude` from {}",
             format!(
                 "loading `[package.metadata.rudzio].exclude` from {}",
                 pkg.manifest_path.as_std_path().display()
             )
         })?;
     discover_test_files(pkg, manifest_dir, &exclude_list)
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("discovering test files for `{}`", pkg.name)`; use a memory-mapped, reused-buffer, or borrowed alternative
         .with_context(|| format!("discovering test files for `{}`", pkg.name))
 }
 
@@ -1578,6 +1693,7 @@ fn discover_member_test_surface(
 /// would indicate a malformed `cargo metadata` payload — defensive
 /// rather than load-bearing).
 fn build_member_plan(pkg: &Package) -> Result<Option<MemberPlan>> {
+    // TODO(lint/let-else-fallback): let-else diverts to `return Ok(..)` — the missing/error case is silently converted to success; propagate instead (`?`, `return Err(..)`, `bail!`) or use `ok_or(..)?`
     let Some(manifest_parent) = pkg.manifest_path.parent() else {
         return Ok(None);
     };
@@ -1590,9 +1706,12 @@ fn build_member_plan(pkg: &Package) -> Result<Option<MemberPlan>> {
     let is_proc_macro = detect_proc_macro_lib(pkg);
     let src_lib_path = locate_src_lib_path(pkg);
     let lib_name = locate_lib_name(pkg);
+    // TODO(lint/no-to-string): owned-string conversion via `pkg.edition.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     let edition = pkg.edition.to_string();
 
     let dev_deps = read_dev_deps(pkg.manifest_path.as_std_path()).with_context(|| {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "reading dev-deps from {}",
         format!(
             "reading dev-deps from {}",
             pkg.manifest_path.as_std_path().display()
@@ -1600,6 +1719,7 @@ fn build_member_plan(pkg: &Package) -> Result<Option<MemberPlan>> {
     })?;
 
     let build_deps = read_build_deps(pkg.manifest_path.as_std_path()).with_context(|| {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "reading build-deps from {}",
         format!(
             "reading build-deps from {}",
             pkg.manifest_path.as_std_path().display()
@@ -1615,6 +1735,7 @@ fn build_member_plan(pkg: &Package) -> Result<Option<MemberPlan>> {
 
     let rudzio_activated_features = load_rudzio_activated_features(pkg.manifest_path.as_std_path())
         .with_context(|| {
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "loading `[package.metadata.rudzio].features` from {}",
             format!(
                 "loading `[package.metadata.rudzio].features` from {}",
                 pkg.manifest_path.as_std_path().display()
@@ -1623,6 +1744,7 @@ fn build_member_plan(pkg: &Package) -> Result<Option<MemberPlan>> {
 
     let force_bridge =
         load_rudzio_force_bridge(pkg.manifest_path.as_std_path()).with_context(|| {
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "loading `[package.metadata.rudzio].force_bridge` from {}",
             format!(
                 "loading `[package.metadata.rudzio].force_bridge` from {}",
                 pkg.manifest_path.as_std_path().display()
@@ -1673,6 +1795,8 @@ fn build_member_plan(pkg: &Package) -> Result<Option<MemberPlan>> {
         license_file,
         links,
         manifest_dir: manifest_dir_std,
+        // TODO(lint/no-to-string): owned-string conversion via `pkg.name.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         package_name: pkg.name.to_string(),
         lib_name,
         readme,
@@ -1706,15 +1830,18 @@ fn build_member_plan(pkg: &Package) -> Result<Option<MemberPlan>> {
 /// unreadable the aggregator build will surface its own error).
 #[inline]
 #[must_use]
+// TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 pub fn detect_src_rudzio_suite(src_root: &Path) -> bool {
     if !src_root.is_dir() {
         return false;
     }
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `vec![src_root.to_path_buf()]`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut stack: Vec<PathBuf> = vec![src_root.to_path_buf()];
     while let Some(dir) = stack.pop() {
         let Ok(entries) = fs::read_dir(&dir) else {
             continue;
         };
+        // TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
         for entry in entries.flatten() {
             let Ok(file_type) = entry.file_type() else {
                 continue;
@@ -1760,24 +1887,32 @@ pub fn detect_src_rudzio_suite(src_root: &Path) -> bool {
 /// missing cfg-test warning is not the most useful signal.
 #[inline]
 #[must_use]
+// TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 pub fn scan_unbroadened_cfg_test_mods(member: &MemberPlan) -> Vec<String> {
     let Some(lib) = member.src_lib_path.as_deref() else {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         return Vec::new();
     };
     let Some(src_root) = lib.parent() else {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         return Vec::new();
     };
     if !src_root.is_dir() {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         return Vec::new();
     }
 
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut out: Vec<String> = Vec::new();
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut files: Vec<PathBuf> = Vec::new();
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `vec![src_root.to_path_buf()]`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut stack: Vec<PathBuf> = vec![src_root.to_path_buf()];
     while let Some(dir) = stack.pop() {
         let Ok(entries) = fs::read_dir(&dir) else {
             continue;
         };
+        // TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
         for entry in entries.flatten() {
             let Ok(file_type) = entry.file_type() else {
                 continue;
@@ -1889,6 +2024,7 @@ fn scan_items_for_unbroadened_cfg_test_mods(
         } else {
             load_out_of_line_mod_items(mod_item, path)
         };
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         let effective_body: Option<&[syn::Item]> = inline_children
             .map(Vec::as_slice)
             .or(out_of_line_body.as_deref());
@@ -1917,10 +2053,12 @@ fn scan_items_for_unbroadened_cfg_test_mods(
                 // Cite the cfg attribute's line where present, otherwise
                 // the `mod` keyword. The cfg attr is the actionable
                 // pointer when the user broadens / silences.
+                // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
                 let line = test_cfg_state.as_ref().map_or_else(
                     || mod_item.mod_token.span.start().line,
                     |state| state.attr.span().start().line,
                 );
+                // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "{file}:{line}: `#[cfg(test)] mod {name}` contains \
                 out.push(format!(
                     "{file}:{line}: `#[cfg(test)] mod {name}` contains \
                      test functions but isn't broadened for rudzio. \
@@ -1966,6 +2104,7 @@ fn find_test_cfg_attr_state(attrs: &[syn::Attribute]) -> Option<TestCfgState<'_>
         }
         let mut bare_test = false;
         let mut has_rudzio_test = false;
+        // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
         let _walk_top: syn::Result<()> = attr.parse_nested_meta(|meta| {
             walk_cfg_meta(&meta, false, &mut bare_test, &mut has_rudzio_test);
             Ok(())
@@ -2005,6 +2144,7 @@ fn mod_body_has_only_rudzio_test_fns(body: &[syn::Item]) -> bool {
         let syn::Item::Fn(fn_item) = item else {
             return true;
         };
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `fn_item .attrs
         let test_attrs: Vec<&syn::Attribute> = fn_item
             .attrs
             .iter()
@@ -2034,6 +2174,7 @@ fn mod_body_has_only_rudzio_test_fns(body: &[syn::Item]) -> bool {
 /// `#[path = "..."]` attributes are NOT honoured here -- they're
 /// rare in user code and the migration-warning surface is
 /// best-effort guidance; missing one isn't a correctness issue.
+// TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 fn load_out_of_line_mod_items(
     mod_item: &syn::ItemMod,
     current_file: &Path,
@@ -2042,7 +2183,10 @@ fn load_out_of_line_mod_items(
         return None;
     }
     let parent = current_file.parent()?;
+    // TODO(lint/no-to-string): owned-string conversion via `mod_item.ident.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     let name = mod_item.ident.to_string();
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{name}.rs")`; use a memory-mapped, reused-buffer, or borrowed alternative
     let flat = parent.join(format!("{name}.rs"));
     let nested = parent.join(&name).join("mod.rs");
     let body_path = if flat.is_file() {
@@ -2085,6 +2229,7 @@ fn walk_cfg_meta(
         return;
     }
     let entering_not = meta.path.is_ident("not");
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     let _walk_inner: syn::Result<()> = meta.parse_nested_meta(|inner| {
         walk_cfg_meta(
             &inner,
@@ -2143,6 +2288,7 @@ fn is_test_marker_attr(attr: &syn::Attribute) -> bool {
 #[inline]
 #[must_use]
 pub fn scan_unbroadened_cfg_test_mods_in_plan(plan: &Plan) -> Vec<String> {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut out: Vec<String> = Vec::new();
     for member in &plan.members {
         out.extend(scan_unbroadened_cfg_test_mods(member));
@@ -2162,6 +2308,7 @@ pub fn scan_unbroadened_cfg_test_mods_in_plan(plan: &Plan) -> Vec<String> {
 #[inline]
 #[must_use]
 pub fn scan_proc_macro_members_in_plan(plan: &Plan) -> Vec<String> {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut out: Vec<String> = Vec::new();
     for member in &plan.members {
         if !member.is_proc_macro {
@@ -2174,6 +2321,7 @@ pub fn scan_proc_macro_members_in_plan(plan: &Plan) -> Vec<String> {
         if !member.has_src_rudzio_suite && member.bin_targets.is_empty() && !member.force_bridge {
             continue;
         }
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "skipping proc-macro member `{name}` from rudzio aggregation: v2 bridges \
         out.push(format!(
             "skipping proc-macro member `{name}` from rudzio aggregation: v2 bridges \
              cannot wrap proc-macro crates (cargo restricts proc-macro deps to \
@@ -2197,11 +2345,16 @@ fn inject_required_features(
     mut spec: RudzioSpec,
     runtime_features: &BTreeSet<String>,
 ) -> RudzioSpec {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `spec.features.into_iter().collect`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut feats: BTreeSet<String> = spec.features.into_iter().collect();
+    // TODO(lint/no-to-string): owned-string conversion via `"common".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     let _common_inserted: bool = feats.insert("common".to_owned());
     for feat in runtime_features {
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         let _runtime_inserted: bool = feats.insert(feat.clone());
     }
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `feats.into_iter().collect`; use a memory-mapped, reused-buffer, or borrowed alternative
     spec.features = feats.into_iter().collect();
     spec
 }
@@ -2252,6 +2405,7 @@ pub fn collect_rudzio_spec(
         // chance to compile inside rudzio's own repo.
         return Ok(RudzioSpec {
             location: RudzioLocation::Path(workspace_root.to_path_buf()),
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             features: Vec::new(),
             uses_default_features: true,
         });
@@ -2277,17 +2431,21 @@ pub fn collect_rudzio_spec(
     // Pick location. Path > git > version. (Path beats version because
     // it pins to a specific local checkout; git beats version because
     // it pins to a specific revision.)
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     let location = if let Some(path_buf) = path_holder.and_then(|entry| entry.path.clone()) {
         // Canonicalize so `.` / `..` segments inherited from member
         // manifests like `path = "."` don't leak into the aggregator's
         // emitted spec (cosmetic — cargo accepts both, but matching the
         // workspace_root form keeps regenerated output stable).
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         let normalized = fs::canonicalize(&path_buf).unwrap_or(path_buf);
         RudzioLocation::Path(normalized)
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     } else if let Some(url) = git_holder.and_then(|entry| entry.git.clone()) {
         // For the git ref, take the first non-None ref encountered (git
         // declarations without `rev`/`branch`/`tag` mean "default branch",
         // which we encode as None — cargo treats absence the same way).
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         let reference = resolved.iter().find_map(|entry| entry.git_ref.clone());
         RudzioLocation::Git { url, reference }
     } else {
@@ -2299,20 +2457,25 @@ pub fn collect_rudzio_spec(
         // first wins for the spec we emit).
         let req = resolved
             .iter()
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             .find_map(|entry| entry.version_req.clone())
+            // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
             .ok_or_else(|| {
                 anyhow!(
                     "rudzio is declared by workspace members but none of the declarations carry `path`, `git`, or `version` \u{2014} aggregator can't reference rudzio"
                 )
             })?;
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         let registry = resolved.iter().find_map(|entry| entry.registry.clone());
         RudzioLocation::Version { req, registry }
     };
 
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `BTreeSet::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut features: BTreeSet<String> = BTreeSet::new();
     let mut uses_default_features = true;
     for resolved_entry in &resolved {
         for feat in &resolved_entry.features {
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             let _feature_inserted: bool = features.insert(feat.clone());
         }
         uses_default_features &= resolved_entry.uses_default_features;
@@ -2320,6 +2483,7 @@ pub fn collect_rudzio_spec(
 
     Ok(RudzioSpec {
         location,
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `features.into_iter().collect`; use a memory-mapped, reused-buffer, or borrowed alternative
         features: features.into_iter().collect(),
         uses_default_features,
     })
@@ -2330,6 +2494,7 @@ fn resolve_rudzio_declarations(
     members: &[MemberPlan],
     workspace_deps: &BTreeMap<String, WorkspaceDepSpec>,
 ) -> Result<Vec<ResolvedRudzio>> {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut resolved: Vec<ResolvedRudzio> = Vec::new();
     for member in members {
         for dep in &member.dev_deps {
@@ -2340,25 +2505,33 @@ fn resolve_rudzio_declarations(
                 continue;
             }
             if dep.workspace_inherited {
+                // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
                 let ws = workspace_deps.get(RUDZIO_DEP).ok_or_else(|| {
                     anyhow!(
                         "member `{}` declares `rudzio = {{ workspace = true }}` but the workspace root has no `[workspace.dependencies.rudzio]` entry",
                         member.package_name
                     )
                 })?;
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 let mut feats: Vec<String> = ws.features.clone();
                 feats.extend(dep.features.iter().cloned());
                 // Member-level `registry = "<name>"` wins over the
                 // workspace entry's (member overrides workspace, same
                 // as cargo's own merge rules for features /
                 // default-features). Either side may be `None`.
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 let registry = dep.registry.clone().or_else(|| ws.registry.clone());
                 resolved.push(ResolvedRudzio {
+                    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                     member: member.package_name.clone(),
+                    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                     path: ws.path.clone(),
+                    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                     git: ws.git.clone(),
+                    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                     git_ref: ws.git_ref.clone(),
                     registry,
+                    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                     version_req: ws.version_req.clone(),
                     features: feats,
                     uses_default_features: dep.uses_default_features && ws.uses_default_features,
@@ -2367,15 +2540,22 @@ fn resolve_rudzio_declarations(
                 let version_req = if dep.version_req.is_empty() {
                     None
                 } else {
+                    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                     Some(dep.version_req.clone())
                 };
                 resolved.push(ResolvedRudzio {
+                    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                     member: member.package_name.clone(),
+                    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                     path: dep.path.clone(),
+                    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                     git: dep.git.clone(),
+                    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                     git_ref: dep.git_ref.clone(),
+                    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                     registry: dep.registry.clone(),
                     version_req,
+                    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                     features: dep.features.clone(),
                     uses_default_features: dep.uses_default_features,
                 });
@@ -2391,6 +2571,7 @@ fn resolve_rudzio_declarations(
 #[inline]
 #[must_use]
 fn aggregator_rudzio_inline_table(plan: &Plan) -> InlineTable {
+    // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
     plan.members
         .iter()
         .find(|member| member.package_name == RUDZIO_DEP && bridge_applies_to(member))
@@ -2420,6 +2601,7 @@ pub fn build_rudzio_bridge_inline_table(
     let mut tbl = InlineTable::new();
     tbl.insert(
         "path",
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "./members/{}",
         Value::String(Formatted::new(format!(
             "./members/{}",
             bridge_dir_name(rudzio_member)
@@ -2432,6 +2614,7 @@ pub fn build_rudzio_bridge_inline_table(
     if !spec.features.is_empty() {
         let mut feats = Array::new();
         for feat in &spec.features {
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             feats.push(Value::String(Formatted::new(feat.clone())));
         }
         tbl.insert("features", Value::Array(feats));
@@ -2459,23 +2642,30 @@ pub fn build_rudzio_inline_table(spec: &RudzioSpec) -> InlineTable {
             );
         }
         RudzioLocation::Git { url, reference } => {
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             tbl.insert("git", Value::String(Formatted::new(url.clone())));
             match reference {
                 Some(GitRef::Rev(rev)) => {
+                    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                     tbl.insert("rev", Value::String(Formatted::new(rev.clone())));
                 }
                 Some(GitRef::Branch(branch)) => {
+                    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                     tbl.insert("branch", Value::String(Formatted::new(branch.clone())));
                 }
                 Some(GitRef::Tag(tag)) => {
+                    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                     tbl.insert("tag", Value::String(Formatted::new(tag.clone())));
                 }
+                // TODO(lint/hand-written-fallback): hand-rolled `None` fallback silently substitutes a value where the missing case must propagate as a typed error (return `Err`, `bail!`, or use `?`)
                 None => {}
             }
         }
         RudzioLocation::Version { req, registry } => {
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             tbl.insert("version", Value::String(Formatted::new(req.clone())));
             if let Some(name) = registry {
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 tbl.insert("registry", Value::String(Formatted::new(name.clone())));
             }
         }
@@ -2483,6 +2673,7 @@ pub fn build_rudzio_inline_table(spec: &RudzioSpec) -> InlineTable {
     if !spec.features.is_empty() {
         let mut feats = Array::new();
         for feat in &spec.features {
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             feats.push(Value::String(Formatted::new(feat.clone())));
         }
         tbl.insert("features", Value::Array(feats));
@@ -2507,6 +2698,7 @@ pub fn build_rudzio_inline_table(spec: &RudzioSpec) -> InlineTable {
 /// `[package.metadata.rudzio].exclude` in the member's Cargo.toml) are
 /// filtered out — useful for trybuild-driven tests whose manifest-dir-
 /// relative paths would break when `#[path]`-included into the aggregator.
+// TODO(lint/shared-error-types): error type `(Vec<PathBuf>, Vec<PathBuf>)` is returned by 2 functions; give each function its own error type and wrap shared causes as variants
 fn discover_test_files(
     pkg: &Package,
     manifest_dir: &Path,
@@ -2520,6 +2712,7 @@ fn discover_test_files(
     // stay reachable for helper discovery: the `tests/main.rs` shim is
     // the crate root that declares `mod harness;` for its sibling test
     // files, but is itself excluded from `test_files` (Bug #10).
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `pkg .targets
     let entry_files: Vec<PathBuf> = pkg
         .targets
         .iter()
@@ -2537,6 +2730,7 @@ fn discover_test_files(
     // `autotests = false` and declare a single `[[test]] path = "tests/main.rs"`,
     // so the explicit list collapses to empty here and we fall through to
     // directory scanning.
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `entry_files .iter()
     let explicit: Vec<PathBuf> = entry_files
         .iter()
         .filter(|path_buf| *path_buf != &main_shim)
@@ -2545,11 +2739,15 @@ fn discover_test_files(
 
     let mut files: Vec<PathBuf> = if explicit.is_empty() {
         if !tests_dir.is_dir() {
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             return Ok((Vec::new(), entry_files));
         }
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         let mut out: Vec<PathBuf> = Vec::new();
         for raw_entry in
-            fs::read_dir(&tests_dir).with_context(|| format!("reading {}", tests_dir.display()))?
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("reading {}", tests_dir.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
+            fs::read_dir(&tests_dir)
+                .with_context(|| format!("reading {}", tests_dir.display()))?
         {
             let entry = raw_entry?;
             let path = entry.path();
@@ -2586,26 +2784,38 @@ fn discover_test_files(
 /// at aggregator-generation time rather than silently ignored.
 fn load_rudzio_exclude_list(manifest_path: &Path) -> Result<Vec<PathBuf>> {
     let text = fs::read_to_string(manifest_path)
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("reading {}", manifest_path.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
         .with_context(|| format!("reading {}", manifest_path.display()))?;
     let doc: DocumentMut = text
         .parse()
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("parsing {}", manifest_path.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
         .with_context(|| format!("parsing {}", manifest_path.display()))?;
     let manifest_dir = manifest_path
         .parent()
+        // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
         .ok_or_else(|| anyhow!("manifest path has no parent"))?;
 
+    // TODO(lint/let-else-fallback): let-else diverts to `return Ok(..)` — the missing/error case is silently converted to success; propagate instead (`?`, `return Err(..)`, `bail!`) or use `ok_or(..)?`
     let Some(package) = doc.get("package").and_then(Item::as_table) else {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         return Ok(Vec::new());
     };
+    // TODO(lint/let-else-fallback): let-else diverts to `return Ok(..)` — the missing/error case is silently converted to success; propagate instead (`?`, `return Err(..)`, `bail!`) or use `ok_or(..)?`
     let Some(metadata) = package.get("metadata").and_then(Item::as_table) else {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         return Ok(Vec::new());
     };
+    // TODO(lint/let-else-fallback): let-else diverts to `return Ok(..)` — the missing/error case is silently converted to success; propagate instead (`?`, `return Err(..)`, `bail!`) or use `ok_or(..)?`
     let Some(rudzio_meta) = metadata.get("rudzio").and_then(Item::as_table) else {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         return Ok(Vec::new());
     };
+    // TODO(lint/let-else-fallback): let-else diverts to `return Ok(..)` — the missing/error case is silently converted to success; propagate instead (`?`, `return Err(..)`, `bail!`) or use `ok_or(..)?`
     let Some(exclude_item) = rudzio_meta.get("exclude") else {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         return Ok(Vec::new());
     };
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     let array = exclude_item.as_array().ok_or_else(|| {
         anyhow!(
             "`[package.metadata.rudzio].exclude` in {} must be an array of strings",
@@ -2613,8 +2823,10 @@ fn load_rudzio_exclude_list(manifest_path: &Path) -> Result<Vec<PathBuf>> {
         )
     })?;
 
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::with_capacity(array.len())`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut out: Vec<PathBuf> = Vec::with_capacity(array.len());
     for entry in array {
+        // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
         let path_str = entry.as_str().ok_or_else(|| {
             anyhow!(
                 "`[package.metadata.rudzio].exclude` in {} must contain only strings",
@@ -2640,25 +2852,37 @@ fn load_rudzio_exclude_list(manifest_path: &Path) -> Result<Vec<PathBuf>> {
 /// `[package.metadata.rudzio].features` value is present but not an
 /// array of strings.
 #[inline]
+// TODO(lint/shared-error-types): error type `Vec<String>` is returned by 5 functions; give each function its own error type and wrap shared causes as variants
 pub fn load_rudzio_activated_features(manifest_path: &Path) -> Result<Vec<String>> {
     let text = fs::read_to_string(manifest_path)
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("reading {}", manifest_path.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
         .with_context(|| format!("reading {}", manifest_path.display()))?;
     let doc: DocumentMut = text
         .parse()
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("parsing {}", manifest_path.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
         .with_context(|| format!("parsing {}", manifest_path.display()))?;
 
+    // TODO(lint/let-else-fallback): let-else diverts to `return Ok(..)` — the missing/error case is silently converted to success; propagate instead (`?`, `return Err(..)`, `bail!`) or use `ok_or(..)?`
     let Some(package) = doc.get("package").and_then(Item::as_table) else {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         return Ok(Vec::new());
     };
+    // TODO(lint/let-else-fallback): let-else diverts to `return Ok(..)` — the missing/error case is silently converted to success; propagate instead (`?`, `return Err(..)`, `bail!`) or use `ok_or(..)?`
     let Some(metadata) = package.get("metadata").and_then(Item::as_table) else {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         return Ok(Vec::new());
     };
+    // TODO(lint/let-else-fallback): let-else diverts to `return Ok(..)` — the missing/error case is silently converted to success; propagate instead (`?`, `return Err(..)`, `bail!`) or use `ok_or(..)?`
     let Some(rudzio_meta) = metadata.get("rudzio").and_then(Item::as_table) else {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         return Ok(Vec::new());
     };
+    // TODO(lint/let-else-fallback): let-else diverts to `return Ok(..)` — the missing/error case is silently converted to success; propagate instead (`?`, `return Err(..)`, `bail!`) or use `ok_or(..)?`
     let Some(features_item) = rudzio_meta.get("features") else {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         return Ok(Vec::new());
     };
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     let array = features_item.as_array().ok_or_else(|| {
         anyhow!(
             "`[package.metadata.rudzio].features` in {} must be an array of strings",
@@ -2666,14 +2890,18 @@ pub fn load_rudzio_activated_features(manifest_path: &Path) -> Result<Vec<String
         )
     })?;
 
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::with_capacity(array.len())`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut out: Vec<String> = Vec::with_capacity(array.len());
     for entry in array {
+        // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
         let feature_str = entry.as_str().ok_or_else(|| {
             anyhow!(
                 "`[package.metadata.rudzio].features` in {} must contain only strings",
                 manifest_path.display()
             )
         })?;
+        // TODO(lint/no-to-string): owned-string conversion via `feature_str.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         out.push(feature_str.to_owned());
     }
     Ok(out)
@@ -2701,28 +2929,36 @@ pub fn load_rudzio_activated_features(manifest_path: &Path) -> Result<Vec<String
 /// `[package.metadata.rudzio].force_bridge` value is present but not a
 /// bool.
 #[inline]
+// TODO(lint/shared-error-types): error type `bool` is returned by 7 functions; give each function its own error type and wrap shared causes as variants
 pub fn load_rudzio_force_bridge(manifest_path: &Path) -> Result<bool> {
     let text = fs::read_to_string(manifest_path)
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("reading {}", manifest_path.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
         .with_context(|| format!("reading {}", manifest_path.display()))?;
     let doc: DocumentMut = text
         .parse()
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("parsing {}", manifest_path.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
         .with_context(|| format!("parsing {}", manifest_path.display()))?;
 
+    // TODO(lint/let-else-fallback): let-else diverts to `return Ok(..)` — the missing/error case is silently converted to success; propagate instead (`?`, `return Err(..)`, `bail!`) or use `ok_or(..)?`
     let Some(package) = doc.get("package").and_then(Item::as_table) else {
         return Ok(false);
     };
+    // TODO(lint/let-else-fallback): let-else diverts to `return Ok(..)` — the missing/error case is silently converted to success; propagate instead (`?`, `return Err(..)`, `bail!`) or use `ok_or(..)?`
     let Some(metadata) = package.get("metadata").and_then(Item::as_table) else {
         return Ok(false);
     };
+    // TODO(lint/let-else-fallback): let-else diverts to `return Ok(..)` — the missing/error case is silently converted to success; propagate instead (`?`, `return Err(..)`, `bail!`) or use `ok_or(..)?`
     let Some(rudzio_meta) = metadata.get("rudzio").and_then(Item::as_table) else {
         return Ok(false);
     };
+    // TODO(lint/let-else-fallback): let-else diverts to `return Ok(..)` — the missing/error case is silently converted to success; propagate instead (`?`, `return Err(..)`, `bail!`) or use `ok_or(..)?`
     let Some(force_item) = rudzio_meta.get("force_bridge") else {
         return Ok(false);
     };
     force_item
         .as_value()
         .and_then(Value::as_bool)
+        // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
         .ok_or_else(|| {
             anyhow!(
                 "`[package.metadata.rudzio].force_bridge` in {} must be a bool",
@@ -2735,25 +2971,33 @@ pub fn load_rudzio_force_bridge(manifest_path: &Path) -> Result<bool> {
 fn read_workspace_deps(workspace_root: &Path) -> Result<BTreeMap<String, WorkspaceDepSpec>> {
     let manifest_path = workspace_root.join("Cargo.toml");
     let text = fs::read_to_string(&manifest_path)
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("reading {}", manifest_path.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
         .with_context(|| format!("reading {}", manifest_path.display()))?;
     let doc: DocumentMut = text
         .parse()
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("parsing {}", manifest_path.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
         .with_context(|| format!("parsing {}", manifest_path.display()))?;
 
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `BTreeMap::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut out: BTreeMap<String, WorkspaceDepSpec> = BTreeMap::new();
+    // TODO(lint/let-else-fallback): let-else diverts to `return Ok(..)` — the missing/error case is silently converted to success; propagate instead (`?`, `return Err(..)`, `bail!`) or use `ok_or(..)?`
     let Some(ws) = doc.get("workspace").and_then(Item::as_table) else {
         return Ok(out);
     };
+    // TODO(lint/let-else-fallback): let-else diverts to `return Ok(..)` — the missing/error case is silently converted to success; propagate instead (`?`, `return Err(..)`, `bail!`) or use `ok_or(..)?`
     let Some(deps) = ws.get("dependencies").and_then(Item::as_table) else {
         return Ok(out);
     };
     for (name, item) in deps {
         let spec = extract_workspace_dep_spec(item, workspace_root, name).with_context(|| {
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "parsing [workspace.dependencies.{name}] in {}",
             format!(
                 "parsing [workspace.dependencies.{name}] in {}",
                 manifest_path.display()
             )
         })?;
+        // TODO(lint/no-to-string): owned-string conversion via `name.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         drop(out.insert(name.to_owned(), spec));
     }
     Ok(out)
@@ -2766,12 +3010,15 @@ fn read_workspace_deps(workspace_root: &Path) -> Result<BTreeMap<String, Workspa
 /// sub-tables (per-profile settings, `[profile.<p>.package.<name>]`
 /// overrides, and `[profile.<p>.build-override]` subtables) round-trip
 /// through re-serialization with their key order and content intact.
+// TODO(lint/shared-error-types): error type `Option<Table>` is returned by 2 functions; give each function its own error type and wrap shared causes as variants
 fn read_workspace_profiles(workspace_root: &Path) -> Result<Option<Table>> {
     let manifest_path = workspace_root.join("Cargo.toml");
     let text = fs::read_to_string(&manifest_path)
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("reading {}", manifest_path.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
         .with_context(|| format!("reading {}", manifest_path.display()))?;
     let doc: DocumentMut = text
         .parse()
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("parsing {}", manifest_path.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
         .with_context(|| format!("parsing {}", manifest_path.display()))?;
     Ok(doc.get("profile").and_then(Item::as_table).cloned())
 }
@@ -2796,12 +3043,15 @@ fn extract_workspace_dep_spec(
         package: None,
         git: None,
         git_ref: None,
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         features: Vec::new(),
         uses_default_features: true,
         registry: None,
     };
     match item {
         Item::Value(Value::String(version_str)) => {
+            // TODO(lint/no-to-string): owned-string conversion via `version_str.value().to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             spec.version_req = Some(version_str.value().to_owned());
         }
         Item::Value(Value::InlineTable(inline)) => {
@@ -2846,6 +3096,7 @@ fn extract_workspace_dep_spec(
 /// consumer-side attribution (`registry`, `default-features`, etc.)
 /// vanishes without trace; fail loudly so the parser is kept in sync
 /// with cargo's actual key set.
+// TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
 fn apply_ws_dep_field(
     spec: &mut WorkspaceDepSpec,
     key: &str,
@@ -2855,26 +3106,36 @@ fn apply_ws_dep_field(
 ) -> Result<()> {
     match key {
         "version" => {
+            // TODO(lint/no-to-string): owned-string conversion via `require_string(val, dep_name, "version")?.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             spec.version_req = Some(require_string(val, dep_name, "version")?.to_owned());
         }
         "path" => {
             spec.path = Some(base.join(require_string(val, dep_name, "path")?));
         }
         "git" => {
+            // TODO(lint/no-to-string): owned-string conversion via `require_string(val, dep_name, "git")?.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             spec.git = Some(require_string(val, dep_name, "git")?.to_owned());
         }
         "rev" => {
             spec.git_ref = Some(GitRef::Rev(
+                // TODO(lint/no-to-string): owned-string conversion via `require_string(val, dep_name, "rev")?.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 require_string(val, dep_name, "rev")?.to_owned(),
             ));
         }
         "branch" => {
             spec.git_ref = Some(GitRef::Branch(
+                // TODO(lint/no-to-string): owned-string conversion via `require_string(val, dep_name, "branch")?.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 require_string(val, dep_name, "branch")?.to_owned(),
             ));
         }
         "tag" => {
             spec.git_ref = Some(GitRef::Tag(
+                // TODO(lint/no-to-string): owned-string conversion via `require_string(val, dep_name, "tag")?.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 require_string(val, dep_name, "tag")?.to_owned(),
             ));
         }
@@ -2885,9 +3146,13 @@ fn apply_ws_dep_field(
             spec.uses_default_features = require_bool(val, dep_name, "default-features")?;
         }
         "registry" => {
+            // TODO(lint/no-to-string): owned-string conversion via `require_string(val, dep_name, "registry")?.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             spec.registry = Some(require_string(val, dep_name, "registry")?.to_owned());
         }
         "package" => {
+            // TODO(lint/no-to-string): owned-string conversion via `require_string(val, dep_name, "package")?.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             spec.package = Some(require_string(val, dep_name, "package")?.to_owned());
         }
         other => {
@@ -2909,23 +3174,29 @@ fn apply_ws_dep_field(
 /// included for the same reason (`trybuild`, `libc` in fixtures). The
 /// `workspace = true` flag is preserved so the aggregator defers to the
 /// workspace root's pinned version.
+// TODO(lint/shared-error-types): error type `Vec<DevDepSpec>` is returned by 2 functions; give each function its own error type and wrap shared causes as variants
 fn read_dev_deps(manifest_path: &Path) -> Result<Vec<DevDepSpec>> {
     let sections: [(&str, Section); 2] = [
         ("dependencies", Section::Regular),
         ("dev-dependencies", Section::DevOnly),
     ];
     let text = fs::read_to_string(manifest_path)
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("reading {}", manifest_path.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
         .with_context(|| format!("reading {}", manifest_path.display()))?;
     let doc: DocumentMut = text
         .parse()
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("parsing {}", manifest_path.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
         .with_context(|| format!("parsing {}", manifest_path.display()))?;
     let manifest_dir = manifest_path
         .parent()
+        // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
         .ok_or_else(|| anyhow!("manifest path has no parent"))?;
 
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut out: Vec<DevDepSpec> = Vec::new();
     for (section_name, section) in sections {
         collect_dev_deps(&doc, &[section_name], manifest_dir, section, &mut out)
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("parsing [{section_name}] in {}", manifest_path.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
             .with_context(|| format!("parsing [{section_name}] in {}", manifest_path.display()))?;
     }
 
@@ -2939,6 +3210,7 @@ fn read_dev_deps(manifest_path: &Path) -> Result<Vec<DevDepSpec>> {
                     for (name, item) in deps_tbl {
                         let spec = parse_dev_dep_entry(name, item, manifest_dir, section)
                             .with_context(|| {
+                                // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "parsing [target.{cfg}.{section_name}.{name}] in {}",
                                 format!(
                                     "parsing [target.{cfg}.{section_name}.{name}] in {}",
                                     manifest_path.display()
@@ -2962,16 +3234,21 @@ fn read_dev_deps(manifest_path: &Path) -> Result<Vec<DevDepSpec>> {
 /// the dev/normal-dep stream (build-deps resolve against the REAL sibling
 /// lib, not the test-only bridge). Reuses `parse_dev_dep_entry` for the
 /// per-entry shape so the strict key set is identical to dev-deps.
+// TODO(lint/shared-error-types): error type `Vec<DevDepSpec>` is returned by 2 functions; give each function its own error type and wrap shared causes as variants
 fn read_build_deps(manifest_path: &Path) -> Result<Vec<DevDepSpec>> {
     let text = fs::read_to_string(manifest_path)
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("reading {}", manifest_path.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
         .with_context(|| format!("reading {}", manifest_path.display()))?;
     let doc: DocumentMut = text
         .parse()
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("parsing {}", manifest_path.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
         .with_context(|| format!("parsing {}", manifest_path.display()))?;
     let manifest_dir = manifest_path
         .parent()
+        // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
         .ok_or_else(|| anyhow!("manifest path has no parent"))?;
 
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut out: Vec<DevDepSpec> = Vec::new();
     collect_dev_deps(
         &doc,
@@ -2981,6 +3258,7 @@ fn read_build_deps(manifest_path: &Path) -> Result<Vec<DevDepSpec>> {
         &mut out,
     )
     .with_context(|| {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "parsing [build-dependencies] in {}",
         format!(
             "parsing [build-dependencies] in {}",
             manifest_path.display()
@@ -2996,6 +3274,7 @@ fn read_build_deps(manifest_path: &Path) -> Result<Vec<DevDepSpec>> {
                 for (name, item) in deps_tbl {
                     let spec = parse_dev_dep_entry(name, item, manifest_dir, Section::Build)
                         .with_context(|| {
+                            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "parsing [target.{cfg}.build-dependencies.{name}] in {}",
                             format!(
                                 "parsing [target.{cfg}.build-dependencies.{name}] in {}",
                                 manifest_path.display()
@@ -3017,6 +3296,7 @@ fn read_build_deps(manifest_path: &Path) -> Result<Vec<DevDepSpec>> {
 /// Returns an error for the first dep entry that fails to parse.
 /// Missing tables along `path` are NOT errors — they just mean the
 /// section doesn't exist in this manifest, which is normal.
+// TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
 fn collect_dev_deps(
     doc: &DocumentMut,
     path: &[&str],
@@ -3026,19 +3306,23 @@ fn collect_dev_deps(
 ) -> Result<()> {
     let mut cur: &Item = doc.as_item();
     for key in path {
+        // TODO(lint/let-else-fallback): let-else diverts to `return Ok(..)` — the missing/error case is silently converted to success; propagate instead (`?`, `return Err(..)`, `bail!`) or use `ok_or(..)?`
         let Some(tbl) = cur.as_table() else {
             return Ok(());
         };
+        // TODO(lint/let-else-fallback): let-else diverts to `return Ok(..)` — the missing/error case is silently converted to success; propagate instead (`?`, `return Err(..)`, `bail!`) or use `ok_or(..)?`
         let Some(next) = tbl.get(key) else {
             return Ok(());
         };
         cur = next;
     }
+    // TODO(lint/let-else-fallback): let-else diverts to `return Ok(..)` — the missing/error case is silently converted to success; propagate instead (`?`, `return Err(..)`, `bail!`) or use `ok_or(..)?`
     let Some(deps_tbl) = cur.as_table() else {
         return Ok(());
     };
     for (name, item) in deps_tbl {
         let spec = parse_dev_dep_entry(name, item, manifest_dir, section)
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("parsing dep entry `{name}`")`; use a memory-mapped, reused-buffer, or borrowed alternative
             .with_context(|| format!("parsing dep entry `{name}`"))?;
         out.push(spec);
     }
@@ -3065,13 +3349,17 @@ fn parse_dev_dep_entry(
 ) -> Result<DevDepSpec> {
     let mut spec = DevDepSpec {
         section,
+        // TODO(lint/no-to-string): owned-string conversion via `name.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         name: name.to_owned(),
         rename: None,
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         version_req: String::new(),
         path: None,
         registry: None,
         git: None,
         git_ref: None,
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         features: Vec::new(),
         uses_default_features: true,
         workspace_inherited: false,
@@ -3107,6 +3395,7 @@ fn parse_dev_dep_entry(
 /// # Errors
 ///
 /// Propagates the first error returned by [`apply_dev_dep_field`].
+// TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
 fn fill_dev_dep_from_pairs<'pair>(
     spec: &mut DevDepSpec,
     entries: impl Iterator<Item = (&'pair str, &'pair Value)>,
@@ -3125,6 +3414,7 @@ fn fill_dev_dep_from_pairs<'pair>(
 /// Propagates the first error returned by [`apply_dev_dep_field`]. A
 /// nested table or array-of-tables under a dep entry is itself an
 /// error — cargo dep-table fields are strictly inline values.
+// TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
 fn fill_dev_dep_from_table(
     spec: &mut DevDepSpec,
     table: &Table,
@@ -3154,6 +3444,7 @@ fn fill_dev_dep_from_table(
 /// — every silent drop costs a downstream debugging session, so we
 /// fail loudly here and force the parser to be updated whenever cargo
 /// grows new keys.
+// TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
 fn apply_dev_dep_field(
     spec: &mut DevDepSpec,
     key: &str,
@@ -3162,6 +3453,7 @@ fn apply_dev_dep_field(
 ) -> Result<()> {
     match key {
         "workspace" => {
+            // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
             let flag = val.as_bool().ok_or_else(|| {
                 anyhow!(
                     "dep `{}`: `workspace` must be a boolean, got {}",
@@ -3174,6 +3466,8 @@ fn apply_dev_dep_field(
             }
         }
         "version" => {
+            // TODO(lint/no-to-string): owned-string conversion via `require_string(val, &spec.name, "version")?.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             spec.version_req = require_string(val, &spec.name, "version")?.to_owned();
         }
         "path" => {
@@ -3181,20 +3475,28 @@ fn apply_dev_dep_field(
             spec.path = Some(manifest_dir.join(text));
         }
         "git" => {
+            // TODO(lint/no-to-string): owned-string conversion via `require_string(val, &spec.name, "git")?.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             spec.git = Some(require_string(val, &spec.name, "git")?.to_owned());
         }
         "rev" => {
             spec.git_ref = Some(GitRef::Rev(
+                // TODO(lint/no-to-string): owned-string conversion via `require_string(val, &spec.name, "rev")?.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 require_string(val, &spec.name, "rev")?.to_owned(),
             ));
         }
         "branch" => {
             spec.git_ref = Some(GitRef::Branch(
+                // TODO(lint/no-to-string): owned-string conversion via `require_string(val, &spec.name, "branch")?.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 require_string(val, &spec.name, "branch")?.to_owned(),
             ));
         }
         "tag" => {
             spec.git_ref = Some(GitRef::Tag(
+                // TODO(lint/no-to-string): owned-string conversion via `require_string(val, &spec.name, "tag")?.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 require_string(val, &spec.name, "tag")?.to_owned(),
             ));
         }
@@ -3209,10 +3511,13 @@ fn apply_dev_dep_field(
         }
         "package" => {
             let text = require_string(val, &spec.name, "package")?;
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             spec.rename = Some(spec.name.clone());
             text.clone_into(&mut spec.name);
         }
         "registry" => {
+            // TODO(lint/no-to-string): owned-string conversion via `require_string(val, &spec.name, "registry")?.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             spec.registry = Some(require_string(val, &spec.name, "registry")?.to_owned());
         }
         other => {
@@ -3227,6 +3532,7 @@ fn apply_dev_dep_field(
 
 /// Coerce a `Value` to `&str` or bail with a typed diagnostic.
 fn require_string<'val>(val: &'val Value, dep: &str, key: &str) -> Result<&'val str> {
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     val.as_str().ok_or_else(|| {
         anyhow!(
             "dep `{dep}`: `{key}` must be a string, got {}",
@@ -3236,7 +3542,9 @@ fn require_string<'val>(val: &'val Value, dep: &str, key: &str) -> Result<&'val 
 }
 
 /// Coerce a `Value` to `bool` or bail with a typed diagnostic.
+// TODO(lint/shared-error-types): error type `bool` is returned by 7 functions; give each function its own error type and wrap shared causes as variants
 fn require_bool(val: &Value, dep: &str, key: &str) -> Result<bool> {
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     val.as_bool().ok_or_else(|| {
         anyhow!(
             "dep `{dep}`: `{key}` must be a boolean, got {}",
@@ -3246,21 +3554,27 @@ fn require_bool(val: &Value, dep: &str, key: &str) -> Result<bool> {
 }
 
 /// Coerce a `Value` to a `Vec<String>` (array of strings) or bail.
+// TODO(lint/shared-error-types): error type `Vec<String>` is returned by 5 functions; give each function its own error type and wrap shared causes as variants
 fn require_string_array(val: &Value, dep: &str, key: &str) -> Result<Vec<String>> {
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     let arr = val.as_array().ok_or_else(|| {
         anyhow!(
             "dep `{dep}`: `{key}` must be an array of strings, got {}",
             toml_type_name(val)
         )
     })?;
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::with_capacity(arr.len())`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut out: Vec<String> = Vec::with_capacity(arr.len());
     for (idx, entry) in arr.iter().enumerate() {
+        // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
         let text = entry.as_str().ok_or_else(|| {
             anyhow!(
                 "dep `{dep}`: `{key}[{idx}]` must be a string, got {}",
                 toml_type_name(entry)
             )
         })?;
+        // TODO(lint/no-to-string): owned-string conversion via `text.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         out.push(text.to_owned());
     }
     Ok(out)
@@ -3268,6 +3582,7 @@ fn require_string_array(val: &Value, dep: &str, key: &str) -> Result<Vec<String>
 
 /// Render a `Value`'s TOML type as a human-readable string for use
 /// in parse-error diagnostics.
+// TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
 const fn toml_type_name(val: &Value) -> &'static str {
     match val {
         Value::String(_) => "string",
@@ -3293,6 +3608,7 @@ const fn toml_type_name(val: &Value) -> &'static str {
 /// line 1323 — false positives from markers embedded in comments
 /// are tolerated. Over-reporting in a hard-error path is fine;
 /// under-reporting is the Bug #16 silent-failure class.
+// TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 fn rs_file_contains_rudzio_test_marker(path: &Path) -> bool {
     if path.extension().and_then(|ext| ext.to_str()) != Some("rs") {
         return false;
@@ -3312,6 +3628,7 @@ fn rs_file_contains_rudzio_test_marker(path: &Path) -> bool {
 /// Bug #16 class: rudzio test markers in a bin source with no
 /// `rudzio::main` anywhere — these vanish into a compile unit the
 /// aggregator does not link).
+// TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 fn rs_file_contains_rudzio_main(path: &Path) -> bool {
     if path.extension().and_then(|ext| ext.to_str()) != Some("rs") {
         return false;
@@ -3334,17 +3651,21 @@ fn rs_file_contains_rudzio_main(path: &Path) -> bool {
 /// Unreadable directories are tolerated silently — same convention
 /// as `detect_src_rudzio_suite`: unreadable files surface their own
 /// errors later in the build.
+// TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 fn walk_dir_for_test_markers_and_main(dir: &Path) -> (Vec<PathBuf>, bool) {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut test_files: Vec<PathBuf> = Vec::new();
     let mut has_main = false;
     if !dir.is_dir() {
         return (test_files, has_main);
     }
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `vec![dir.to_path_buf()]`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut stack: Vec<PathBuf> = vec![dir.to_path_buf()];
     while let Some(current_dir) = stack.pop() {
         let Ok(entries) = fs::read_dir(&current_dir) else {
             continue;
         };
+        // TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
         for entry in entries.flatten() {
             let Ok(file_type) = entry.file_type() else {
                 continue;
@@ -3401,6 +3722,7 @@ fn walk_dir_for_test_markers_and_main(dir: &Path) -> (Vec<PathBuf>, bool) {
 /// and `<manifest_dir>/benches/` paths; the function walks each
 /// recursively when present.
 fn enumerate_unmounted_markers(member: &MemberPlan) -> Vec<MarkerLocation> {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut out: Vec<MarkerLocation> = Vec::new();
 
     // `[[bin]]` targets are handled structurally by per-bin bridge
@@ -3467,10 +3789,13 @@ fn enumerate_unmounted_markers(member: &MemberPlan) -> Vec<MarkerLocation> {
 /// lists every offending file path and target kind so the user
 /// can locate them without re-scanning.
 #[inline]
+// TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
 pub fn validate_no_unmounted_markers(plan: &Plan) -> Result<()> {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut findings: Vec<(String, MarkerLocation)> = Vec::new();
     for member in &plan.members {
         for loc in enumerate_unmounted_markers(member) {
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             findings.push((member.package_name.clone(), loc));
         }
     }
@@ -3478,6 +3803,7 @@ pub fn validate_no_unmounted_markers(plan: &Plan) -> Result<()> {
         return Ok(());
     }
 
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::from( "rudzio surface found in cargo targets that the v2 bridge does not link \
     let mut msg = String::from(
         "rudzio surface found in cargo targets that the v2 bridge does not link \
          into the aggregator's `TEST_TOKENS` slice. As a result these tests \
@@ -3528,6 +3854,7 @@ pub fn validate_no_unmounted_markers(plan: &Plan) -> Result<()> {
 #[inline]
 pub fn lock_aggregator_dir(out_dir: &Path) -> Result<fs::File> {
     fs::create_dir_all(out_dir)
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("creating aggregator dir {}", out_dir.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
         .with_context(|| format!("creating aggregator dir {}", out_dir.display()))?;
     let lock_path = out_dir.join(".rudzio.lock");
     let file = fs::File::options()
@@ -3535,8 +3862,10 @@ pub fn lock_aggregator_dir(out_dir: &Path) -> Result<fs::File> {
         .truncate(false)
         .write(true)
         .open(&lock_path)
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("opening aggregator lock file {}", lock_path.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
         .with_context(|| format!("opening aggregator lock file {}", lock_path.display()))?;
     file.lock()
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("acquiring aggregator lock {}", lock_path.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
         .with_context(|| format!("acquiring aggregator lock {}", lock_path.display()))?;
     Ok(file)
 }
@@ -3552,6 +3881,7 @@ pub fn lock_aggregator_dir(out_dir: &Path) -> Result<fs::File> {
 /// Returns an error when any filesystem write fails or when the
 /// generated bridge / Cargo.toml content cannot be produced.
 #[inline]
+// TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
 pub fn write_runner(plan: &Plan, out_dir: &Path) -> Result<()> {
     // Integrity invariant for the Bug #16 defect family: refuse
     // to emit an aggregator if any member has rudzio surface in a
@@ -3594,13 +3924,17 @@ pub fn write_runner(plan: &Plan, out_dir: &Path) -> Result<()> {
         out_dir.join("build.rs"),
     ] {
         remove_file_tolerating_missing(&path)
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("removing {}", path.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
             .with_context(|| format!("removing {}", path.display()))?;
     }
     remove_dir_all_tolerating_missing(&src_dir)
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("removing {}", src_dir.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
         .with_context(|| format!("removing {}", src_dir.display()))?;
     let members_dir = out_dir.join("members");
     remove_dir_all_tolerating_missing(&members_dir)
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("removing {}", members_dir.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
         .with_context(|| format!("removing {}", members_dir.display()))?;
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("creating {}", src_dir.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
     fs::create_dir_all(&src_dir).with_context(|| format!("creating {}", src_dir.display()))?;
 
     for member in &plan.members {
@@ -3608,6 +3942,7 @@ pub fn write_runner(plan: &Plan, out_dir: &Path) -> Result<()> {
             continue;
         }
         write_bridge_crate(plan, member, &members_dir).with_context(|| {
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("writing bridge crate for member `{}`", member.package_name)`; use a memory-mapped, reused-buffer, or borrowed alternative
             format!("writing bridge crate for member `{}`", member.package_name)
         })?;
     }
@@ -3621,6 +3956,7 @@ pub fn write_runner(plan: &Plan, out_dir: &Path) -> Result<()> {
     for member in &plan.members {
         for bin in collect_bridged_bin_targets(member) {
             write_bin_bridge_crate(plan, member, bin, &members_dir).with_context(|| {
+                // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "writing per-bin bridge crate for `{}::{}`",
                 format!(
                     "writing per-bin bridge crate for `{}::{}`",
                     member.package_name, bin.name
@@ -3636,6 +3972,7 @@ pub fn write_runner(plan: &Plan, out_dir: &Path) -> Result<()> {
     for member in &plan.members {
         for bin in collect_standalone_bin_targets(member) {
             write_standalone_bin_crate(plan, member, bin, &members_dir).with_context(|| {
+                // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "writing standalone-bin crate for `{}::{}`",
                 format!(
                     "writing standalone-bin crate for `{}::{}`",
                     member.package_name, bin.name
@@ -3657,6 +3994,7 @@ pub fn write_runner(plan: &Plan, out_dir: &Path) -> Result<()> {
     // cargo will fail at compile time if the files don't yet exist.
     let proxies = collect_test_binary_proxies(plan, out_dir)?;
     write_test_binary_proxies(&proxies)
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("writing test-binary proxies under {}", out_dir.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
         .with_context(|| format!("writing test-binary proxies under {}", out_dir.display()))?;
 
     // Generate each bridged member's `src/lib.rs`. Lib-bearing members
@@ -3670,6 +4008,7 @@ pub fn write_runner(plan: &Plan, out_dir: &Path) -> Result<()> {
             continue;
         }
         let bridge_dir = members_dir.join(bridge_dir_name(member));
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `proxies .iter()
         let bridge_proxies: Vec<&TestBinaryProxy> = proxies
             .iter()
             .filter(|proxy| {
@@ -3679,12 +4018,14 @@ pub fn write_runner(plan: &Plan, out_dir: &Path) -> Result<()> {
             })
             .collect();
         let lib_rs = build_bridge_lib_rs(member, &bridge_proxies).with_context(|| {
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "generating bridge lib.rs for member `{}`",
             format!(
                 "generating bridge lib.rs for member `{}`",
                 member.package_name
             )
         })?;
         fs::write(bridge_dir.join("src").join("lib.rs"), lib_rs).with_context(|| {
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "writing bridge lib.rs at {}",
             format!(
                 "writing bridge lib.rs at {}",
                 bridge_dir.join("src").join("lib.rs").display()
@@ -3694,12 +4035,15 @@ pub fn write_runner(plan: &Plan, out_dir: &Path) -> Result<()> {
 
     let cargo_toml = build_cargo_toml(plan)?;
     fs::write(out_dir.join("Cargo.toml"), cargo_toml)
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("writing Cargo.toml under {}", out_dir.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
         .with_context(|| format!("writing Cargo.toml under {}", out_dir.display()))?;
 
     fs::write(src_dir.join("main.rs"), build_main_rs(plan, out_dir)?)
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("writing src/main.rs under {}", out_dir.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
         .with_context(|| format!("writing src/main.rs under {}", out_dir.display()))?;
 
     fs::write(out_dir.join("build.rs"), build_build_rs(plan))
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("writing build.rs under {}", out_dir.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
         .with_context(|| format!("writing build.rs under {}", out_dir.display()))?;
 
     Ok(())
@@ -3782,20 +4126,25 @@ pub const fn bridge_applies_to(member: &MemberPlan) -> bool {
 /// recreated, when the bridge `Cargo.toml` / `build.rs` cannot be
 /// emitted, or when symlinking the member tree fails.
 #[inline]
+// TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
 pub fn write_bridge_crate(plan: &Plan, member: &MemberPlan, out: &Path) -> Result<()> {
     let bridge_dir = out.join(bridge_dir_name(member));
     // Wipe any pre-existing bridge directory so stale symlinks from a
     // prior run (member entry renamed or removed) don't survive.
     if bridge_dir.exists() {
         fs::remove_dir_all(&bridge_dir)
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("wiping stale bridge dir {}", bridge_dir.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
             .with_context(|| format!("wiping stale bridge dir {}", bridge_dir.display()))?;
     }
     fs::create_dir_all(&bridge_dir)
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("creating bridge dir {}", bridge_dir.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
         .with_context(|| format!("creating bridge dir {}", bridge_dir.display()))?;
     let manifest = build_bridge_cargo_toml(plan, member)?;
     fs::write(bridge_dir.join("Cargo.toml"), manifest)
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("writing bridge Cargo.toml at {}", bridge_dir.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
         .with_context(|| format!("writing bridge Cargo.toml at {}", bridge_dir.display()))?;
     fs::write(bridge_dir.join("build.rs"), build_bridge_build_rs(member)?)
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("writing bridge build.rs at {}", bridge_dir.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
         .with_context(|| format!("writing bridge build.rs at {}", bridge_dir.display()))?;
     symlink_member_tree_into_bridge(&member.manifest_dir, &bridge_dir)?;
     // Decisions Log [C2]: bin-only bridges still need `<bridge>/src/`
@@ -3834,6 +4183,7 @@ pub fn write_bridge_crate(plan: &Plan, member: &MemberPlan, out: &Path) -> Resul
 /// Returns an error when the bin bridge directory cannot be wiped /
 /// recreated, or when the bin bridge `Cargo.toml` / `build.rs`
 /// cannot be emitted.
+// TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
 fn write_bin_bridge_crate(
     plan: &Plan,
     member: &MemberPlan,
@@ -3843,22 +4193,27 @@ fn write_bin_bridge_crate(
     let bridge_dir = out.join(bin_bridge_dir_name(member, bin));
     if bridge_dir.exists() {
         fs::remove_dir_all(&bridge_dir)
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("wiping stale bin bridge dir {}", bridge_dir.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
             .with_context(|| format!("wiping stale bin bridge dir {}", bridge_dir.display()))?;
     }
     fs::create_dir_all(&bridge_dir)
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("creating bin bridge dir {}", bridge_dir.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
         .with_context(|| format!("creating bin bridge dir {}", bridge_dir.display()))?;
     let manifest = build_bin_bridge_cargo_toml(plan, member, bin).with_context(|| {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "rendering bin bridge Cargo.toml at {}",
         format!(
             "rendering bin bridge Cargo.toml at {}",
             bridge_dir.display()
         )
     })?;
     fs::write(bridge_dir.join("Cargo.toml"), manifest)
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("writing bin bridge Cargo.toml at {}", bridge_dir.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
         .with_context(|| format!("writing bin bridge Cargo.toml at {}", bridge_dir.display()))?;
     fs::write(
         bridge_dir.join("build.rs"),
         build_bin_bridge_build_rs(member),
     )
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("writing bin bridge build.rs at {}", bridge_dir.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
     .with_context(|| format!("writing bin bridge build.rs at {}", bridge_dir.display()))?;
     Ok(())
 }
@@ -3873,9 +4228,11 @@ fn write_bin_bridge_crate(
 /// The crate is compiled WITHOUT `cfg(rudzio_test)`, so the bridged
 /// siblings' `#[cfg(any(test, rudzio_test))]` src tests stay out of the
 /// fixture binary and linkme only sees the fixture's own registrations.
+// TODO(lint/shared-error-types): error type `Table` is returned by 2 functions; give each function its own error type and wrap shared causes as variants
 fn build_standalone_bin_dependencies(plan: &Plan, member: &MemberPlan) -> Result<Table> {
     let mut deps = Table::new();
 
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `BTreeMap::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut merged: BTreeMap<String, DevDepSpec> = BTreeMap::new();
     for dep in &member.dev_deps {
         // A standalone bin gets NO dev-deps: plain `cargo build --bin`
@@ -3896,18 +4253,23 @@ fn build_standalone_bin_dependencies(plan: &Plan, member: &MemberPlan) -> Result
         // package name — not `dev_dep_entry_name`'s `lib_ident()`
         // (underscored extern name), which made cargo hunt for a package
         // literally named e.g. `foo_helpers` and fail resolution.
+        // TODO(lint/no-to-string): owned-string conversion via `dep.rename.as_deref().unwrap_or(&dep.name).to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         let entry_name = dep.rename.as_deref().unwrap_or(&dep.name).to_owned();
         merged
             .entry(entry_name)
             .and_modify(|existing| {
                 for feat in &dep.features {
                     if !existing.features.contains(feat) {
+                        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                         existing.features.push(feat.clone());
                     }
                 }
                 existing.uses_default_features &= dep.uses_default_features;
                 existing.section = existing.section.merge(dep.section);
             })
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             .or_insert_with(|| dep.clone());
     }
 
@@ -3932,6 +4294,7 @@ fn build_standalone_bin_dependencies(plan: &Plan, member: &MemberPlan) -> Result
 /// real dependency graph, and the member's `[features]` table (so
 /// feature-gated fixture source resolves identically to the bridge's).
 #[inline]
+// TODO(lint/shared-error-types): error type `String` is returned by 26 functions; give each function its own error type and wrap shared causes as variants
 pub fn build_standalone_bin_cargo_toml(
     plan: &Plan,
     member: &MemberPlan,
@@ -3962,6 +4325,8 @@ pub fn build_standalone_bin_cargo_toml(
         doc.insert("features", Item::Table(features_tbl));
     }
 
+    // TODO(lint/no-to-string): owned-string conversion via `doc.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     Ok(doc.to_string())
 }
 
@@ -3978,6 +4343,7 @@ pub fn build_standalone_bin_cargo_toml(
 /// `cargo build --bin`. `CARGO_BIN_EXE_<n>` is emitted by the member
 /// bridge's build.rs (which the integration test runs under), not here.
 fn build_standalone_bin_build_rs(member: &MemberPlan) -> String {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut out = String::new();
     out.push_str("fn main() {\n");
     emit_member_env_overrides(&mut out, member);
@@ -3997,6 +4363,7 @@ fn build_standalone_bin_build_rs(member: &MemberPlan) -> String {
 ///
 /// Returns an error when the crate directory cannot be wiped / recreated,
 /// or when the `Cargo.toml` / `build.rs` cannot be emitted.
+// TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
 fn write_standalone_bin_crate(
     plan: &Plan,
     member: &MemberPlan,
@@ -4006,17 +4373,21 @@ fn write_standalone_bin_crate(
     let crate_dir = out.join(standalone_bin_dir_name(member, bin));
     if crate_dir.exists() {
         fs::remove_dir_all(&crate_dir)
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("wiping stale standalone-bin dir {}", crate_dir.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
             .with_context(|| format!("wiping stale standalone-bin dir {}", crate_dir.display()))?;
     }
     fs::create_dir_all(&crate_dir)
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("creating standalone-bin dir {}", crate_dir.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
         .with_context(|| format!("creating standalone-bin dir {}", crate_dir.display()))?;
     let manifest = build_standalone_bin_cargo_toml(plan, member, bin).with_context(|| {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "rendering standalone-bin Cargo.toml at {}",
         format!(
             "rendering standalone-bin Cargo.toml at {}",
             crate_dir.display()
         )
     })?;
     fs::write(crate_dir.join("Cargo.toml"), manifest).with_context(|| {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "writing standalone-bin Cargo.toml at {}",
         format!(
             "writing standalone-bin Cargo.toml at {}",
             crate_dir.display()
@@ -4026,6 +4397,7 @@ fn write_standalone_bin_crate(
         crate_dir.join("build.rs"),
         build_standalone_bin_build_rs(member),
     )
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("writing standalone-bin build.rs at {}", crate_dir.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
     .with_context(|| format!("writing standalone-bin build.rs at {}", crate_dir.display()))?;
     Ok(())
 }
@@ -4047,14 +4419,18 @@ fn write_standalone_bin_crate(
 /// Idempotent: if the bridge dir was previously partially-populated
 /// the function tolerates existing entries (per-entry
 /// `create_symlink` is itself EEXIST-tolerant for matching targets).
+// TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
 fn materialize_bridge_src_dir(member_dir: &Path, bridge_dir: &Path) -> Result<()> {
     let bridge_src = bridge_dir.join("src");
     fs::create_dir_all(&bridge_src)
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("creating bridge src dir {}", bridge_src.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
         .with_context(|| format!("creating bridge src dir {}", bridge_src.display()))?;
     let member_src = member_dir.join("src");
+    // TODO(lint/let-else-fallback): let-else diverts to `return Ok(..)` — the missing/error case is silently converted to success; propagate instead (`?`, `return Err(..)`, `bail!`) or use `ok_or(..)?`
     let Ok(entries) = fs::read_dir(&member_src) else {
         return Ok(());
     };
+    // TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
     for entry in entries.flatten() {
         let name = entry.file_name();
         let Some(name_str) = name.to_str() else {
@@ -4069,6 +4445,7 @@ fn materialize_bridge_src_dir(member_dir: &Path, bridge_dir: &Path) -> Result<()
         let source = entry.path();
         let target = bridge_src.join(&name);
         create_symlink(&source, &target).with_context(|| {
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "symlinking bridge src entry {} -> {}",
             format!(
                 "symlinking bridge src entry {} -> {}",
                 target.display(),
@@ -4090,10 +4467,13 @@ fn materialize_bridge_src_dir(member_dir: &Path, bridge_dir: &Path) -> Result<()
 /// fixtures using a fake path), the symlink pass is a no-op. Bridge
 /// compile would fail anyway in that case — the no-op keeps synthetic
 /// unit tests of Cargo.toml emission unaffected.
+// TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
 fn symlink_member_tree_into_bridge(member_dir: &Path, bridge_dir: &Path) -> Result<()> {
+    // TODO(lint/let-else-fallback): let-else diverts to `return Ok(..)` — the missing/error case is silently converted to success; propagate instead (`?`, `return Err(..)`, `bail!`) or use `ok_or(..)?`
     let Ok(entries) = fs::read_dir(member_dir) else {
         return Ok(());
     };
+    // TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
     for entry in entries.flatten() {
         let name = entry.file_name();
         let Some(name_str) = name.to_str() else {
@@ -4105,6 +4485,7 @@ fn symlink_member_tree_into_bridge(member_dir: &Path, bridge_dir: &Path) -> Resu
         let source = entry.path();
         let target = bridge_dir.join(&name);
         create_symlink(&source, &target).with_context(|| {
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "symlinking bridge entry {} -> {}",
             format!(
                 "symlinking bridge entry {} -> {}",
                 target.display(),
@@ -4131,7 +4512,9 @@ fn symlink_member_tree_into_bridge(member_dir: &Path, bridge_dir: &Path) -> Resu
 /// still errors with the original `AlreadyExists` so the user sees
 /// the inconsistent state rather than silent overwrite.
 #[cfg(unix)]
+// TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
 fn create_symlink(source: &Path, target: &Path) -> IoResult<()> {
+    // TODO(lint/no-std-io): forbidden `use std::io::ErrorKind;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
     use std::io::ErrorKind;
     use std::os::unix::fs::symlink;
     match symlink(source, target) {
@@ -4146,7 +4529,9 @@ fn create_symlink(source: &Path, target: &Path) -> IoResult<()> {
 
 /// Create a filesystem symlink from `source` to `target` (Windows stub).
 #[cfg(windows)]
+// TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
 fn create_symlink(_source: &Path, _target: &Path) -> IoResult<()> {
+    // TODO(lint/no-std-io): forbidden `use std::io::{Error, ErrorKind};`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
     use std::io::{Error, ErrorKind};
     Err(Error::new(
         ErrorKind::Unsupported,
@@ -4162,7 +4547,9 @@ fn create_symlink(_source: &Path, _target: &Path) -> IoResult<()> {
 /// between this invocation's `exists()` check and its remove call.
 /// Treating `NotFound` as a no-op keeps the cleanup phase idempotent
 /// without locking.
+// TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
 fn remove_dir_all_tolerating_missing(path: &Path) -> IoResult<()> {
+    // TODO(lint/no-std-io): forbidden `use std::io::ErrorKind;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
     use std::io::ErrorKind;
     match fs::remove_dir_all(path) {
         Ok(()) => Ok(()),
@@ -4182,7 +4569,9 @@ fn remove_dir_all_tolerating_missing(path: &Path) -> IoResult<()> {
 /// as `cargo-rudzio: removing .../Cargo.toml: No such file or
 /// directory` even though both invocations agree on what the post-
 /// cleanup state should be: the file is gone, both can proceed.
+// TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
 fn remove_file_tolerating_missing(path: &Path) -> IoResult<()> {
+    // TODO(lint/no-std-io): forbidden `use std::io::ErrorKind;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
     use std::io::ErrorKind;
     match fs::remove_file(path) {
         Ok(()) => Ok(()),
@@ -4273,6 +4662,7 @@ fn emit_member_env_overrides(out: &mut String, member: &MemberPlan) {
 /// `current_exe()` fallback catches any drift from cargo's documented
 /// output convention.
 #[inline]
+// TODO(lint/shared-error-types): error type `String` is returned by 26 functions; give each function its own error type and wrap shared causes as variants
 pub fn build_bridge_build_rs(member: &MemberPlan) -> Result<String> {
     // Forward the member's build.rs only when its source is forwardable
     // (no leading inner attributes / inner doc comments, which cannot be
@@ -4281,6 +4671,7 @@ pub fn build_bridge_build_rs(member: &MemberPlan) -> Result<String> {
         validate_member_build_rs(member, build_rs)?;
     }
 
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut out = String::new();
 
     // Forwarded member build.rs: splice its body into a nested module at
@@ -4382,7 +4773,9 @@ pub fn build_bridge_build_rs(member: &MemberPlan) -> Result<String> {
 /// The member build.rs is compiled as part of the synth build script, so
 /// any `[build-dependencies]` re-emitted on the bridge manifest resolve
 /// for its `use` statements.
+// TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
 fn emit_member_build_mod(out: &mut String, member: &MemberPlan) -> Result<()> {
+    // TODO(lint/let-else-fallback): let-else diverts to `return Ok(..)` — the missing/error case is silently converted to success; propagate instead (`?`, `return Err(..)`, `bail!`) or use `ok_or(..)?`
     let Some(build_rs) = &member.build_rs else {
         return Ok(());
     };
@@ -4449,8 +4842,10 @@ fn emit_member_build_invocation(out: &mut String, member: &MemberPlan) {
 /// Fail loudly when the member's build.rs source cannot be forwarded into
 /// the nested `mod __member_build` block (leading inner attributes or
 /// inner doc comments) rather than emitting a cryptic rustc error.
+// TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
 fn validate_member_build_rs(member: &MemberPlan, build_rs: &Path) -> Result<()> {
     let text = fs::read_to_string(build_rs)
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("reading member build.rs at {}", build_rs.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
         .with_context(|| format!("reading member build.rs at {}", build_rs.display()))?;
     let trimmed = text.trim_start();
     if trimmed.starts_with("#![") {
@@ -4483,6 +4878,7 @@ fn validate_member_build_rs(member: &MemberPlan, build_rs: &Path) -> Result<()> 
 /// `<bin>_rudzio_bridge_lib` / `0.0.0` placeholders.
 #[must_use]
 fn build_bin_bridge_build_rs(member: &MemberPlan) -> String {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut out = String::new();
     out.push_str("fn main() {\n");
     out.push_str("    println!(\"cargo:rustc-cfg=rudzio_test\");\n");
@@ -4496,6 +4892,7 @@ fn build_bin_bridge_build_rs(member: &MemberPlan) -> String {
 #[inline]
 #[must_use]
 pub fn bridge_package_name(member: &MemberPlan) -> String {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "{}_rudzio_bridge",
     format!(
         "{}_rudzio_bridge",
         crate_name_to_ident(&member.package_name)
@@ -4522,10 +4919,12 @@ pub fn bridge_dir_name(member: &MemberPlan) -> String {
 /// in package-name order. The member's source still refers to its own lib by
 /// `lib_ident()` via the bridge's `extern crate self as <lib_ident>;` alias,
 /// which is independent of this name.
+// TODO(lint/shared-error-types): error type `String` is returned by 26 functions; give each function its own error type and wrap shared causes as variants
 fn member_bridge_lib_name(member: &MemberPlan, plan: &Plan) -> Result<String> {
     if !bridge_applies_to(member) {
         return Ok(member.lib_ident());
     }
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `plan .members
     let mut bridged: Vec<&MemberPlan> = plan
         .members
         .iter()
@@ -4533,22 +4932,30 @@ fn member_bridge_lib_name(member: &MemberPlan, plan: &Plan) -> Result<String> {
         .collect();
     bridged.sort_by(|lhs, rhs| lhs.package_name.cmp(&rhs.package_name));
 
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `BTreeSet::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut used: BTreeSet<String> = BTreeSet::new();
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `BTreeMap::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut names: BTreeMap<String, String> = BTreeMap::new();
     for entry in bridged {
         let base = entry.lib_ident();
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         let mut name = base.clone();
         let mut suffix = 2_u32;
         while used.contains(&name) {
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{base}_{suffix}")`; use a memory-mapped, reused-buffer, or borrowed alternative
             name = format!("{base}_{suffix}");
             suffix = suffix
                 .checked_add(1)
+                // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
                 .ok_or_else(|| anyhow!("bridge lib name suffix overflow"))?;
         }
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         used.insert(name.clone());
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         names.insert(entry.package_name.clone(), name);
     }
 
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     names.remove(&member.package_name).ok_or_else(|| {
         anyhow!(
             "bridged member `{}` missing from bridge lib name table",
@@ -4560,6 +4967,7 @@ fn member_bridge_lib_name(member: &MemberPlan, plan: &Plan) -> Result<String> {
 /// Subdirectory name (under the aggregator's `members/` dir) that holds the per-bin bridge for `bin` of `member`.
 #[must_use]
 fn bin_bridge_dir_name(member: &MemberPlan, bin: &MemberBin) -> String {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "{member_ident}__bin__{bin_ident}",
     format!(
         "{member_ident}__bin__{bin_ident}",
         member_ident = crate_name_to_ident(&member.package_name),
@@ -4570,6 +4978,7 @@ fn bin_bridge_dir_name(member: &MemberPlan, bin: &MemberBin) -> String {
 /// Cargo `[lib] name` (and aggregator `extern crate` identifier) for the per-bin bridge of `bin`.
 #[must_use]
 fn bin_bridge_lib_ident(_member: &MemberPlan, bin: &MemberBin) -> String {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "{bin_ident}_rudzio_bridge_lib",
     format!(
         "{bin_ident}_rudzio_bridge_lib",
         bin_ident = crate_name_to_ident(&bin.name),
@@ -4579,6 +4988,7 @@ fn bin_bridge_lib_ident(_member: &MemberPlan, bin: &MemberBin) -> String {
 /// Cargo `[package] name` to use for `bin`'s per-bin bridge crate of `member`.
 #[must_use]
 fn bin_bridge_package_name(member: &MemberPlan, bin: &MemberBin) -> String {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "{member_ident}__bin__{bin_ident}_rudzio_bridge",
     format!(
         "{member_ident}__bin__{bin_ident}_rudzio_bridge",
         member_ident = crate_name_to_ident(&member.package_name),
@@ -4590,6 +5000,7 @@ fn bin_bridge_package_name(member: &MemberPlan, bin: &MemberBin) -> String {
 /// the standalone-bin crate for `bin` of `member`.
 #[must_use]
 fn standalone_bin_dir_name(member: &MemberPlan, bin: &MemberBin) -> String {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "{member_ident}__standalone__{bin_ident}",
     format!(
         "{member_ident}__standalone__{bin_ident}",
         member_ident = crate_name_to_ident(&member.package_name),
@@ -4600,6 +5011,7 @@ fn standalone_bin_dir_name(member: &MemberPlan, bin: &MemberBin) -> String {
 /// Cargo `[package] name` for `bin`'s standalone-bin crate of `member`.
 #[must_use]
 fn standalone_bin_package_name(member: &MemberPlan, bin: &MemberBin) -> String {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "{member_ident}__standalone__{bin_ident}_rudzio_bin",
     format!(
         "{member_ident}__standalone__{bin_ident}_rudzio_bin",
         member_ident = crate_name_to_ident(&member.package_name),
@@ -4618,6 +5030,7 @@ fn standalone_bin_package_name(member: &MemberPlan, bin: &MemberBin) -> String {
 /// Returns an error when the member has no `src_lib_path`, or when
 /// rendering any dependency entry into TOML fails.
 #[inline]
+// TODO(lint/shared-error-types): error type `String` is returned by 26 functions; give each function its own error type and wrap shared causes as variants
 pub fn build_bridge_cargo_toml(plan: &Plan, member: &MemberPlan) -> Result<String> {
     if member.src_lib_path.is_none() && member.bin_targets.is_empty() {
         bail!(
@@ -4691,6 +5104,7 @@ pub fn build_bridge_cargo_toml(plan: &Plan, member: &MemberPlan) -> Result<Strin
     // emitted as their own crates (see `write_standalone_bin_crate`) so
     // they link the REAL sibling deps instead of the test-only bridges,
     // isolating each fixture's linkme registry from the bridged siblings'.
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `member .bin_targets
     let non_standalone_bins: Vec<&MemberBin> = member
         .bin_targets
         .iter()
@@ -4736,8 +5150,12 @@ pub fn build_bridge_cargo_toml(plan: &Plan, member: &MemberPlan) -> Result<Strin
     // bridge manifest where rustc can't miss it.
     let mut lints_rust = Table::new();
     let mut unexpected_cfgs = InlineTable::new();
+    // TODO(lint/no-to-string): owned-string conversion via `"warn".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     unexpected_cfgs.insert("level", Value::String(Formatted::new("warn".to_owned())));
     let mut check_cfg = Array::new();
+    // TODO(lint/no-to-string): owned-string conversion via `"cfg(rudzio_test)".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     check_cfg.push(Value::String(Formatted::new("cfg(rudzio_test)".to_owned())));
     unexpected_cfgs.insert("check-cfg", Value::Array(check_cfg));
     lints_rust.insert(
@@ -4748,6 +5166,8 @@ pub fn build_bridge_cargo_toml(plan: &Plan, member: &MemberPlan) -> Result<Strin
     lints_tbl.insert("rust", Item::Table(lints_rust));
     doc.insert("lints", Item::Table(lints_tbl));
 
+    // TODO(lint/no-to-string): owned-string conversion via `doc.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     Ok(doc.to_string())
 }
 
@@ -4770,6 +5190,7 @@ pub fn build_bridge_cargo_toml(plan: &Plan, member: &MemberPlan) -> Result<Strin
 ///
 /// Returns an error when rendering any dependency entry into TOML
 /// fails (propagated from `build_bridge_dependencies`).
+// TODO(lint/shared-error-types): error type `String` is returned by 26 functions; give each function its own error type and wrap shared causes as variants
 fn build_bin_bridge_cargo_toml(
     plan: &Plan,
     member: &MemberPlan,
@@ -4801,6 +5222,7 @@ fn build_bin_bridge_cargo_toml(
     doc.insert("lib", Item::Table(lib));
 
     let mut deps_tbl = build_bridge_dependencies(plan, member)
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("building bin bridge deps for `{}`", bin.name)`; use a memory-mapped, reused-buffer, or borrowed alternative
         .with_context(|| format!("building bin bridge deps for `{}`", bin.name))?;
     // Explicit member-as-dep so bin source's `use <member_pkg>::*`
     // resolves through the MEMBER bridge (sibling-bridge path), not
@@ -4810,6 +5232,7 @@ fn build_bin_bridge_cargo_toml(
     let mut member_dep = InlineTable::new();
     member_dep.insert(
         "path",
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("../{}", bridge_dir_name(member))`; use a memory-mapped, reused-buffer, or borrowed alternative
         Value::String(Formatted::new(format!("../{}", bridge_dir_name(member)))),
     );
     member_dep.insert(
@@ -4829,8 +5252,12 @@ fn build_bin_bridge_cargo_toml(
     // the member bridge's belt-and-suspenders declaration.
     let mut lints_rust = Table::new();
     let mut unexpected_cfgs = InlineTable::new();
+    // TODO(lint/no-to-string): owned-string conversion via `"warn".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     unexpected_cfgs.insert("level", Value::String(Formatted::new("warn".to_owned())));
     let mut check_cfg = Array::new();
+    // TODO(lint/no-to-string): owned-string conversion via `"cfg(rudzio_test)".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     check_cfg.push(Value::String(Formatted::new("cfg(rudzio_test)".to_owned())));
     unexpected_cfgs.insert("check-cfg", Value::Array(check_cfg));
     lints_rust.insert(
@@ -4841,6 +5268,8 @@ fn build_bin_bridge_cargo_toml(
     lints_tbl.insert("rust", Item::Table(lints_rust));
     doc.insert("lints", Item::Table(lints_tbl));
 
+    // TODO(lint/no-to-string): owned-string conversion via `doc.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     Ok(doc.to_string())
 }
 
@@ -4884,13 +5313,16 @@ fn build_bridge_features(plan: &Plan, member: &MemberPlan) -> Option<Table> {
         tbl.insert(key, value(arr));
     }
 
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `BTreeSet::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut default: BTreeSet<String> = BTreeSet::new();
     if let Some(member_default) = member.features.get("default") {
         for feat in member_default {
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             let _default_inserted: bool = default.insert(feat.clone());
         }
     }
     for feat in &member.rudzio_activated_features {
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         let _default_inserted: bool = default.insert(feat.clone());
     }
     for feat in consumer_requests {
@@ -4912,6 +5344,7 @@ fn build_bridge_features(plan: &Plan, member: &MemberPlan) -> Option<Table> {
 /// requests pull in the workspace dep's own features in addition to
 /// any per-consumer overrides.
 fn collect_sibling_feature_requests(plan: &Plan, member: &MemberPlan) -> BTreeSet<String> {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `BTreeSet::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut features: BTreeSet<String> = BTreeSet::new();
     for sibling in &plan.members {
         if sibling.package_name == member.package_name {
@@ -4925,10 +5358,12 @@ fn collect_sibling_feature_requests(plan: &Plan, member: &MemberPlan) -> BTreeSe
                 && let Some(ws) = plan.workspace_deps.get(&dep.name)
             {
                 for feat in &ws.features {
+                    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                     let _inserted: bool = features.insert(feat.clone());
                 }
             }
             for feat in &dep.features {
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 let _inserted: bool = features.insert(feat.clone());
             }
         }
@@ -4963,18 +5398,23 @@ fn collect_sibling_feature_requests(plan: &Plan, member: &MemberPlan) -> BTreeSe
 /// member is lib- or bin-only. The stub still mounts the member's
 /// integration-test proxies, so a bin-only crate's `#[rudzio::test]`
 /// surface is aggregated rather than dropped (Bug #8).
+// TODO(lint/shared-error-types): error type `String` is returned by 26 functions; give each function its own error type and wrap shared causes as variants
 fn build_bridge_lib_rs(member: &MemberPlan, proxies: &[&TestBinaryProxy]) -> Result<String> {
     let body = match member.src_lib_path.as_ref() {
         Some(lib_path) => fs::read_to_string(lib_path)
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("reading member lib.rs at {}", lib_path.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
             .with_context(|| format!("reading member lib.rs at {}", lib_path.display()))?,
         // Bin-only member: the bridge's `[[bin]]` entries carry the
         // actual member-bin compile; this stub gives the bridge a lib
         // crate root so the aggregator's `extern crate <bridge>;`
         // resolves, and hosts the integration-test proxy mounts
         // appended below (Bug #8).
+        // TODO(lint/hand-written-fallback): hand-rolled `None` fallback silently substitutes a value where the missing case must propagate as a typed error (return `Err`, `bail!`, or use `?`)
         None => stub_bridge_lib_body(member),
     };
 
+    // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::with_capacity(body.len().saturating_add(512))`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut out = String::with_capacity(body.len().saturating_add(512));
     out.push_str(&body);
 
@@ -5063,6 +5503,7 @@ fn build_bridge_lib_rs(member: &MemberPlan, proxies: &[&TestBinaryProxy]) -> Res
 /// hosts the `#[cfg(rudzio_test)]` integration-test proxy mounts that
 /// `build_bridge_lib_rs` appends (Bug #8).
 fn stub_bridge_lib_body(member: &MemberPlan) -> String {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "//! Stub bridge lib for bin-only member `{name}`.\n\
     format!(
         "//! Stub bridge lib for bin-only member `{name}`.\n\
          //! Generated by cargo-rudzio under Decisions Log [C2].\n\
@@ -5081,6 +5522,7 @@ fn stub_bridge_lib_body(member: &MemberPlan) -> String {
 /// lib-bearing and bin-only bridge-lib paths so both mount the same
 /// test surface (Bug #8: bin-only members previously emitted a stub
 /// with zero mounts, dropping their integration tests).
+// TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
 fn emit_proxy_mounts(out: &mut String, proxies: &[&TestBinaryProxy]) -> Result<()> {
     for proxy in proxies {
         for (synth_name, proxy_path) in &proxy.helper_mods {
@@ -5093,6 +5535,7 @@ fn emit_proxy_mounts(out: &mut String, proxies: &[&TestBinaryProxy]) -> Result<(
                  mod {synth_name};",
             );
         }
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("__rudzio_test_{binary_id}", binary_id = proxy.binary_id)`; use a memory-mapped, reused-buffer, or borrowed alternative
         let test_mod_name = format!("__rudzio_test_{binary_id}", binary_id = proxy.binary_id);
         let path_lit = escape_rust_string_literal(&proxy.proxy_test_root.to_string_lossy())?;
         let _test_emit: FmtResult = writeln!(
@@ -5112,6 +5555,7 @@ fn emit_proxy_mounts(out: &mut String, proxies: &[&TestBinaryProxy]) -> Result<(
 /// Directory-style bins (`src/bin/<n>/main.rs` whose parent differs
 /// from the `[lib]` dir) are checked by walking the bin's own subdir;
 /// flat-style bins are checked by scanning the single entry file.
+// TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 fn bin_is_standalone(member: &MemberPlan, bin: &MemberBin) -> bool {
     let lib_dir = member.src_lib_path.as_ref().and_then(|lib| lib.parent());
     let parent = bin.src_path.parent();
@@ -5138,6 +5582,7 @@ fn bin_is_standalone(member: &MemberPlan, bin: &MemberBin) -> bool {
 /// instead compiled by its own crate that links the REAL dependency graph
 /// without `cfg(rudzio_test)`.
 fn collect_standalone_bin_targets(member: &MemberPlan) -> Vec<&MemberBin> {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `member .bin_targets
     member
         .bin_targets
         .iter()
@@ -5163,7 +5608,9 @@ fn collect_standalone_bin_targets(member: &MemberPlan) -> Vec<&MemberBin> {
 /// Filtering logic preserved verbatim from the pre-Bug-#19 mounting
 /// helper: directory-style detection (Bug #17 fix) and the
 /// standalone-bin skip.
+// TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 fn collect_bridged_bin_targets<'member>(member: &'member MemberPlan) -> Vec<&'member MemberBin> {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut out: Vec<&'member MemberBin> = Vec::new();
     // Cargo's directory-style bin convention requires BOTH:
     //   1. entry file basename == "main.rs"
@@ -5210,9 +5657,11 @@ fn collect_bridged_bin_targets<'member>(member: &'member MemberPlan) -> Vec<&'me
 /// it. Anyhow is intentionally NOT injected: rudzio's void-fn rewrite
 /// uses `::rudzio::BoxError` (defined in rudzio itself) as the error
 /// type, so no anyhow dependency leaks onto users through the bridge.
+// TODO(lint/shared-error-types): error type `Table` is returned by 2 functions; give each function its own error type and wrap shared causes as variants
 fn build_bridge_dependencies(plan: &Plan, member: &MemberPlan) -> Result<Table> {
     let mut deps = Table::new();
 
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `BTreeMap::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut merged: BTreeMap<String, DevDepSpec> = BTreeMap::new();
     for dep in &member.dev_deps {
         // Skip self-references in the member's own [dev-dependencies]
@@ -5231,12 +5680,14 @@ fn build_bridge_dependencies(plan: &Plan, member: &MemberPlan) -> Result<Table> 
             .and_modify(|existing| {
                 for feat in &dep.features {
                     if !existing.features.contains(feat) {
+                        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                         existing.features.push(feat.clone());
                     }
                 }
                 existing.uses_default_features &= dep.uses_default_features;
                 existing.section = existing.section.merge(dep.section);
             })
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             .or_insert_with(|| dep.clone());
     }
 
@@ -5286,12 +5737,16 @@ fn build_bridge_dependencies(plan: &Plan, member: &MemberPlan) -> Result<Table> 
 /// union), and `render_build_dep` — not `render_dev_dep` — drives each
 /// entry so a build-dep on a bridged sibling resolves to the REAL
 /// sibling lib rather than the test-only bridge.
+// TODO(lint/shared-error-types): error type `Option<Table>` is returned by 2 functions; give each function its own error type and wrap shared causes as variants
 fn build_bridge_build_dependencies(plan: &Plan, member: &MemberPlan) -> Result<Option<Table>> {
     if member.build_deps.is_empty() {
         return Ok(None);
     }
     let mut deps = Table::new();
     for dep in &member.build_deps {
+        // TODO(lint/no-to-string): owned-string conversion via `dep.rename.as_deref().unwrap_or(&dep.name).to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         let entry_name = dep.rename.as_deref().unwrap_or(&dep.name).to_owned();
         let item = render_build_dep(dep, plan)?;
         deps.insert(&entry_name, item);
@@ -5316,7 +5771,9 @@ fn build_bridge_build_dependencies(plan: &Plan, member: &MemberPlan) -> Result<O
 /// because there's nothing to link from them; their bins compile as
 /// standalone binaries inside the bridge crate.
 #[inline]
+// TODO(lint/shared-error-types): error type `String` is returned by 26 functions; give each function its own error type and wrap shared causes as variants
 pub fn build_main_rs(plan: &Plan, _out_dir: &Path) -> Result<String> {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::from( "#![allow(
     let mut out = String::from(
         "#![allow(
     non_snake_case,
@@ -5333,6 +5790,7 @@ pub fn build_main_rs(plan: &Plan, _out_dir: &Path) -> Result<String> {
     );
 
     let workspace_root_abs = plan.workspace_root.as_std_path();
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `BTreeSet::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut seen: BTreeSet<String> = BTreeSet::new();
     for member in &plan.members {
         if is_injected_rudzio_root(member, workspace_root_abs) {
@@ -5351,6 +5809,7 @@ pub fn build_main_rs(plan: &Plan, _out_dir: &Path) -> Result<String> {
         // `seen` guard no longer drops a member sharing a lib name; it only
         // cross-checks against the per-bin bridge idents below.
         let ident = member_bridge_lib_name(member, plan)?;
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         if !seen.insert(ident.clone()) {
             continue;
         }
@@ -5367,6 +5826,7 @@ pub fn build_main_rs(plan: &Plan, _out_dir: &Path) -> Result<String> {
         }
         for bin in collect_bridged_bin_targets(member) {
             let ident = bin_bridge_lib_ident(member, bin);
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             if !seen.insert(ident.clone()) {
                 continue;
             }
@@ -5398,10 +5858,12 @@ pub fn build_main_rs(plan: &Plan, _out_dir: &Path) -> Result<String> {
 ///
 /// Returns an error whose context chain lists each colliding helper
 /// name and every binary/file pair involved.
+// TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
 fn detect_helper_collisions(plan: &Plan) -> Result<()> {
     // helper_name → distinct canonical paths → list of binary_ids
     // referencing that path. Two distinct canonical paths under the
     // same helper_name == collision.
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `BTreeMap::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut by_helper: BTreeMap<String, BTreeMap<PathBuf, BTreeSet<String>>> = BTreeMap::new();
     for member in &plan.members {
         for test_file in &member.test_files {
@@ -5416,16 +5878,19 @@ fn detect_helper_collisions(plan: &Plan) -> Result<()> {
                     .or_default()
                     .entry(canon)
                     .or_default()
+                    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                     .insert(binary_id.clone());
             }
         }
     }
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut collision_lines: Vec<String> = Vec::new();
     for (helper_name, paths_to_bins) in &by_helper {
         if paths_to_bins.len() < 2 {
             continue;
         }
         // Build a "helper `common`:\n  bin a → path X\n  bin b → path Y" block.
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "helper `{helper_name}` resolves to {n} distinct files across binaries:",
         let mut block = format!(
             "helper `{helper_name}` resolves to {n} distinct files across binaries:",
             n = paths_to_bins.len()
@@ -5488,6 +5953,7 @@ fn file_carries_test_markers(path: &Path) -> bool {
 /// host proxy files.
 fn collect_test_binary_proxies(plan: &Plan, out_dir: &Path) -> Result<Vec<TestBinaryProxy>> {
     let members_dir = out_dir.join("members");
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut out: Vec<TestBinaryProxy> = Vec::new();
     for member in &plan.members {
         if member.test_files.is_empty() {
@@ -5507,9 +5973,11 @@ fn collect_test_binary_proxies(plan: &Plan, out_dir: &Path) -> Result<Vec<TestBi
         let member_has_self_named_root = match &member.src_lib_path {
             Some(lib_path) => {
                 let source = fs::read_to_string(lib_path)
+                    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("reading member lib.rs at {}", lib_path.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
                     .with_context(|| format!("reading member lib.rs at {}", lib_path.display()))?;
                 crate_root_declares_ident(&source, &member.lib_ident())
             }
+            // TODO(lint/hand-written-fallback): hand-rolled `None` fallback silently substitutes a value where the missing case must propagate as a typed error (return `Err`, `bail!`, or use `?`)
             None => false,
         };
         // Bug #10 (main.rs shim): the `[[test]]` entry shim (e.g.
@@ -5522,6 +5990,7 @@ fn collect_test_binary_proxies(plan: &Plan, out_dir: &Path) -> Result<Vec<TestBi
         // those helpers once per member and hoist them into every proxy
         // so the bridge crate root carries them under per-binary synth
         // names (distinct synth per binary ⇒ no duplicate-module clash).
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `member .test_entry_files
         let shim_helpers: Vec<(String, PathBuf)> = member
             .test_entry_files
             .iter()
@@ -5537,27 +6006,37 @@ fn collect_test_binary_proxies(plan: &Plan, out_dir: &Path) -> Result<Vec<TestBi
             let proxy_dir = proxies_root.join(&binary_id);
             let proxy_test_root = match test_file.file_name() {
                 Some(name) => proxy_dir.join(name),
+                // TODO(lint/hand-written-fallback): hand-rolled `None` fallback silently substitutes a value where the missing case must propagate as a typed error (return `Err`, `bail!`, or use `?`)
                 None => continue,
             };
             let helpers_raw = discover_test_root_helpers(test_file);
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `BTreeMap::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             let mut helper_synth_lookup: BTreeMap<String, String> = BTreeMap::new();
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             let mut helper_mods: Vec<(String, PathBuf)> = Vec::new();
             for (helper_name, source_path) in helpers_raw {
+                // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("__rudzio__{binary_id}__{helper_name}")`; use a memory-mapped, reused-buffer, or borrowed alternative
                 let synth = format!("__rudzio__{binary_id}__{helper_name}");
                 let proxy_path = match source_path.strip_prefix(test_root_dir) {
                     Ok(rel) => proxy_dir.join(rel),
+                    // TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
                     Err(_) => continue,
                 };
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 helper_mods.push((synth.clone(), proxy_path));
                 let _previous_synth = helper_synth_lookup.insert(helper_name, synth);
             }
             for (helper_name, source_path) in &shim_helpers {
+                // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("__rudzio__{binary_id}__{helper_name}")`; use a memory-mapped, reused-buffer, or borrowed alternative
                 let synth = format!("__rudzio__{binary_id}__{helper_name}");
                 let proxy_path = match source_path.strip_prefix(test_root_dir) {
                     Ok(rel) => proxy_dir.join(rel),
+                    // TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
                     Err(_) => continue,
                 };
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 helper_mods.push((synth.clone(), proxy_path));
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 let _previous_synth = helper_synth_lookup.insert(helper_name.clone(), synth);
             }
             out.push(TestBinaryProxy {
@@ -5566,6 +6045,7 @@ fn collect_test_binary_proxies(plan: &Plan, out_dir: &Path) -> Result<Vec<TestBi
                 helper_mods,
                 member_lib_ident: member.lib_ident(),
                 member_has_self_named_root,
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 test_root: test_file.clone(),
                 test_root_dir: test_root_dir.to_path_buf(),
                 proxy_test_root,
@@ -5584,20 +6064,24 @@ fn collect_test_binary_proxies(plan: &Plan, out_dir: &Path) -> Result<Vec<TestBi
 /// (each named `tests/integration/mod.rs`) also stays distinct.
 /// Flat single-file test files (`tests/foo.rs`, no parent dir per se
 /// — parent is `tests/`) fall back to the file stem.
+// TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 fn compute_test_binary_id(member: &MemberPlan, test_file: &Path) -> String {
     let member_part = sanitize_ident(&member.package_name);
     let parent_part = if test_file.file_name().and_then(|name| name.to_str()) == Some("mod.rs") {
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         test_file
             .parent()
             .and_then(|parent| parent.file_name())
             .and_then(|name| name.to_str())
             .map_or("root", |part| part)
     } else {
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         test_file
             .file_stem()
             .and_then(|stem| stem.to_str())
             .map_or("test", |stem| stem)
     };
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{member_part}__{}", sanitize_ident(parent_part))`; use a memory-mapped, reused-buffer, or borrowed alternative
     format!("{member_part}__{}", sanitize_ident(parent_part))
 }
 
@@ -5622,6 +6106,7 @@ fn compute_test_binary_id(member: &MemberPlan, test_file: &Path) -> String {
 /// file fails to write, or any directory creation fails. Read-fail
 /// on an individual source file is fatal so missing helpers don't
 /// silently degrade to a "first source wins" cascade.
+// TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
 fn write_test_binary_proxies(proxies: &[TestBinaryProxy]) -> Result<()> {
     // Each proxy's `proxy_test_root` already encodes its bridge-dir
     // location (`<bridge>/src/proxies/<binary_id>/<test_file>.rs`)
@@ -5632,13 +6117,16 @@ fn write_test_binary_proxies(proxies: &[TestBinaryProxy]) -> Result<()> {
             continue;
         };
         fs::create_dir_all(proxy_dir)
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("creating {}", proxy_dir.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
             .with_context(|| format!("creating {}", proxy_dir.display()))?;
         let source_files = walk_proxy_files(&proxy.test_root_dir);
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `proxy.helper_synth_lookup.keys().cloned().collect`; use a memory-mapped, reused-buffer, or borrowed alternative
         let helper_names: BTreeSet<String> = proxy.helper_synth_lookup.keys().cloned().collect();
         for source_file in source_files {
             let rel = source_file
                 .strip_prefix(&proxy.test_root_dir)
                 .with_context(|| {
+                    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "strip-prefix {} from {}",
                     format!(
                         "strip-prefix {} from {}",
                         proxy.test_root_dir.display(),
@@ -5648,6 +6136,7 @@ fn write_test_binary_proxies(proxies: &[TestBinaryProxy]) -> Result<()> {
             let dest = proxy_dir.join(rel);
             if let Some(parent) = dest.parent() {
                 fs::create_dir_all(parent)
+                    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("creating {}", parent.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
                     .with_context(|| format!("creating {}", parent.display()))?;
             }
             if source_file.extension().and_then(|ext| ext.to_str()) != Some("rs") {
@@ -5656,13 +6145,16 @@ fn write_test_binary_proxies(proxies: &[TestBinaryProxy]) -> Result<()> {
                 // via `include_str!` / `include_bytes!`, so they must be
                 // copied verbatim next to the proxy (Bug #10).
                 fs::copy(&source_file, &dest)
+                    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("copying {}", source_file.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
                     .with_context(|| format!("copying {}", source_file.display()))?;
                 continue;
             }
             let original = fs::read_to_string(&source_file)
+                // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("reading {}", source_file.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
                 .with_context(|| format!("reading {}", source_file.display()))?;
             let rewritten = if source_file == proxy.test_root {
                 let stripped = strip_helper_mod_decls(&original, &helper_names)
+                    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("stripping mod decls in {}", source_file.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
                     .with_context(|| format!("stripping mod decls in {}", source_file.display()))?;
                 rewrite_crate_paths(
                     &stripped,
@@ -5670,6 +6162,7 @@ fn write_test_binary_proxies(proxies: &[TestBinaryProxy]) -> Result<()> {
                     &proxy.member_lib_ident,
                     proxy.member_has_self_named_root,
                 )
+                // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("rewriting crate paths in {}", source_file.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
                 .with_context(|| format!("rewriting crate paths in {}", source_file.display()))?
             } else {
                 rewrite_crate_paths(
@@ -5678,8 +6171,10 @@ fn write_test_binary_proxies(proxies: &[TestBinaryProxy]) -> Result<()> {
                     &proxy.member_lib_ident,
                     proxy.member_has_self_named_root,
                 )
+                // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("rewriting crate paths in {}", source_file.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
                 .with_context(|| format!("rewriting crate paths in {}", source_file.display()))?
             };
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("writing {}", dest.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
             fs::write(&dest, rewritten).with_context(|| format!("writing {}", dest.display()))?;
         }
     }
@@ -5695,6 +6190,7 @@ fn write_test_binary_proxies(proxies: &[TestBinaryProxy]) -> Result<()> {
 /// (which surfaces later as an unresolved mod or missing fixture),
 /// but doesn't abort the whole proxy emission.
 fn walk_proxy_files(dir: &Path) -> Vec<PathBuf> {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut out: Vec<PathBuf> = Vec::new();
     let Ok(entries) = fs::read_dir(dir) else {
         return out;
@@ -5722,6 +6218,7 @@ fn walk_proxy_files(dir: &Path) -> Vec<PathBuf> {
 ///
 /// Returns an error when `source` is not valid Rust — the
 /// `prettyplease::unparse` step itself is infallible.
+// TODO(lint/shared-error-types): error type `String` is returned by 26 functions; give each function its own error type and wrap shared causes as variants
 fn rewrite_crate_paths(
     source: &str,
     helpers: &BTreeMap<String, String>,
@@ -5729,6 +6226,8 @@ fn rewrite_crate_paths(
     self_named_member: bool,
 ) -> Result<String> {
     if helpers.is_empty() && member_lib_ident.is_empty() && !self_named_member {
+        // TODO(lint/no-to-string): owned-string conversion via `source.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         return Ok(source.to_owned());
     }
     let mut file: syn::File = syn::parse_str(source).context("parsing test-binary source file")?;
@@ -5798,14 +6297,19 @@ fn inject_self_alias_glob(items: &mut Vec<syn::Item>, member_lib_ident: &str) {
 /// # Errors
 ///
 /// Returns an error when `source` is not valid Rust.
+// TODO(lint/shared-error-types): error type `String` is returned by 26 functions; give each function its own error type and wrap shared causes as variants
 fn strip_helper_mod_decls(source: &str, helpers: &BTreeSet<String>) -> Result<String> {
     if helpers.is_empty() {
+        // TODO(lint/no-to-string): owned-string conversion via `source.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         return Ok(source.to_owned());
     }
     let mut file: syn::File = syn::parse_str(source).context("parsing test-root mod.rs")?;
     file.items.retain(|item| {
         if let syn::Item::Mod(mod_item) = item
             && mod_item.content.is_none()
+            // TODO(lint/no-to-string): owned-string conversion via `mod_item.ident.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             && helpers.contains(&mod_item.ident.to_string())
         {
             false
@@ -5840,12 +6344,17 @@ fn strip_helper_mod_decls(source: &str, helpers: &BTreeSet<String>) -> Result<St
 fn rewrite_first_use_tree_ident(tree: &mut syn::UseTree, helpers: &BTreeMap<String, String>) {
     match tree {
         syn::UseTree::Path(path) => {
+            // TODO(lint/no-to-string): owned-string conversion via `path.ident.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             if let Some(synth) = helpers.get(&path.ident.to_string()) {
                 path.ident = syn::Ident::new(synth, path.ident.span());
             }
         }
         syn::UseTree::Name(name) => {
+            // TODO(lint/no-to-string): owned-string conversion via `name.ident.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             if let Some(synth) = helpers.get(&name.ident.to_string()) {
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 let original = name.ident.clone();
                 let span = name.ident.span();
                 let synth_ident = syn::Ident::new(synth, span);
@@ -5857,6 +6366,8 @@ fn rewrite_first_use_tree_ident(tree: &mut syn::UseTree, helpers: &BTreeMap<Stri
             }
         }
         syn::UseTree::Rename(rename) => {
+            // TODO(lint/no-to-string): owned-string conversion via `rename.ident.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             if let Some(synth) = helpers.get(&rename.ident.to_string()) {
                 rename.ident = syn::Ident::new(synth, rename.ident.span());
             }
@@ -5898,6 +6409,7 @@ fn crate_name_to_ident(name: &str) -> String {
 /// is equivalent to the alias for non-self-named members — whereas the
 /// pre-fix `return false` silently re-emitted the alias and collided.
 fn crate_root_declares_ident(lib_source: &str, ident: &str) -> bool {
+    // TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
     if let Ok(file) = syn::parse_file(lib_source) {
         return file.items.iter().any(|item| item_binds_ident(item, ident));
     }
@@ -5975,8 +6487,10 @@ fn use_tree_binds_ident(tree: &syn::UseTree, ident: &str) -> bool {
 /// aggregator's `--cfg rudzio_test` activation broadens that gate).
 #[inline]
 #[must_use]
+// TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 pub fn discover_test_root_helpers(test_file: &Path) -> Vec<(String, PathBuf)> {
     let Some(dir) = test_file.parent() else {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         return Vec::new();
     };
     // Cargo resolves `mod X;` in a test entry (flat `tests/<name>.rs` or
@@ -5992,13 +6506,16 @@ pub fn discover_test_root_helpers(test_file: &Path) -> Vec<(String, PathBuf)> {
         .and_then(|stem| stem.to_str())
         .map(|stem| dir.join(stem));
     let Ok(text) = fs::read_to_string(test_file) else {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         return Vec::new();
     };
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut out: Vec<(String, PathBuf)> = Vec::new();
     for raw_line in text.lines() {
         let Some(name) = parse_top_level_mod_decl(raw_line) else {
             continue;
         };
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{name}.rs")`; use a memory-mapped, reused-buffer, or borrowed alternative
         let child_file = resolution_base.join(format!("{name}.rs"));
         let child_dir_mod = resolution_base.join(&name).join("mod.rs");
         let resolved = if child_file.is_file() {
@@ -6008,6 +6525,7 @@ pub fn discover_test_root_helpers(test_file: &Path) -> Vec<(String, PathBuf)> {
         } else {
             match &subdir_base {
                 Some(base) => {
+                    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{name}.rs")`; use a memory-mapped, reused-buffer, or borrowed alternative
                     let sub_file = base.join(format!("{name}.rs"));
                     let sub_mod = base.join(&name).join("mod.rs");
                     if sub_file.is_file() {
@@ -6023,6 +6541,7 @@ pub fn discover_test_root_helpers(test_file: &Path) -> Vec<(String, PathBuf)> {
                         continue;
                     }
                 }
+                // TODO(lint/hand-written-fallback): hand-rolled `None` fallback silently substitutes a value where the missing case must propagate as a typed error (return `Err`, `bail!`, or use `?`)
                 None => continue,
             }
         };
@@ -6037,11 +6556,13 @@ pub fn discover_test_root_helpers(test_file: &Path) -> Vec<(String, PathBuf)> {
 /// nested mods inside fns or impls — those don't introduce
 /// crate-root submodules under stock cargo either, so the
 /// re-export must skip them).
+// TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 fn parse_top_level_mod_decl(raw_line: &str) -> Option<String> {
     let trimmed = raw_line.trim();
     if trimmed.starts_with("//") {
         return None;
     }
+    // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
     let after_vis = trimmed
         .strip_prefix("pub(crate) ")
         .or_else(|| trimmed.strip_prefix("pub(super) "))
@@ -6064,6 +6585,8 @@ fn parse_top_level_mod_decl(raw_line: &str) -> Option<String> {
     {
         return None;
     }
+    // TODO(lint/no-to-string): owned-string conversion via `name.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     Some(name.to_owned())
 }
 
@@ -6080,6 +6603,7 @@ fn parse_top_level_mod_decl(raw_line: &str) -> Option<String> {
 /// aggregator's contract is "every referenced dep must compile";
 /// force-enable matches that contract.
 fn force_enable(dep: &DevDepSpec) -> DevDepSpec {
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     let mut out = dep.clone();
     out.optional = false;
     out
@@ -6107,6 +6631,7 @@ fn aggregator_workspace_table(plan: &Plan) -> Table {
         if !bridge_applies_to(member) {
             continue;
         }
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "members/{}",
         members_arr.push(Value::String(Formatted::new(format!(
             "members/{}",
             bridge_dir_name(member)
@@ -6116,6 +6641,7 @@ fn aggregator_workspace_table(plan: &Plan) -> Table {
     // picks them up alongside the member bridges.
     for member in &plan.members {
         for bin in collect_bridged_bin_targets(member) {
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "members/{}",
             members_arr.push(Value::String(Formatted::new(format!(
                 "members/{}",
                 bin_bridge_dir_name(member, bin)
@@ -6127,6 +6653,7 @@ fn aggregator_workspace_table(plan: &Plan) -> Table {
     // as its own binary.
     for member in &plan.members {
         for bin in collect_standalone_bin_targets(member) {
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "members/{}",
             members_arr.push(Value::String(Formatted::new(format!(
                 "members/{}",
                 standalone_bin_dir_name(member, bin)
@@ -6167,6 +6694,7 @@ fn aggregator_bin_array() -> ArrayOfTables {
 /// via `bin_bridge_dir_name`'s member-prefixed dir, so this dedupe
 /// only guards the `extern crate` ident namespace.
 fn add_bin_bridge_deps(deps: &mut Table, plan: &Plan, workspace_root_abs: &Path) {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `BTreeSet::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut bin_bridge_seen: BTreeSet<String> = BTreeSet::new();
     for member in &plan.members {
         if is_injected_rudzio_root(member, workspace_root_abs) {
@@ -6174,12 +6702,14 @@ fn add_bin_bridge_deps(deps: &mut Table, plan: &Plan, workspace_root_abs: &Path)
         }
         for bin in collect_bridged_bin_targets(member) {
             let dep_key = bin_bridge_lib_ident(member, bin);
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             if !bin_bridge_seen.insert(dep_key.clone()) {
                 continue;
             }
             let mut tbl = InlineTable::new();
             tbl.insert(
                 "path",
+                // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "./members/{}",
                 Value::String(Formatted::new(format!(
                     "./members/{}",
                     bin_bridge_dir_name(member, bin)
@@ -6195,6 +6725,7 @@ fn add_bin_bridge_deps(deps: &mut Table, plan: &Plan, workspace_root_abs: &Path)
 }
 
 /// Build the aggregator crate's `Cargo.toml` from the resolved `Plan`.
+// TODO(lint/shared-error-types): error type `String` is returned by 26 functions; give each function its own error type and wrap shared causes as variants
 fn build_cargo_toml(plan: &Plan) -> Result<String> {
     let mut doc = DocumentMut::new();
     doc.insert("package", Item::Table(aggregator_package_table()));
@@ -6272,6 +6803,7 @@ fn build_cargo_toml(plan: &Plan) -> Result<String> {
         if bridged {
             tbl.insert(
                 "path",
+                // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "./members/{}",
                 Value::String(Formatted::new(format!(
                     "./members/{}",
                     bridge_dir_name(member)
@@ -6302,14 +6834,20 @@ fn build_cargo_toml(plan: &Plan) -> Result<String> {
     // across all appearances. Skip rudzio (injected above), the
     // aggregator itself, and intra-workspace sibling members (added
     // separately as path deps).
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `plan .members
     let member_names: BTreeSet<String> = plan
         .members
         .iter()
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         .map(|member| member.package_name.clone())
         .collect();
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `BTreeMap::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut merged: BTreeMap<String, DevDepSpec> = BTreeMap::new();
     for member in &plan.members {
         for dep in &member.dev_deps {
+            // TODO(lint/no-to-string): owned-string conversion via `dep.rename.as_deref().unwrap_or(&dep.name).to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
+            // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
             let entry_name = dep.rename.as_deref().unwrap_or(&dep.name).to_owned();
             if entry_name == RUDZIO_DEP || entry_name == AGGREGATOR_NAME {
                 continue;
@@ -6335,11 +6873,13 @@ fn build_cargo_toml(plan: &Plan) -> Result<String> {
                 .and_modify(|existing| {
                     for feat in &dep.features {
                         if !existing.features.contains(feat) {
+                            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                             existing.features.push(feat.clone());
                         }
                     }
                     existing.uses_default_features &= dep.uses_default_features;
                 })
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 .or_insert_with(|| dep.clone());
         }
     }
@@ -6365,9 +6905,12 @@ fn build_cargo_toml(plan: &Plan) -> Result<String> {
     // unwind-on-panic behavior (Bug #4). Bridge crates are workspace
     // members, so they inherit the table automatically.
     if let Some(profile) = &plan.profile {
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         doc.insert("profile", Item::Table(profile.clone()));
     }
 
+    // TODO(lint/no-to-string): owned-string conversion via `doc.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     Ok(doc.to_string())
 }
 
@@ -6388,14 +6931,17 @@ fn build_cargo_toml(plan: &Plan) -> Result<String> {
 /// emitted as `name = []` — still reachable via `--features X`,
 /// just doesn't activate anything (the deps are already on).
 fn emit_features_table(doc: &mut DocumentMut, plan: &Plan) {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `BTreeMap::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut features_table: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     for member in &plan.members {
         for (name, activations) in &member.features {
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             let entry = features_table.entry(name.clone()).or_default();
             for activation in activations {
                 if activation.starts_with("dep:") {
                     continue;
                 }
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 let _newly_inserted: bool = entry.insert(activation.clone());
             }
         }
@@ -6418,6 +6964,7 @@ fn emit_features_table(doc: &mut DocumentMut, plan: &Plan) {
 /// rename (`[workspace.dependencies] bee = { package = "b", ... }`) back
 /// to the concrete package. Non-inherited deps already carry the
 /// post-rename name in `dep.name`.
+// TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 fn real_package_name<'spec>(dep: &'spec DevDepSpec, plan: &'spec Plan) -> &'spec str {
     if dep.workspace_inherited {
         match plan
@@ -6426,6 +6973,7 @@ fn real_package_name<'spec>(dep: &'spec DevDepSpec, plan: &'spec Plan) -> &'spec
             .and_then(|ws| ws.package.as_deref())
         {
             Some(name) => name,
+            // TODO(lint/hand-written-fallback): hand-rolled `None` fallback silently substitutes a value where the missing case must propagate as a typed error (return `Err`, `bail!`, or use `?`)
             None => &dep.name,
         }
     } else {
@@ -6448,8 +6996,10 @@ fn find_bridged_sibling<'plan>(dep: &DevDepSpec, plan: &'plan Plan) -> Option<&'
 /// (cargo's extern-name rule: a non-renamed dep's crate name is its lib name,
 /// not its package name), so `use <lib_name>::…` in the consumer's test source
 /// resolves. Renamed and non-sibling deps keep their rename / package name.
+// TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 fn dev_dep_entry_name(dep: &DevDepSpec, plan: &Plan) -> String {
     if let Some(rename) = &dep.rename {
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         return rename.clone();
     }
     // A workspace-level rename (`[workspace.dependencies] bee = { package = "b", … }`
@@ -6465,11 +7015,13 @@ fn dev_dep_entry_name(dep: &DevDepSpec, plan: &Plan) -> String {
             .and_then(|ws| ws.package.as_deref())
             .is_some_and(|pkg| pkg != dep.name.as_str())
     {
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         return dep.name.clone();
     }
     if let Some(sibling) = find_bridged_sibling(dep, plan) {
         return sibling.lib_ident();
     }
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     dep.name.clone()
 }
 
@@ -6490,12 +7042,14 @@ fn dev_dep_entry_name(dep: &DevDepSpec, plan: &Plan) -> String {
 /// `default-features` propagate using the same merge rules as the
 /// workspace-inherited / direct branches in `render_dev_dep`, so feature
 /// flags reach the bridge's mirrored `[features]` table.
+// TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 fn render_sibling_bridge_dep(dep: &DevDepSpec, plan: &Plan) -> Option<Item> {
     let sibling = find_bridged_sibling(dep, plan)?;
 
     let mut tbl = InlineTable::new();
     tbl.insert(
         "path",
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("../{}", bridge_dir_name(sibling))`; use a memory-mapped, reused-buffer, or borrowed alternative
         Value::String(Formatted::new(format!("../{}", bridge_dir_name(sibling)))),
     );
     tbl.insert(
@@ -6508,6 +7062,8 @@ fn render_sibling_bridge_dep(dep: &DevDepSpec, plan: &Plan) -> Option<Item> {
     } else {
         None
     };
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
+    // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
     let mut feats: Vec<String> = ws_entry.map_or_else(Vec::new, |ws| ws.features.clone());
     feats.extend(dep.features.iter().cloned());
     feats.sort();
@@ -6543,6 +7099,7 @@ fn render_sibling_bridge_dep(dep: &DevDepSpec, plan: &Plan) -> Option<Item> {
 /// a bridged sibling resolves to the sibling's manifest dir (absolute); a
 /// build-dep on a non-bridged sibling keeps its own resolved path; and
 /// workspace / registry entries keep the exact dev-dep resolution rules.
+// TODO(lint/shared-error-types): error type `Item` is returned by 2 functions; give each function its own error type and wrap shared causes as variants
 fn render_build_dep(dep: &DevDepSpec, plan: &Plan) -> Result<Item> {
     if let Some(item) = render_build_sibling_real_dep(dep, plan) {
         return Ok(item);
@@ -6557,6 +7114,7 @@ fn render_build_dep(dep: &DevDepSpec, plan: &Plan) -> Result<Item> {
 /// fall back to the normal dev-dep resolution (`render_dev_dep`), which
 /// already handles non-bridged siblings via their resolved `path`, plus
 /// workspace and registry entries.
+// TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 fn render_build_sibling_real_dep(dep: &DevDepSpec, plan: &Plan) -> Option<Item> {
     let sibling = plan
         .members
@@ -6576,6 +7134,8 @@ fn render_build_sibling_real_dep(dep: &DevDepSpec, plan: &Plan) -> Option<Item> 
     } else {
         None
     };
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
+    // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
     let mut feats: Vec<String> = ws_entry.map_or_else(Vec::new, |ws| ws.features.clone());
     feats.extend(dep.features.iter().cloned());
     feats.sort();
@@ -6595,6 +7155,7 @@ fn render_build_sibling_real_dep(dep: &DevDepSpec, plan: &Plan) -> Option<Item> 
     }
 
     if dep.rename.is_some() {
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         tbl.insert("package", Value::String(Formatted::new(dep.name.clone())));
     }
 
@@ -6602,6 +7163,7 @@ fn render_build_sibling_real_dep(dep: &DevDepSpec, plan: &Plan) -> Option<Item> 
 }
 
 /// Render a single `DevDepSpec` as a TOML inline table (or bare version string for trivial entries).
+// TODO(lint/shared-error-types): error type `Item` is returned by 2 functions; give each function its own error type and wrap shared causes as variants
 fn render_dev_dep(dep: &DevDepSpec, plan: &Plan) -> Result<Item> {
     if let Some(item) = render_sibling_bridge_dep(dep, plan) {
         return Ok(item);
@@ -6621,18 +7183,21 @@ fn render_dev_dep(dep: &DevDepSpec, plan: &Plan) -> Result<Item> {
         && registry.is_none()
     {
         return Ok(Item::Value(Value::String(Formatted::new(
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             dep.version_req.clone(),
         ))));
     } else {
         fill_version_dep_body(&mut tbl, dep);
     }
     if dep.rename.is_some() {
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         tbl.insert("package", Value::String(Formatted::new(dep.name.clone())));
     }
     if dep.optional {
         tbl.insert("optional", Value::Boolean(Formatted::new(true)));
     }
     if let Some(name) = &registry {
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         tbl.insert("registry", Value::String(Formatted::new(name.clone())));
     }
     Ok(Item::Value(Value::InlineTable(tbl)))
@@ -6648,14 +7213,19 @@ fn render_dev_dep(dep: &DevDepSpec, plan: &Plan) -> Result<Item> {
 /// registry — cargo rejects `registry` alongside `path`/`git` — but
 /// we still preserve and emit the field when set so manifests that
 /// happen to carry it round-trip unchanged.
+// TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 fn resolve_dev_dep_registry(dep: &DevDepSpec, plan: &Plan) -> Option<String> {
     if dep.workspace_inherited {
         let ws_registry = plan
             .workspace_deps
             .get(&dep.name)
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             .and_then(|ws| ws.registry.clone());
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         dep.registry.clone().or(ws_registry)
     } else {
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         dep.registry.clone()
     }
 }
@@ -6664,11 +7234,13 @@ fn resolve_dev_dep_registry(dep: &DevDepSpec, plan: &Plan) -> Option<String> {
 /// dev-dep entry, expanding the `workspace = true` flag into the
 /// concrete location keys (`path`, `version`, or `git` + refs) the
 /// aggregator's own (empty) `[workspace]` stanza couldn't resolve.
+// TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
 fn fill_workspace_inherited_body(
     tbl: &mut InlineTable,
     dep: &DevDepSpec,
     plan: &Plan,
 ) -> Result<()> {
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     let ws = plan.workspace_deps.get(&dep.name).ok_or_else(|| {
         anyhow!(
             "dev-dep `{}` says `workspace = true` but root Cargo.toml has no `[workspace.dependencies.{}]` entry",
@@ -6679,6 +7251,7 @@ fn fill_workspace_inherited_body(
     if let Some(real_package) = &ws.package {
         tbl.insert(
             "package",
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             Value::String(Formatted::new(real_package.clone())),
         );
     }
@@ -6688,19 +7261,25 @@ fn fill_workspace_inherited_body(
             Value::String(Formatted::new(path_buf.to_string_lossy().into_owned())),
         );
     } else if let Some(version) = &ws.version_req {
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         tbl.insert("version", Value::String(Formatted::new(version.clone())));
     } else if let Some(url) = &ws.git {
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         tbl.insert("git", Value::String(Formatted::new(url.clone())));
         match &ws.git_ref {
             Some(GitRef::Rev(rev)) => {
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 tbl.insert("rev", Value::String(Formatted::new(rev.clone())));
             }
             Some(GitRef::Branch(branch)) => {
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 tbl.insert("branch", Value::String(Formatted::new(branch.clone())));
             }
             Some(GitRef::Tag(tag)) => {
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 tbl.insert("tag", Value::String(Formatted::new(tag.clone())));
             }
+            // TODO(lint/hand-written-fallback): hand-rolled `None` fallback silently substitutes a value where the missing case must propagate as a typed error (return `Err`, `bail!`, or use `?`)
             None => {}
         }
     } else {
@@ -6709,6 +7288,7 @@ fn fill_workspace_inherited_body(
             dep.name
         );
     }
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     let mut feats: Vec<String> = ws.features.clone();
     feats.extend(dep.features.iter().cloned());
     feats.sort();
@@ -6738,6 +7318,7 @@ fn fill_path_dep_body(tbl: &mut InlineTable, dep: &DevDepSpec, path_buf: &Path) 
     if !dep.features.is_empty() {
         let mut arr = Array::new();
         for feat in &dep.features {
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             arr.push(Value::String(Formatted::new(feat.clone())));
         }
         tbl.insert("features", Value::Array(arr));
@@ -6756,22 +7337,29 @@ fn fill_path_dep_body(tbl: &mut InlineTable, dep: &DevDepSpec, path_buf: &Path) 
 /// round-trips through the bridge the same way the aggregator's own
 /// `rudzio` entry and workspace-inherited entries already do.
 fn fill_git_dep_body(tbl: &mut InlineTable, dep: &DevDepSpec, url: &str) {
+    // TODO(lint/no-to-string): owned-string conversion via `url.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     tbl.insert("git", Value::String(Formatted::new(url.to_owned())));
     match &dep.git_ref {
         Some(GitRef::Rev(rev)) => {
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             tbl.insert("rev", Value::String(Formatted::new(rev.clone())));
         }
         Some(GitRef::Branch(branch)) => {
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             tbl.insert("branch", Value::String(Formatted::new(branch.clone())));
         }
         Some(GitRef::Tag(tag)) => {
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             tbl.insert("tag", Value::String(Formatted::new(tag.clone())));
         }
+        // TODO(lint/hand-written-fallback): hand-rolled `None` fallback silently substitutes a value where the missing case must propagate as a typed error (return `Err`, `bail!`, or use `?`)
         None => {}
     }
     if !dep.features.is_empty() {
         let mut arr = Array::new();
         for feat in &dep.features {
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             arr.push(Value::String(Formatted::new(feat.clone())));
         }
         tbl.insert("features", Value::Array(arr));
@@ -6789,11 +7377,13 @@ fn fill_git_dep_body(tbl: &mut InlineTable, dep: &DevDepSpec, url: &str) {
 fn fill_version_dep_body(tbl: &mut InlineTable, dep: &DevDepSpec) {
     tbl.insert(
         "version",
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         Value::String(Formatted::new(dep.version_req.clone())),
     );
     if !dep.features.is_empty() {
         let mut arr = Array::new();
         for feat in &dep.features {
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             arr.push(Value::String(Formatted::new(feat.clone())));
         }
         tbl.insert("features", Value::Array(arr));
@@ -6821,6 +7411,7 @@ fn fill_version_dep_body(tbl: &mut InlineTable, dep: &DevDepSpec) {
 #[inline]
 #[must_use]
 pub fn build_build_rs(_plan: &Plan) -> String {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut out = String::new();
     out.push_str("fn main() {\n");
     out.push_str("    println!(\"cargo:rustc-cfg=rudzio_test\");\n");
@@ -6834,7 +7425,9 @@ pub fn build_build_rs(_plan: &Plan) -> String {
 /// would but without tripping the workspace-wide `clippy::use_debug`
 /// forbid. Used by the bridge-lib codegen path that splices member-side
 /// proxy paths into `#[path = …]` attributes.
+// TODO(lint/shared-error-types): error type `String` is returned by 26 functions; give each function its own error type and wrap shared causes as variants
 fn escape_rust_string_literal(value: &str) -> Result<String> {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::with_capacity( value
     let mut buf = String::with_capacity(
         value
             .len()
@@ -6853,6 +7446,7 @@ fn escape_rust_string_literal(value: &str) -> Result<String> {
 /// the result can be spliced directly into a literal that's part of a
 /// larger string.
 fn escape_str_literal(value: &str) -> String {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::with_capacity(value.len())`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut buf = String::with_capacity(value.len());
     for character in value.chars() {
         match character {
@@ -6898,23 +7492,31 @@ fn escape_str_literal(value: &str) -> String {
 ///
 /// Used by [`Plan::restrict_to_test_binaries`] to match `--test foo`
 /// against the workspace's `[[test]]` entries.
+// TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 fn test_binary_name_for(file: &Path) -> String {
+    // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
     let stem = file
         .file_stem()
         .and_then(|os_stem| os_stem.to_str())
         .map_or("test", |stem| stem);
     if matches!(stem, "mod" | "main" | "lib") {
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         file.parent()
             .and_then(|parent| parent.file_name())
             .and_then(|os_name| os_name.to_str())
+            // TODO(lint/no-to-string): owned-string conversion via `stem.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             .map_or_else(|| stem.to_owned(), str::to_owned)
     } else {
+        // TODO(lint/no-to-string): owned-string conversion via `stem.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         stem.to_owned()
     }
 }
 
 /// Replace any non `[a-zA-Z0-9_]` chars in `value` with `_`, prefixing a digit-starter with `_`.
 fn sanitize_ident(value: &str) -> String {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::with_capacity(value.len())`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut out = String::with_capacity(value.len());
     for character in value.chars() {
         if character.is_ascii_alphanumeric() || character == '_' {
@@ -6971,6 +7573,7 @@ fn is_injected_rudzio_root(member: &MemberPlan, workspace_root_abs: &Path) -> bo
 /// Returns an error when `cargo metadata` fails or when reconciling
 /// member metadata into a `Plan` fails.
 #[inline]
+// TODO(lint/shared-error-types): error type `Plan` is returned by 4 functions; give each function its own error type and wrap shared causes as variants
 pub fn plan_from_cwd() -> Result<Plan> {
     let metadata = MetadataCommand::new()
         .no_deps()
@@ -6993,6 +7596,7 @@ pub fn plan_from_cwd() -> Result<Plan> {
 /// Returns an error when `cargo metadata` fails or when reconciling
 /// member metadata into a `Plan` fails.
 #[inline]
+// TODO(lint/shared-error-types): error type `Plan` is returned by 4 functions; give each function its own error type and wrap shared causes as variants
 pub fn plan_from_manifest(manifest_path: &Path, env: &[(&str, &str)]) -> Result<Plan> {
     let mut cmd = MetadataCommand::new();
     cmd.manifest_path(manifest_path).no_deps();
@@ -7000,6 +7604,7 @@ pub fn plan_from_manifest(manifest_path: &Path, env: &[(&str, &str)]) -> Result<
         cmd.env(*key, *value);
     }
     let metadata = cmd.exec().with_context(|| {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "failed to run `cargo metadata --no-deps --manifest-path {}`",
         format!(
             "failed to run `cargo metadata --no-deps --manifest-path {}`",
             manifest_path.display(),
@@ -7013,15 +7618,19 @@ mod self_named_root_detection_tests {
     use super::crate_root_declares_ident;
 
     /// The parseable, private `mod X;` case the guard has always handled.
+    // TODO(lint/non-rudzio-test-attribute): Non-rudzio test registration attributes are forbidden — the workspace has migrated to rudzio. Replace `#[test]`, `#[tokio::test]`, `#[compio::test]`, `#[async_std::test]`, `#[rstest]`, `#[test_case]`, or `#[bench]` with `#[rudzio::test]` inside a `#[rudzio::suite(...)]` module. `#[cfg(test)]`/`#[cfg(any(test, rudzio_test))]` gates are allowed and not flagged.
     #[test]
     fn private_mod_is_detected_when_parseable() -> anyhow::Result<()> {
+        // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert!(crate_root_declares_ident("mod project;\n", "project"));
         Ok(())
     }
 
     /// A crate-root `pub fn project()` also binds the ident.
+    // TODO(lint/non-rudzio-test-attribute): Non-rudzio test registration attributes are forbidden — the workspace has migrated to rudzio. Replace `#[test]`, `#[tokio::test]`, `#[compio::test]`, `#[async_std::test]`, `#[rstest]`, `#[test_case]`, or `#[bench]` with `#[rudzio::test]` inside a `#[rudzio::suite(...)]` module. `#[cfg(test)]`/`#[cfg(any(test, rudzio_test))]` gates are allowed and not flagged.
     #[test]
     fn fn_binding_is_detected() -> anyhow::Result<()> {
+        // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert!(crate_root_declares_ident(
             "pub fn project() {}\n",
             "project"
@@ -7030,8 +7639,10 @@ mod self_named_root_detection_tests {
     }
 
     /// A non-self-named root has no binding for the ident.
+    // TODO(lint/non-rudzio-test-attribute): Non-rudzio test registration attributes are forbidden — the workspace has migrated to rudzio. Replace `#[test]`, `#[tokio::test]`, `#[compio::test]`, `#[async_std::test]`, `#[rstest]`, `#[test_case]`, or `#[bench]` with `#[rudzio::test]` inside a `#[rudzio::suite(...)]` module. `#[cfg(test)]`/`#[cfg(any(test, rudzio_test))]` gates are allowed and not flagged.
     #[test]
     fn unrelated_ident_is_not_detected() -> anyhow::Result<()> {
+        // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert!(!crate_root_declares_ident("pub fn other() {}\n", "project"));
         Ok(())
     }
@@ -7039,9 +7650,11 @@ mod self_named_root_detection_tests {
     /// The faithful Bug #7 shape: a leading shebang (`#!`) that
     /// `syn::parse_str` rejects but rustc accepts. `syn::parse_file`
     /// consumes it, so the private `mod selfmod;` is still detected.
+    // TODO(lint/non-rudzio-test-attribute): Non-rudzio test registration attributes are forbidden — the workspace has migrated to rudzio. Replace `#[test]`, `#[tokio::test]`, `#[compio::test]`, `#[async_std::test]`, `#[rstest]`, `#[test_case]`, or `#[bench]` with `#[rudzio::test]` inside a `#[rudzio::suite(...)]` module. `#[cfg(test)]`/`#[cfg(any(test, rudzio_test))]` gates are allowed and not flagged.
     #[test]
     fn shebang_prefixed_private_mod_is_detected() -> anyhow::Result<()> {
         let source = "#!/usr/bin/env rust\nmod selfmod;\n\npub fn answer() -> u32 { 42 }\n";
+        // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert!(crate_root_declares_ident(source, "selfmod"));
         Ok(())
     }
@@ -7049,18 +7662,22 @@ mod self_named_root_detection_tests {
     /// When syn cannot parse the copy at all (rustc-accepted syntax the
     /// pinned syn does not yet know), the lexical fallback still finds the
     /// crate-root `mod selfmod;` and skips the alias.
+    // TODO(lint/non-rudzio-test-attribute): Non-rudzio test registration attributes are forbidden — the workspace has migrated to rudzio. Replace `#[test]`, `#[tokio::test]`, `#[compio::test]`, `#[async_std::test]`, `#[rstest]`, `#[test_case]`, or `#[bench]` with `#[rudzio::test]` inside a `#[rudzio::suite(...)]` module. `#[cfg(test)]`/`#[cfg(any(test, rudzio_test))]` gates are allowed and not flagged.
     #[test]
     fn lexical_fallback_finds_self_named_mod_when_syn_rejects() -> anyhow::Result<()> {
         let source = "mod selfmod;\n\npub struct Cfg { pub n: u32 = 7 }\n";
+        // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert!(crate_root_declares_ident(source, "selfmod"));
         Ok(())
     }
 
     /// The same unparseable source without a self-named `mod` must not
     /// false-positive.
+    // TODO(lint/non-rudzio-test-attribute): Non-rudzio test registration attributes are forbidden — the workspace has migrated to rudzio. Replace `#[test]`, `#[tokio::test]`, `#[compio::test]`, `#[async_std::test]`, `#[rstest]`, `#[test_case]`, or `#[bench]` with `#[rudzio::test]` inside a `#[rudzio::suite(...)]` module. `#[cfg(test)]`/`#[cfg(any(test, rudzio_test))]` gates are allowed and not flagged.
     #[test]
     fn lexical_fallback_does_not_false_positive_on_other_mod() -> anyhow::Result<()> {
         let source = "mod other;\n\npub struct Cfg { pub n: u32 = 7 }\n";
+        // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert!(!crate_root_declares_ident(source, "selfmod"));
         Ok(())
     }
@@ -7076,6 +7693,7 @@ mod escape_literal_tests {
     /// Plain input is wrapped in the two surrounding quotes.
     #[rudzio::test]
     async fn wraps_plain(_ctx: &Test) -> anyhow::Result<()> {
+        // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert_eq!(
             escape_rust_string_literal("abc")?,
             "\"abc\"",
@@ -7087,6 +7705,7 @@ mod escape_literal_tests {
     /// Empty input yields a bare `""`.
     #[rudzio::test]
     async fn wraps_empty(_ctx: &Test) -> anyhow::Result<()> {
+        // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert_eq!(
             escape_rust_string_literal("")?,
             "\"\"",
@@ -7098,6 +7717,7 @@ mod escape_literal_tests {
     /// `"` and `\` are escaped the same way `{value:?}` would.
     #[rudzio::test]
     async fn escapes_quote_and_backslash(_ctx: &Test) -> anyhow::Result<()> {
+        // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert_eq!(
             escape_rust_string_literal("a\"b\\c")?,
             "\"a\\\"b\\\\c\"",
@@ -7109,11 +7729,13 @@ mod escape_literal_tests {
     /// Control characters are rendered as Rust escape sequences.
     #[rudzio::test]
     async fn escapes_control_characters(_ctx: &Test) -> anyhow::Result<()> {
+        // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert_eq!(
             escape_rust_string_literal("line\nbreak")?,
             "\"line\\nbreak\"",
             "newline is rendered as an escape sequence",
         );
+        // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert_eq!(
             escape_rust_string_literal("tab\there")?,
             "\"tab\\there\"",

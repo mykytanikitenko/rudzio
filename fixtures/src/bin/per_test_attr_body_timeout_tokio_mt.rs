@@ -8,7 +8,9 @@
 use std::time::Duration;
 
 use rudzio::common::context::Test;
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::Multithread;
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use tokio::time::sleep;
 
 #[rudzio::suite([
@@ -24,6 +26,7 @@ mod tests {
     use super::{Duration, Test, sleep};
 
     #[rudzio::test(timeout = 1)]
+    // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     #[expect(
         clippy::print_stdout,
         reason = "this fixture verifies the per-test #[rudzio::test(timeout=1)] override fires after 1s; the marker after the cancelled sleep must never appear, and integration tests grep stdout to confirm absence"
@@ -40,6 +43,7 @@ mod tests {
     }
 
     #[rudzio::test]
+    // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     #[expect(
         clippy::print_stdout,
         reason = "this fixture verifies an unbounded sibling test runs unaffected after another test's per-test attribute timeout fires; integration tests grep stdout for this marker"

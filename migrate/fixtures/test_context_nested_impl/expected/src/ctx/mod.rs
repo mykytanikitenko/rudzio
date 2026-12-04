@@ -1,15 +1,18 @@
 use test_context::AsyncTestContext;
 
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 pub struct DeepCtx {
     pub depth: u32,
 }
 
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 impl AsyncTestContext for DeepCtx {
     async fn setup() -> Self {
         DeepCtx { depth: 0 }
     }
 
     async fn teardown(self) {
+        // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
         let _ = self.depth;
     }
 }
@@ -18,6 +21,7 @@ impl AsyncTestContext for DeepCtx {
 /// `<'test_context, R>` generics rudzio's `#[rudzio::test]` macro
 /// injects into ctx-param types, while the inner field is still your
 /// original `DeepCtx` (field access works via `Deref`/`DerefMut`).
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 pub struct DeepCtxRudzioBridge<'test_context, R>
 where
     R: ::rudzio::Runtime<'test_context> + ::core::marker::Sync,
@@ -26,6 +30,7 @@ where
     _marker: ::core::marker::PhantomData<&'test_context R>,
 }
 
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 impl<'test_context, R> ::core::ops::Deref for DeepCtxRudzioBridge<'test_context, R>
 where
     R: ::rudzio::Runtime<'test_context> + ::core::marker::Sync,
@@ -34,6 +39,7 @@ where
     fn deref(&self) -> &DeepCtx { &self.inner }
 }
 
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 impl<'test_context, R> ::core::ops::DerefMut for DeepCtxRudzioBridge<'test_context, R>
 where
     R: ::rudzio::Runtime<'test_context> + ::core::marker::Sync,
@@ -41,6 +47,8 @@ where
     fn deref_mut(&mut self) -> &mut DeepCtx { &mut self.inner }
 }
 
+// TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 impl<'test_context, R> ::core::fmt::Debug for DeepCtxRudzioBridge<'test_context, R>
 where
     R: ::rudzio::Runtime<'test_context> + ::core::marker::Sync,
@@ -56,6 +64,7 @@ where
 /// mirror what rudzio's `#[rudzio::suite(...)]` attribute expects: a
 /// lifetime and a `Runtime`-bounded type parameter, both injected
 /// invisibly at the callsite.
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 pub struct DeepCtxRudzioSuite<'suite_context, R>
 where
     R: for<'__r> ::rudzio::Runtime<'__r> + ::core::marker::Sync,
@@ -63,6 +72,8 @@ where
     _marker: ::core::marker::PhantomData<&'suite_context R>,
 }
 
+// TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 impl<'suite_context, R> ::core::fmt::Debug for DeepCtxRudzioSuite<'suite_context, R>
 where
     R: for<'__r> ::rudzio::Runtime<'__r> + ::core::marker::Sync,
@@ -72,6 +83,7 @@ where
     }
 }
 
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 impl<'suite_context, R> ::rudzio::Suite<'suite_context, R> for DeepCtxRudzioSuite<'suite_context, R>
 where
     R: for<'__r> ::rudzio::Runtime<'__r> + ::core::marker::Sync,
@@ -122,6 +134,7 @@ where
     }
 }
 
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 impl<'test_context, R> ::rudzio::Test<'test_context, R> for DeepCtxRudzioBridge<'test_context, R>
 where
     R: ::rudzio::Runtime<'test_context> + ::core::marker::Sync,

@@ -361,6 +361,7 @@ path = "fixtures/src/bin/plain_test_attr_tokio_mt.rs"
 key = "tests"
 kind = "expect"
 lints = ["clippy::unnecessary_wraps"]
+# TODO(lint/non-rudzio-test-attribute): non-rudzio test attribute in a non-Rust file (config/scripts must register tests through rudzio)
 reason = "this fixture exercises the bare #[test] attribute on a body that trivially passes; the framework requires the test fn signature to return anyhow::Result<()>"
 
 [[entry]]
@@ -749,6 +750,7 @@ lints = ["unsafe_code"]
 reason = "watchdog runs on a spawned thread; main may be sync-blocked, so cooperative ExitCode return cannot reach the process exit. _exit avoids the clippy::exit lint while preserving the deliberate force-exit semantics."
 
 [[entry]]
+# TODO(lint/expect-allow-ban-orphan): allowlist entry for expect src/runner.rs at key `terminal_width` has no matching attribute — delete the entry
 path = "src/runner.rs"
 key = "terminal_width"
 kind = "expect"
@@ -756,6 +758,7 @@ lints = ["unsafe_code"]
 reason = "zero-initialised winsize; FFI; see SAFETY comment below"
 
 [[entry]]
+# TODO(lint/expect-allow-ban-orphan): allowlist entry for expect src/runner.rs at key `terminal_width.1` has no matching attribute — delete the entry
 path = "src/runner.rs"
 key = "terminal_width.1"
 kind = "expect"

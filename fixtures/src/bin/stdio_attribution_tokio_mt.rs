@@ -10,6 +10,7 @@
 //!     alpha's or beta's.
 
 use rudzio::common::context::Test;
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::Multithread;
 
 #[rudzio::suite([
@@ -23,6 +24,7 @@ mod tests {
     use super::Test;
 
     #[rudzio::test]
+    // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     #[expect(
         clippy::print_stdout,
         clippy::print_stderr,
@@ -40,6 +42,7 @@ mod tests {
     }
 
     #[rudzio::test]
+    // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     #[expect(
         clippy::print_stdout,
         clippy::print_stderr,
@@ -57,6 +60,7 @@ mod tests {
     }
 
     #[rudzio::test]
+    // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     #[expect(
         clippy::panic,
         clippy::print_stdout,
@@ -70,6 +74,7 @@ mod tests {
         eprintln!("gamma_stderr_line_1");
         eprintln!("gamma_stderr_line_2");
         eprintln!("gamma_stderr_line_3");
+        // TODO(lint/panic-macros): `panic!` panics or aborts the program. Return a `Result` and propagate the error with `?` instead.
         panic!("gamma_panic_message_line_1\ngamma_panic_message_line_2")
     }
 }

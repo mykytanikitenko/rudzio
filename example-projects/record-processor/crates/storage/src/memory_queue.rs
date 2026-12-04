@@ -98,6 +98,7 @@ where
                 high = middle;
             }
         }
+        // TODO(lint/let-else-fallback): let-else diverts to `return Ok(..)` — the missing/error case is silently converted to success; propagate instead (`?`, `return Err(..)`, `bail!`) or use `ok_or(..)?`
         let Some(last) = low.checked_sub(1) else {
             return Ok(None);
         };

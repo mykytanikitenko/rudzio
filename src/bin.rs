@@ -85,6 +85,7 @@ pub struct NotFound {
     message: String,
 }
 
+// TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
 impl fmt::Display for NotFound {
     #[inline]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -111,6 +112,7 @@ impl Error for NotFound {}
 #[inline]
 pub fn __resolve_at_runtime(bin_name: &str) -> Result<PathBuf, NotFound> {
     let current = env::current_exe().map_err(|err| NotFound {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "rudzio::bin!(\"{bin_name}\"): failed to read \
         message: format!(
             "rudzio::bin!(\"{bin_name}\"): failed to read \
              `std::env::current_exe()`: {err}. Cargo's test runner normally \
@@ -119,6 +121,7 @@ pub fn __resolve_at_runtime(bin_name: &str) -> Result<PathBuf, NotFound> {
         ),
     })?;
     let deps_dir = current.parent().ok_or_else(|| NotFound {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "rudzio::bin!(\"{bin_name}\"): the current exe `{}` has no \
         message: format!(
             "rudzio::bin!(\"{bin_name}\"): the current exe `{}` has no \
              parent directory, so the runtime fallback can't locate a \
@@ -127,6 +130,7 @@ pub fn __resolve_at_runtime(bin_name: &str) -> Result<PathBuf, NotFound> {
         ),
     })?;
     let profile_dir = deps_dir.parent().ok_or_else(|| NotFound {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "rudzio::bin!(\"{bin_name}\"): the deps directory `{}` has no \
         message: format!(
             "rudzio::bin!(\"{bin_name}\"): the deps directory `{}` has no \
              parent, so the runtime fallback can't walk up to a \
@@ -135,6 +139,7 @@ pub fn __resolve_at_runtime(bin_name: &str) -> Result<PathBuf, NotFound> {
         ),
     })?;
     let file_name: OsString = if cfg!(windows) {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{bin_name}.exe")`; use a memory-mapped, reused-buffer, or borrowed alternative
         OsString::from(format!("{bin_name}.exe"))
     } else {
         OsString::from(bin_name)
@@ -144,6 +149,7 @@ pub fn __resolve_at_runtime(bin_name: &str) -> Result<PathBuf, NotFound> {
         return Ok(candidate);
     }
     Err(NotFound {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "rudzio::bin!(\"{bin_name}\"): no binary at `{}`. \
         message: format!(
             "rudzio::bin!(\"{bin_name}\"): no binary at `{}`. \
              `CARGO_BIN_EXE_{bin_name}` wasn't set at compile time and the \

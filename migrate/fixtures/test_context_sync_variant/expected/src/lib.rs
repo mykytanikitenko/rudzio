@@ -1,14 +1,19 @@
 use test_context::TestContext;
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 pub struct FileCtx {
     pub path: String,
 }
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 impl TestContext for FileCtx {
     fn setup() -> Self {
         FileCtx {
+            // TODO(lint/no-to-string): owned-string conversion via `"/tmp/test.txt".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             path: "/tmp/test.txt".to_owned(),
         }
     }
     fn teardown(self) {
+        // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
         let _ = self.path;
     }
 }
@@ -18,6 +23,7 @@ impl TestContext for FileCtx {
 /// `<'test_context, R>` generics rudzio's `#[rudzio::test]` macro
 /// injects into ctx-param types, while the inner field is still your
 /// original `FileCtx` (field access works via `Deref`/`DerefMut`).
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 pub struct FileCtxRudzioBridge<'test_context, R>
 where
     R: ::rudzio::Runtime<'test_context> + ::core::marker::Sync,
@@ -26,6 +32,7 @@ where
     _marker: ::core::marker::PhantomData<&'test_context R>,
 }
 
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 impl<'test_context, R> ::core::ops::Deref for FileCtxRudzioBridge<'test_context, R>
 where
     R: ::rudzio::Runtime<'test_context> + ::core::marker::Sync,
@@ -34,6 +41,7 @@ where
     fn deref(&self) -> &FileCtx { &self.inner }
 }
 
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 impl<'test_context, R> ::core::ops::DerefMut for FileCtxRudzioBridge<'test_context, R>
 where
     R: ::rudzio::Runtime<'test_context> + ::core::marker::Sync,
@@ -41,6 +49,8 @@ where
     fn deref_mut(&mut self) -> &mut FileCtx { &mut self.inner }
 }
 
+// TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 impl<'test_context, R> ::core::fmt::Debug for FileCtxRudzioBridge<'test_context, R>
 where
     R: ::rudzio::Runtime<'test_context> + ::core::marker::Sync,
@@ -56,6 +66,7 @@ where
 /// mirror what rudzio's `#[rudzio::suite(...)]` attribute expects: a
 /// lifetime and a `Runtime`-bounded type parameter, both injected
 /// invisibly at the callsite.
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 pub struct FileCtxRudzioSuite<'suite_context, R>
 where
     R: for<'__r> ::rudzio::Runtime<'__r> + ::core::marker::Sync,
@@ -63,6 +74,8 @@ where
     _marker: ::core::marker::PhantomData<&'suite_context R>,
 }
 
+// TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 impl<'suite_context, R> ::core::fmt::Debug for FileCtxRudzioSuite<'suite_context, R>
 where
     R: for<'__r> ::rudzio::Runtime<'__r> + ::core::marker::Sync,
@@ -72,6 +85,7 @@ where
     }
 }
 
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 impl<'suite_context, R> ::rudzio::Suite<'suite_context, R> for FileCtxRudzioSuite<'suite_context, R>
 where
     R: for<'__r> ::rudzio::Runtime<'__r> + ::core::marker::Sync,
@@ -122,6 +136,7 @@ where
     }
 }
 
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 impl<'test_context, R> ::rudzio::Test<'test_context, R> for FileCtxRudzioBridge<'test_context, R>
 where
     R: ::rudzio::Runtime<'test_context> + ::core::marker::Sync,
@@ -147,6 +162,7 @@ where
     ),
     ]
 )]
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 mod tests {
     use super::*;
     /* pre-migration (rudzio-migrate):
@@ -158,9 +174,11 @@ mod tests {
     */
     #[::rudzio::test]
     async fn reads_path(ctx: &mut FileCtxRudzioBridge) {
+        // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert!(! ctx.path.is_empty());
     }
 }
 #[cfg(test)]
 #[::rudzio::main]
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 fn main() {}

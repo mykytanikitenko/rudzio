@@ -6,4 +6,5 @@ edition = "2024"
 [dependencies]
 
 [dev-dependencies]
+# TODO(lint/workspace-deps): [dev-dependencies] rstest: inline version string "0.22" (must be workspace = true)
 rstest = "0.22"

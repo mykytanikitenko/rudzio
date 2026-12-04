@@ -1,12 +1,15 @@
 use test_context::AsyncTestContext;
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 pub struct DbCtx {
     pub conn_id: u32,
 }
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 impl AsyncTestContext for DbCtx {
     async fn setup() -> Self {
         DbCtx { conn_id: 42 }
     }
     async fn teardown(self) {
+        // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
         let _ = self.conn_id;
     }
 }
@@ -16,6 +19,7 @@ impl AsyncTestContext for DbCtx {
 /// `<'test_context, R>` generics rudzio's `#[rudzio::test]` macro
 /// injects into ctx-param types, while the inner field is still your
 /// original `DbCtx` (field access works via `Deref`/`DerefMut`).
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 pub struct DbCtxRudzioBridge<'test_context, R>
 where
     R: ::rudzio::Runtime<'test_context> + ::core::marker::Sync,
@@ -24,6 +28,7 @@ where
     _marker: ::core::marker::PhantomData<&'test_context R>,
 }
 
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 impl<'test_context, R> ::core::ops::Deref for DbCtxRudzioBridge<'test_context, R>
 where
     R: ::rudzio::Runtime<'test_context> + ::core::marker::Sync,
@@ -32,6 +37,7 @@ where
     fn deref(&self) -> &DbCtx { &self.inner }
 }
 
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 impl<'test_context, R> ::core::ops::DerefMut for DbCtxRudzioBridge<'test_context, R>
 where
     R: ::rudzio::Runtime<'test_context> + ::core::marker::Sync,
@@ -39,6 +45,8 @@ where
     fn deref_mut(&mut self) -> &mut DbCtx { &mut self.inner }
 }
 
+// TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 impl<'test_context, R> ::core::fmt::Debug for DbCtxRudzioBridge<'test_context, R>
 where
     R: ::rudzio::Runtime<'test_context> + ::core::marker::Sync,
@@ -54,6 +62,7 @@ where
 /// mirror what rudzio's `#[rudzio::suite(...)]` attribute expects: a
 /// lifetime and a `Runtime`-bounded type parameter, both injected
 /// invisibly at the callsite.
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 pub struct DbCtxRudzioSuite<'suite_context, R>
 where
     R: for<'__r> ::rudzio::Runtime<'__r> + ::core::marker::Sync,
@@ -61,6 +70,8 @@ where
     _marker: ::core::marker::PhantomData<&'suite_context R>,
 }
 
+// TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 impl<'suite_context, R> ::core::fmt::Debug for DbCtxRudzioSuite<'suite_context, R>
 where
     R: for<'__r> ::rudzio::Runtime<'__r> + ::core::marker::Sync,
@@ -70,6 +81,7 @@ where
     }
 }
 
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 impl<'suite_context, R> ::rudzio::Suite<'suite_context, R> for DbCtxRudzioSuite<'suite_context, R>
 where
     R: for<'__r> ::rudzio::Runtime<'__r> + ::core::marker::Sync,
@@ -120,6 +132,7 @@ where
     }
 }
 
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 impl<'test_context, R> ::rudzio::Test<'test_context, R> for DbCtxRudzioBridge<'test_context, R>
 where
     R: ::rudzio::Runtime<'test_context> + ::core::marker::Sync,
@@ -145,6 +158,7 @@ where
     ),
     ]
 )]
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 mod tests {
     use super::*;
     /* pre-migration (rudzio-migrate):
@@ -156,9 +170,11 @@ mod tests {
     */
     #[::rudzio::test]
     async fn uses_db(ctx: &mut DbCtxRudzioBridge) {
+        // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert_eq!(ctx.conn_id, 42);
     }
 }
 #[cfg(test)]
 #[::rudzio::main]
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 fn main() {}

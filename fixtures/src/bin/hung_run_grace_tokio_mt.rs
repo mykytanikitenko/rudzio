@@ -15,7 +15,9 @@ use std::time::Duration;
 
 use rudzio::common::context::Suite;
 use rudzio::common::context::Test;
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::Multithread;
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use tokio::task::spawn_blocking;
 
 /// Sync sleep duration used inside the body's `spawn_blocking`. One
@@ -41,6 +43,7 @@ mod tests {
     /// `Cancelled`). Either way, the spawned-blocking thread keeps
     /// running. Layer 1 is what saves us.
     #[rudzio::test]
+    // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     #[expect(
         clippy::print_stdout,
         reason = "this fixture asserts Layer 1's cancel-grace watchdog force-exits the process before the body completes; the println! is the unreached marker that the integration test greps for absence"

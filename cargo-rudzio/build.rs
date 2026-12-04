@@ -72,6 +72,7 @@ include!("build/source_fingerprint.rs");
 
 use std::env;
 use std::error::Error;
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -80,19 +81,24 @@ use std::time::{SystemTime, UNIX_EPOCH};
 /// Sentinel for "no git identity resolvable".
 const UNKNOWN: &str = "unknown";
 
+// TODO(lint/shared-error-types): error slot uses `Box<dyn Error>`, which is shared-by-construction; use a concrete per-function error type
 fn main() -> Result<(), Box<dyn Error>> {
     let version = env::var("CARGO_PKG_VERSION")
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("CARGO_PKG_VERSION is not set: {err}")`; use a memory-mapped, reused-buffer, or borrowed alternative
         .map_err(|err| format!("CARGO_PKG_VERSION is not set: {err}"))?;
     let epoch = SystemTime::now()
         .duration_since(UNIX_EPOCH)
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("system clock before unix epoch: {err}")`; use a memory-mapped, reused-buffer, or borrowed alternative
         .map_err(|err| format!("system clock before unix epoch: {err}"))?
         .as_secs();
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{version}-{epoch}")`; use a memory-mapped, reused-buffer, or borrowed alternative
     let stamp = format!("{version}-{epoch}");
     println!("cargo::rustc-env=CARGO_RUDZIO_BUILD_STAMP={stamp}");
     println!("cargo::rustc-env=CARGO_RUDZIO_BUILD_VERSION={version}");
 
     let manifest_dir = PathBuf::from(
         env::var("CARGO_MANIFEST_DIR")
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("CARGO_MANIFEST_DIR is not set: {err}")`; use a memory-mapped, reused-buffer, or borrowed alternative
             .map_err(|err| format!("CARGO_MANIFEST_DIR is not set: {err}"))?,
     );
     let (head, dirty) = git_identity(&manifest_dir);
@@ -104,6 +110,9 @@ fn main() -> Result<(), Box<dyn Error>> {
         source_fingerprint::ENV,
         source_hash
     );
+    // TODO(lint/no-to-string): owned-string conversion via `UNKNOWN.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
+    // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
     let profile = env::var("PROFILE").unwrap_or_else(|_| UNKNOWN.to_owned());
     println!("cargo::rustc-env=CARGO_RUDZIO_BUILD_PROFILE={profile}");
 
@@ -133,11 +142,13 @@ fn main() -> Result<(), Box<dyn Error>> {
 /// Resolve the repository's `.git` directory for `dir`, handling the
 /// git-worktree case where `.git` is a file (`gitdir: <path>`) rather
 /// than a directory.
+// TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 fn git_dir(dir: &Path) -> Option<PathBuf> {
     let dot_git = dir.join(".git");
     if dot_git.is_dir() {
         return Some(dot_git);
     }
+    // TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
     let contents = fs::read_to_string(&dot_git).ok()?;
     let gitdir = contents.strip_prefix("gitdir:")?.trim();
     Some(PathBuf::from(gitdir))
@@ -154,8 +165,12 @@ fn git_identity(dir: &Path) -> (String, String) {
         "CARGO_RUDZIO_BUILD_GIT_DIRTY",
         git_cmd(dir, &["status", "--porcelain", "--untracked-files=no"]).map(|out| {
             if out.is_empty() {
+                // TODO(lint/no-to-string): owned-string conversion via `"clean".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 "clean".to_owned()
             } else {
+                // TODO(lint/no-to-string): owned-string conversion via `"dirty".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 "dirty".to_owned()
             }
         }),
@@ -166,17 +181,25 @@ fn git_identity(dir: &Path) -> (String, String) {
 /// A non-empty `override_var` in the environment wins over `git_value`;
 /// with neither, the result is `"unknown"`.
 fn resolve_stamp(override_var: &str, git_value: Option<String>) -> String {
+    // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
+    // TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
     env::var(override_var)
         .ok()
+        // TODO(lint/no-to-string): owned-string conversion via `value.trim().to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         .map(|value| value.trim().to_owned())
         .filter(|value| !value.is_empty())
         .or(git_value)
+        // TODO(lint/no-to-string): owned-string conversion via `UNKNOWN.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         .unwrap_or_else(|| UNKNOWN.to_owned())
 }
 
 /// Run `git -C <dir> <args>`, returning trimmed stdout, or `None` when
 /// the command cannot run or exits non-zero (git missing / not a repo).
+// TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 fn git_cmd(dir: &Path, args: &[&str]) -> Option<String> {
+    // TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
     let output = Command::new("git")
         .arg("-C")
         .arg(dir)
@@ -186,5 +209,8 @@ fn git_cmd(dir: &Path, args: &[&str]) -> Option<String> {
     if !output.status.success() {
         return None;
     }
+    // TODO(lint/no-to-string): owned-string conversion via `String::from_utf8(output.stdout).ok()?.trim().to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
+    // TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
     Some(String::from_utf8(output.stdout).ok()?.trim().to_owned())
 }

@@ -1,6 +1,7 @@
 //! Read → parse → mutate → emit pipeline for a single Rust source
 //! file.
 
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
 use std::fs;
 use std::panic;
 use std::path::Path;
@@ -74,6 +75,7 @@ pub fn process_file(
     report: &mut Report,
 ) -> Result<Option<Outcome>> {
     let source: Arc<str> =
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("reading {}", path.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
         Arc::from(fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?);
     let mut tree: syn::File = match syn::parse_file(&source) {
         Ok(parsed) => parsed,
@@ -81,6 +83,7 @@ pub fn process_file(
             report.warn(
                 path.to_path_buf(),
                 Some(err.span().start().line),
+                // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("syn parse failed: {err}; skipping file")`; use a memory-mapped, reused-buffer, or borrowed alternative
                 format!("syn parse failed: {err}; skipping file"),
             );
             return Ok(None);
@@ -88,6 +91,7 @@ pub fn process_file(
     };
 
     let rewrite = rewrite::apply(
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         Arc::clone(&source),
         &mut tree,
         opts.default_runtime,
@@ -121,6 +125,7 @@ pub fn process_file(
         // Last-resort safety net: if prettyplease still panics on some
         // shape we didn't normalise, skip the whole rewrite with a
         // warning rather than aborting the run.
+        // TODO(lint/let-else-fallback): let-else diverts to `return Ok(..)` — the missing/error case is silently converted to success; propagate instead (`?`, `return Err(..)`, `bail!`) or use `ok_or(..)?`
         let Ok(mut rendered) =
             panic::catch_unwind(panic::AssertUnwindSafe(|| prettyplease::unparse(&tree)))
         else {
@@ -136,6 +141,8 @@ pub fn process_file(
         }
         rendered
     } else {
+        // TODO(lint/no-to-string): owned-string conversion via `source.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         source.to_string()
     };
     if opts.preserve_originals && rewrite.changed {
@@ -147,10 +154,12 @@ pub fn process_file(
 
     if !opts.dry_run {
         let bak = backup::copy_before_write(path)
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("backing up {}", path.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
             .with_context(|| format!("backing up {}", path.display()))?;
         if matches!(bak, backup::Outcome::Created(_)) {
             report.backed_up(bak.path().to_path_buf());
         }
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("writing {}", path.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
         fs::write(path, &output).with_context(|| format!("writing {}", path.display()))?;
         report.touched(path.to_path_buf());
     }
@@ -162,6 +171,7 @@ pub fn process_file(
 /// attribute lines until we hit something else; return the
 /// earliest-attribute byte offset (start of the line the first
 /// encountered attribute lives on).
+// TODO(lint/shared-error-types): error type `usize` is returned by 4 functions; give each function its own error type and wrap shared causes as variants
 fn backward_scan_to_attrs(text: &str, const_pos: usize) -> Result<usize> {
     // `const_pos` points at `c` of the placeholder const; the newline
     // immediately before it (at const_pos-1) terminates the attribute
@@ -174,6 +184,7 @@ fn backward_scan_to_attrs(text: &str, const_pos: usize) -> Result<usize> {
         // `rfind('\n')` returns the same newline forever.
         // saturating_sub floors at 0 (the start-of-file sentinel); this
         // is intentional, not a masked failure.
+        // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
         let search_end = earliest.saturating_sub(1);
         // Real error path: `search_end` is derived from byte offsets into
         // `text`; an out-of-range slice means the offsets were corrupted.
@@ -192,6 +203,7 @@ fn backward_scan_to_attrs(text: &str, const_pos: usize) -> Result<usize> {
             break;
         };
         // +1 to step past the newline; bounded by search_end below.
+        // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
         let line_start = prev_newline.saturating_add(1);
         let line = text
             .get(line_start..search_end)
@@ -211,6 +223,7 @@ fn backward_scan_to_attrs(text: &str, const_pos: usize) -> Result<usize> {
 /// covers the outermost attribute through the closing brace.
 fn capture_item_source(item: &syn::Item, source: &str) -> Result<Option<String>> {
     let start = if let syn::Item::Impl(impl_block) = item {
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         impl_block
             .attrs
             .iter()
@@ -230,19 +243,25 @@ fn capture_item_source(item: &syn::Item, source: &str) -> Result<Option<String>>
     let captured = source
         .get(start..end)
         .context("capture_item_source: item span exceeds source length")?;
+    // TODO(lint/no-to-string): owned-string conversion via `captured.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     Ok(Some(captured.to_owned()))
 }
 
 /// Leading-spaces character count for `text`.
+// TODO(lint/shared-error-types): error type `String` is returned by 26 functions; give each function its own error type and wrap shared causes as variants
 fn indent_at(text: &str, pos: usize) -> Result<String> {
     // Real error path: `pos` is a byte offset into `text`; out-of-range
     // means a corrupted offset.
     let prefix = text.get(..pos).context("indent_at: pos past end of text")?;
     // +1 steps past the newline; map_or(0, ...) handles "no newline".
+    // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
+    // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
     let line_start = prefix.rfind('\n').map_or(0, |idx| idx.saturating_add(1));
     let line = text
         .get(line_start..pos)
         .context("indent_at: line_start..pos out of range")?;
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `line .chars()
     Ok(line
         .chars()
         .take_while(|ch| *ch == ' ' || *ch == '\t')
@@ -261,13 +280,18 @@ fn leading_space_count(text: &str) -> usize {
 /// Strip the common leading whitespace shared across non-empty lines so
 /// the original's relative indentation is preserved while we place it
 /// under the target indent.
+// TODO(lint/shared-error-types): error type `String` is returned by 26 functions; give each function its own error type and wrap shared causes as variants
 fn normalize_snippet_indent(snippet: &str) -> Result<String> {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `snippet.lines().collect`; use a memory-mapped, reused-buffer, or borrowed alternative
     let lines: Vec<&str> = snippet.lines().collect();
     if lines.len() <= 1 {
+        // TODO(lint/no-to-string): owned-string conversion via `snippet.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         return Ok(snippet.to_owned());
     }
     // The first line starts at the attribute byte, so it has no leading
     // indent; ignore it when computing common indent.
+    // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
     let min_indent: usize = lines
         .iter()
         .skip(1)
@@ -275,6 +299,7 @@ fn normalize_snippet_indent(snippet: &str) -> Result<String> {
         .map(|line| leading_space_count(line))
         .min()
         .unwrap_or_default();
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::with_capacity(snippet.len())`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut out = String::with_capacity(snippet.len());
     for (idx, line) in lines.iter().enumerate() {
         if idx == 0 {
@@ -305,6 +330,7 @@ fn normalize_snippet_indent(snippet: &str) -> Result<String> {
 /// leading-whitespace length is `checked_sub` + `?`, so the theoretical
 /// (in-practice unreachable) underflow surfaces as
 /// [`TypedError::ByteOffset`] rather than being masked.
+// TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
 fn parse_sentinel_line(line: &str) -> Result<Option<(&str, usize)>, TypedError> {
     let trimmed = line.trim_end_matches(['\n', '\r']);
     let leading_len = trimmed
@@ -317,18 +343,23 @@ fn parse_sentinel_line(line: &str) -> Result<Option<(&str, usize)>, TypedError> 
     // Accept both `/// <sentinel>` and `///<sentinel>` forms; the
     // former is what prettyplease emits when the doc string starts with
     // a leading space, the latter without.
+    // TODO(lint/let-else-fallback): let-else diverts to `return Ok(..)` — the missing/error case is silently converted to success; propagate instead (`?`, `return Err(..)`, `bail!`) or use `ok_or(..)?`
     let Some(after_triple_raw) = body.strip_prefix("///") else {
         return Ok(None);
     };
+    // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
     let after_triple = after_triple_raw
         .strip_prefix(' ')
         .map_or(after_triple_raw, |value| value);
+    // TODO(lint/let-else-fallback): let-else diverts to `return Ok(..)` — the missing/error case is silently converted to success; propagate instead (`?`, `return Err(..)`, `bail!`) or use `ok_or(..)?`
     let Some(after_prefix) = after_triple.strip_prefix(SENTINEL_INNER_PREFIX) else {
         return Ok(None);
     };
+    // TODO(lint/let-else-fallback): let-else diverts to `return Ok(..)` — the missing/error case is silently converted to success; propagate instead (`?`, `return Err(..)`, `bail!`) or use `ok_or(..)?`
     let Some(digits) = after_prefix.strip_suffix(SENTINEL_INNER_SUFFIX) else {
         return Ok(None);
     };
+    // TODO(lint/let-else-fallback): let-else diverts to `return Ok(..)` — the missing/error case is silently converted to success; propagate instead (`?`, `return Err(..)`, `bail!`) or use `ok_or(..)?`
     let Ok(idx) = digits.parse::<usize>() else {
         return Ok(None);
     };
@@ -337,6 +368,7 @@ fn parse_sentinel_line(line: &str) -> Result<Option<(&str, usize)>, TypedError> 
 
 /// Append a `/* pre-migration (rudzio-migrate): … */` block comment
 /// covering `snippet`, preserving the leading `indent` on every line.
+// TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
 fn push_block_comment(out: &mut String, indent: &str, snippet: &str) -> Result<()> {
     out.push_str(indent);
     out.push_str("/* pre-migration (rudzio-migrate):\n");
@@ -355,6 +387,7 @@ fn push_block_comment(out: &mut String, indent: &str, snippet: &str) -> Result<(
 
 /// Re-indent `original` so each line carries `indent` as a prefix. When
 /// `indent` is empty, returns the original verbatim (typical case).
+// TODO(lint/shared-error-types): error type `String` is returned by 26 functions; give each function its own error type and wrap shared causes as variants
 fn reindent_block(original: &str, indent: &str) -> Result<String> {
     // The impl's source already carries its own leading indent relative
     // to its position in the input file; the placeholder's `indent`
@@ -363,6 +396,8 @@ fn reindent_block(original: &str, indent: &str) -> Result<String> {
     // interior whitespace. Otherwise prepend `indent` on each line —
     // rare case, mostly defensive.
     if indent.is_empty() {
+        // TODO(lint/no-to-string): owned-string conversion via `original.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         return Ok(original.to_owned());
     }
     // Real error path: capacity overflow on a pathologically long indent
@@ -375,6 +410,7 @@ fn reindent_block(original: &str, indent: &str) -> Result<String> {
         .len()
         .checked_add(extra)
         .context("reindent_block: capacity overflow")?;
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::with_capacity(capacity)`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut out = String::with_capacity(capacity);
     for (idx, line) in original.lines().enumerate() {
         if idx > 0 {
@@ -399,6 +435,7 @@ fn reindent_block(original: &str, indent: &str) -> Result<String> {
 // error path would violate the no-fake-solutions rule. The fn carries
 // no non-result-fns hazard, so it is not even flagged.
 fn render_bridge_for_file(path: &Path, resolver: &TestContextResolver) -> String {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut out = String::new();
     for plan in resolver.plans.values() {
         if plan.impl_file == path {
@@ -414,6 +451,7 @@ fn render_bridge_for_file(path: &Path, resolver: &TestContextResolver) -> String
 /// placeholder const that prettyplease can render. Returns one
 /// `SalvagedImpl` per replacement.
 fn salvage_verbatim_impls(file: &mut syn::File, source: &str) -> Result<Vec<SalvagedImpl>> {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut out = Vec::new();
     salvage_verbatim_impls_in_items(&mut file.items, source, &mut out)?;
     Ok(out)
@@ -421,6 +459,7 @@ fn salvage_verbatim_impls(file: &mut syn::File, source: &str) -> Result<Vec<Salv
 
 /// Recursive helper for [`salvage_verbatim_impls`] that handles a
 /// single items list (top-level or nested module body).
+// TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
 fn salvage_verbatim_impls_in_items(
     items: &mut [syn::Item],
     source: &str,
@@ -436,13 +475,17 @@ fn salvage_verbatim_impls_in_items(
             false
         };
         if impl_has_verbatim {
+            // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
             let original_source = capture_item_source(item, source)?
+                // TODO(lint/no-to-string): owned-string conversion via `quote::ToTokens::to_token_stream(item).to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 .unwrap_or_else(|| quote::ToTokens::to_token_stream(item).to_string());
             let index = out.len();
             out.push(SalvagedImpl {
                 index,
                 original_source,
             });
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("__RUDZIO_MIGRATE_VERBATIM_IMPL_PLACEHOLDER_{index}")`; use a memory-mapped, reused-buffer, or borrowed alternative
             let ident_str = format!("__RUDZIO_MIGRATE_VERBATIM_IMPL_PLACEHOLDER_{index}");
             let ident = syn::Ident::new(&ident_str, proc_macro2::Span::call_site());
             let placeholder: syn::Item = syn::parse_quote! {
@@ -470,6 +513,7 @@ fn salvage_verbatim_impls_in_items(
 /// types BEFORE the suite block + fn main keeps the generated diff
 /// readable: the user reads the new declarations first, then sees them
 /// referenced.
+// TODO(lint/shared-error-types): error type `String` is returned by 26 functions; give each function its own error type and wrap shared causes as variants
 fn splice_bridge_before_first_suite_or_main(output: &str, bridge: &str) -> Result<String> {
     const ANCHORS: &[&str] = &[
         "#[::rudzio::suite(",
@@ -491,7 +535,10 @@ fn splice_bridge_before_first_suite_or_main(output: &str, bridge: &str) -> Resul
             .and_then(|next| next.checked_add(1))
             .context("splice_bridge_before_first_suite_or_main: byte offset overflow")?;
     }
+    // TODO(lint/let-else-fallback): let-else diverts to `return Ok(..)` — the missing/error case is silently converted to success; propagate instead (`?`, `return Err(..)`, `bail!`) or use `ok_or(..)?`
     let Some(idx) = earliest_anchor else {
+        // TODO(lint/no-to-string): owned-string conversion via `output.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         let mut out = output.to_owned();
         if !out.ends_with('\n') {
             out.push('\n');
@@ -501,6 +548,8 @@ fn splice_bridge_before_first_suite_or_main(output: &str, bridge: &str) -> Resul
     };
     // saturating capacity hint is intentional (over-reserve is harmless).
     let mut out =
+        // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::with_capacity(output.len().saturating_add(bridge.len()).saturating_add(1))`; use a memory-mapped, reused-buffer, or borrowed alternative
         String::with_capacity(output.len().saturating_add(bridge.len()).saturating_add(1));
     // Real error path: `idx` is an anchor byte offset from the line scan;
     // an out-of-range split means the offset bookkeeping is corrupted.
@@ -523,6 +572,8 @@ fn splice_bridge_before_first_suite_or_main(output: &str, bridge: &str) -> Resul
 /// block carrying the user's original test fn body.
 fn splice_preserved_originals(output: &str, originals: &[String]) -> Result<String> {
     if originals.is_empty() {
+        // TODO(lint/no-to-string): owned-string conversion via `output.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         return Ok(output.to_owned());
     }
     let total_originals: usize = originals.iter().map(String::len).sum();
@@ -531,6 +582,7 @@ fn splice_preserved_originals(output: &str, originals: &[String]) -> Result<Stri
         .checked_add(total_originals)
         .and_then(|value| value.checked_add(256))
         .context("splice_preserved_originals: capacity overflow")?;
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::with_capacity(capacity)`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut out = String::with_capacity(capacity);
     for line in output.split_inclusive('\n') {
         if let Some((indent, idx)) = parse_sentinel_line(line)?
@@ -551,8 +603,11 @@ fn splice_preserved_originals(output: &str, originals: &[String]) -> Result<Stri
 /// block and swaps it back for the original impl source text captured
 /// earlier.
 fn splice_salvaged_verbatim_impls(output: &str, salvaged: &[SalvagedImpl]) -> Result<String> {
+    // TODO(lint/no-to-string): owned-string conversion via `output.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     let mut result = output.to_owned();
     for entry in salvaged {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "const __RUDZIO_MIGRATE_VERBATIM_IMPL_PLACEHOLDER_{}: () = ();",
         let const_line = format!(
             "const __RUDZIO_MIGRATE_VERBATIM_IMPL_PLACEHOLDER_{}: () = ();",
             entry.index

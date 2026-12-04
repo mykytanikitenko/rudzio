@@ -77,6 +77,7 @@ where
         &'stream mut self,
         cancel: &CancellationToken,
     ) -> Result<Option<&'stream [AccountBalance]>, Self::Error> {
+        // TODO(lint/let-else-fallback): let-else diverts to `return Ok(..)` — the missing/error case is silently converted to success; propagate instead (`?`, `return Err(..)`, `bail!`) or use `ok_or(..)?`
         let Some((client, state)) = self
             .state
             .next_client(self.next, cancel)
@@ -227,6 +228,7 @@ where
                         .await
                         .map_err(ApplyError::StoreTx)?;
                 }
+                // TODO(lint/let-else-fallback): let-else diverts to `return Ok(..)` — the missing/error case is silently converted to success; propagate instead (`?`, `return Err(..)`, `bail!`) or use `ok_or(..)?`
                 let Some(state) = self
                     .state
                     .load_client(client, cancel)
@@ -331,6 +333,7 @@ where
                 Ok(())
             }
             Transaction::Dispute { client, tx } => {
+                // TODO(lint/let-else-fallback): let-else diverts to `return Ok(..)` — the missing/error case is silently converted to success; propagate instead (`?`, `return Err(..)`, `bail!`) or use `ok_or(..)?`
                 let Some(record) = self
                     .state
                     .load_tx(tx, cancel)
@@ -390,6 +393,7 @@ where
                 Ok(())
             }
             Transaction::Resolve { client, tx } => {
+                // TODO(lint/let-else-fallback): let-else diverts to `return Ok(..)` — the missing/error case is silently converted to success; propagate instead (`?`, `return Err(..)`, `bail!`) or use `ok_or(..)?`
                 let Some(record) = self
                     .state
                     .load_tx(tx, cancel)
@@ -449,6 +453,7 @@ where
                 Ok(())
             }
             Transaction::Chargeback { client, tx } => {
+                // TODO(lint/let-else-fallback): let-else diverts to `return Ok(..)` — the missing/error case is silently converted to success; propagate instead (`?`, `return Err(..)`, `bail!`) or use `ok_or(..)?`
                 let Some(record) = self
                     .state
                     .load_tx(tx, cancel)

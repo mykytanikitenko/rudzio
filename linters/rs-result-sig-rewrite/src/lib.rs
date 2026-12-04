@@ -68,6 +68,7 @@ use syn::{
 /// In `--pub-only` mode the transformer restricts itself to these so the
 /// converted signatures don't violate the workspace lint without a real
 /// error path. See `.opencode/issues.md` 2026-05-29 finding.
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 fn is_bare_pub(vis: &Visibility) -> bool {
     matches!(vis, Visibility::Public(_))
 }
@@ -77,6 +78,7 @@ fn is_bare_pub(vis: &Visibility) -> bool {
 /// locked by an external API (std, futures, etc.) so the impl cannot
 /// return `Result<...>` even if the implementor would like to.
 /// Matched by trait path right-most ident.
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 pub const TRAIT_SKIP_LIST: &[&str] = &[
     "Display",
     "Debug",
@@ -164,6 +166,7 @@ pub const TRAIT_SKIP_LIST: &[&str] = &[
 /// One byte-range substitution recorded against the original source.
 /// `start == end` denotes a pure insertion at offset `start`.
 #[derive(Debug, Clone)]
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 struct Edit {
     /// Inclusive byte offset where the replacement begins.
     start: usize,
@@ -181,6 +184,7 @@ struct Edit {
 /// Outcome of a single-file transformation. The caller decides how
 /// to surface the new source (diff, write back, etc.).
 #[derive(Debug)]
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 pub struct TransformOutcome {
     /// Full rewritten source. Identical to the input if nothing was
     /// transformed.
@@ -206,6 +210,8 @@ pub struct TransformOutcome {
 /// Parse `source`, plan every edit, and return the rewritten text.
 /// `source` must be a complete Rust file syn can parse; a parse
 /// failure is bubbled up so the CLI can return exit code 2.
+// TODO(lint/shared-error-types): error type `TransformOutcome` is returned by 2 functions; give each function its own error type and wrap shared causes as variants
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 pub fn transform(source: &str) -> Result<TransformOutcome> {
     transform_with_options(source, false)
 }
@@ -219,7 +225,10 @@ pub fn transform(source: &str) -> Result<TransformOutcome> {
 ///
 /// Returns `Err` if the source fails to parse or an internal edit
 /// range is out of bounds.
+// TODO(lint/shared-error-types): error type `TransformOutcome` is returned by 2 functions; give each function its own error type and wrap shared causes as variants
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 pub fn transform_with_options(source: &str, pub_only: bool) -> Result<TransformOutcome> {
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     let parsed = syn::parse_file(source).map_err(|e| anyhow!("parse error: {e}"))?;
 
     let mut planner = Planner::new(source, pub_only);
@@ -228,6 +237,7 @@ pub fn transform_with_options(source: &str, pub_only: bool) -> Result<TransformO
     if !planner.converted_names.is_empty() {
         let mut visitor = CallSiteVisitor {
             converted: &planner.converted_names,
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             sites: Vec::new(),
         };
         visitor.visit_file(&parsed);
@@ -239,6 +249,8 @@ pub fn transform_with_options(source: &str, pub_only: bool) -> Result<TransformO
     let mut edits = planner.edits;
     edits.sort_by(|a, b| b.start.cmp(&a.start).then_with(|| b.seq.cmp(&a.seq)));
 
+    // TODO(lint/no-to-string): owned-string conversion via `source.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     let mut out = source.to_owned();
     for edit in edits {
         if edit.start > out.len() || edit.end > out.len() || edit.start > edit.end {
@@ -264,6 +276,7 @@ pub fn transform_with_options(source: &str, pub_only: bool) -> Result<TransformO
 }
 
 /// Per-file mutable state threaded through the walker.
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 struct Planner<'src> {
     source: &'src str,
     /// When set, only bare-`pub` fns are rewritten.
@@ -279,13 +292,18 @@ struct Planner<'src> {
     next_seq: usize,
 }
 
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 impl<'src> Planner<'src> {
+    // TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
     fn new(source: &'src str, pub_only: bool) -> Self {
         Self {
             source,
             pub_only,
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             edits: Vec::new(),
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             logs: Vec::new(),
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `BTreeSet::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             converted_names: BTreeSet::new(),
             transformed: 0,
             skipped: 0,
@@ -298,6 +316,7 @@ impl<'src> Planner<'src> {
 
     fn push_edit(&mut self, start: usize, end: usize, replacement: String) {
         let seq = self.next_seq;
+        // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
         self.next_seq = self.next_seq.saturating_add(1);
         self.edits.push(Edit {
             start,
@@ -315,10 +334,12 @@ impl<'src> Planner<'src> {
             match item {
                 Item::Fn(f) => {
                     if has_proc_macro_attr(&f.attrs) {
+                        // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
                         self.skipped = self.skipped.saturating_add(1);
                         continue;
                     }
                     if self.pub_only && !is_bare_pub(&f.vis) {
+                        // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
                         self.skipped = self.skipped.saturating_add(1);
                         continue;
                     }
@@ -357,6 +378,7 @@ impl<'src> Planner<'src> {
                     // invocations are opaque to syn beyond their
                     // surface tokens. Leaving them untouched is the
                     // only safe option.
+                    // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
                     self.skipped = self.skipped.saturating_add(1);
                 }
                 _ => {}
@@ -367,22 +389,27 @@ impl<'src> Planner<'src> {
     fn walk_impl(&mut self, imp: &ItemImpl) {
         let (skipped_trait, trait_label) = match &imp.trait_ {
             Some((_, path, _)) => {
+                // TODO(lint/no-to-string): owned-string conversion via `s.ident.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 let last = path.segments.last().map(|s| s.ident.to_string());
                 let in_skip = last
                     .as_deref()
                     .is_some_and(|name| TRAIT_SKIP_LIST.contains(&name));
                 (in_skip, last)
             }
+            // TODO(lint/hand-written-fallback): hand-rolled `None` fallback silently substitutes a value where the missing case must propagate as a typed error (return `Err`, `bail!`, or use `?`)
             None => (false, None),
         };
         for impl_item in &imp.items {
             if let ImplItem::Fn(f) = impl_item {
                 if has_proc_macro_attr(&f.attrs) {
+                    // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
                     self.skipped = self.skipped.saturating_add(1);
                     continue;
                 }
                 if skipped_trait {
                     self.log_skip_trait(trait_label.as_deref(), &f.sig);
+                    // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
                     self.skipped = self.skipped.saturating_add(1);
                     continue;
                 }
@@ -391,6 +418,7 @@ impl<'src> Planner<'src> {
                 // is Some for non-skip-list traits) are conservatively
                 // skipped too: their signature is locked by the trait.
                 if self.pub_only && (imp.trait_.is_some() || !is_bare_pub(&f.vis)) {
+                    // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
                     self.skipped = self.skipped.saturating_add(1);
                     continue;
                 }
@@ -400,20 +428,28 @@ impl<'src> Planner<'src> {
     }
 
     fn log_skip_trait(&mut self, trait_label: Option<&str>, sig: &Signature) {
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         let trait_name = trait_label.unwrap_or("<trait>");
+        // TODO(lint/no-to-string): owned-string conversion via `sig.ident.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         let method = sig.ident.to_string();
         let line = sig.fn_token.span.start().line;
         self.logs
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("skipping {trait_name}::{method} at line {line}")`; use a memory-mapped, reused-buffer, or borrowed alternative
             .push(format!("skipping {trait_name}::{method} at line {line}"));
     }
 
     fn process_fn(&mut self, sig: &Signature, block: &Block) {
         if sig.constness.is_some() {
+            // TODO(lint/no-to-string): owned-string conversion via `sig.ident.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             let name = sig.ident.to_string();
             let line = sig.fn_token.span.start().line;
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "skipping const fn {name} at line {line}: anyhow::Result<T> cannot be constructed in const context"
             self.logs.push(format!(
                 "skipping const fn {name} at line {line}: anyhow::Result<T> cannot be constructed in const context"
             ));
+            // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
             self.skipped = self.skipped.saturating_add(1);
             self.exit_code = 3;
             return;
@@ -422,11 +458,15 @@ impl<'src> Planner<'src> {
         let return_mode = classify_return(&sig.output);
         let mode = match return_mode {
             ReturnClass::AlreadyResult | ReturnClass::Never => {
+                // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
                 self.skipped = self.skipped.saturating_add(1);
                 if matches!(return_mode, ReturnClass::Never) {
+                    // TODO(lint/no-to-string): owned-string conversion via `sig.ident.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+                    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                     let name = sig.ident.to_string();
                     let line = sig.fn_token.span.start().line;
                     self.logs
+                        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("skipping never-return fn {name} at line {line}")`; use a memory-mapped, reused-buffer, or borrowed alternative
                         .push(format!("skipping never-return fn {name} at line {line}"));
                 }
                 return;
@@ -440,8 +480,12 @@ impl<'src> Planner<'src> {
         self.rewrite_body(block, mode);
         self.collect_hazards(block);
 
+        // TODO(lint/no-to-string): owned-string conversion via `sig.ident.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         self.converted_names.insert(sig.ident.to_string());
+        // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
         self.transformed = self.transformed.saturating_add(1);
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "transformed fn {name} at line {line}",
         self.logs.push(format!(
             "transformed fn {name} at line {line}",
             name = sig.ident,
@@ -453,16 +497,21 @@ impl<'src> Planner<'src> {
         match &sig.output {
             ReturnType::Default => {
                 let paren_close = sig.paren_token.span.close().byte_range();
+                // TODO(lint/no-to-string): owned-string conversion via `" -> anyhow::Result<()>".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 self.push_edit(paren_close.end, paren_close.end, " -> anyhow::Result<()>".to_owned());
             }
             ReturnType::Type(arrow, ty) => {
+                // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
                 let _ = mode;
                 let start = arrow.span().byte_range().start;
                 let end = ty.span().byte_range().end;
+                // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
                 let ty_text = self
                     .source
                     .get(ty.span().byte_range())
                     .unwrap_or("()");
+                // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("-> anyhow::Result<{ty_text}>")`; use a memory-mapped, reused-buffer, or borrowed alternative
                 self.push_edit(start, end, format!("-> anyhow::Result<{ty_text}>"));
             }
         }
@@ -471,6 +520,7 @@ impl<'src> Planner<'src> {
     fn rewrite_body(&mut self, block: &Block, mode: TransformMode) {
         // Rewrite every `return X;` / `return;` reachable in this
         // fn's scope (excluding closures and nested item fns).
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         let mut return_visitor = ReturnVisitor { returns: Vec::new() };
         return_visitor.visit_block(block);
         for ret in return_visitor.returns {
@@ -497,10 +547,14 @@ impl<'src> Planner<'src> {
             }
             (TransformMode::Unit, TailKind::Expr(span)) => {
                 let end = span.byte_range().end;
+                // TODO(lint/no-to-string): owned-string conversion via `";".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 self.push_edit(end, end, ";".to_owned());
                 self.push_edit(
                     close_brace.start,
                     close_brace.start,
+                    // TODO(lint/no-to-string): owned-string conversion via `" Ok(())\n".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+                    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                     "    Ok(())\n".to_owned(),
                 );
             }
@@ -508,6 +562,8 @@ impl<'src> Planner<'src> {
                 self.push_edit(
                     close_brace.start,
                     close_brace.start,
+                    // TODO(lint/no-to-string): owned-string conversion via `" Ok(())\n".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+                    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                     "    Ok(())\n".to_owned(),
                 );
             }
@@ -518,12 +574,17 @@ impl<'src> Planner<'src> {
                     self.push_edit(
                         line_start,
                         line_start,
+                        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "{indent}// FIXME(rs-cleanup): tail expr returns impl Trait; verify Ok-wrap compiles\n"
                         format!(
                             "{indent}// FIXME(rs-cleanup): tail expr returns impl Trait; verify Ok-wrap compiles\n"
                         ),
                     );
                 }
+                // TODO(lint/no-to-string): owned-string conversion via `"Ok(".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 self.push_edit(range.start, range.start, "Ok(".to_owned());
+                // TODO(lint/no-to-string): owned-string conversion via `")".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 self.push_edit(range.end, range.end, ")".to_owned());
             }
             (TransformMode::Value | TransformMode::ImplTrait, TailKind::None) => {
@@ -534,6 +595,8 @@ impl<'src> Planner<'src> {
                 self.push_edit(
                     close_brace.start,
                     close_brace.start,
+                    // TODO(lint/no-to-string): owned-string conversion via `" // FIXME(rs-cleanup): non-Unit fn has no tail expression; add `Ok(...)` manually\n".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+                    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                     "    // FIXME(rs-cleanup): non-Unit fn has no tail expression; add `Ok(...)` manually\n".to_owned(),
                 );
             }
@@ -543,12 +606,19 @@ impl<'src> Planner<'src> {
     fn rewrite_return(&mut self, ret: &ExprReturn) {
         let return_kw = ret.return_token.span.byte_range();
         match &ret.expr {
+            // TODO(lint/hand-written-fallback): hand-rolled `None` fallback silently substitutes a value where the missing case must propagate as a typed error (return `Err`, `bail!`, or use `?`)
             None => {
+                // TODO(lint/no-to-string): owned-string conversion via `" Ok(())".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 self.push_edit(return_kw.end, return_kw.end, " Ok(())".to_owned());
             }
             Some(expr) => {
                 let r = expr.span().byte_range();
+                // TODO(lint/no-to-string): owned-string conversion via `"Ok(".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 self.push_edit(r.start, r.start, "Ok(".to_owned());
+                // TODO(lint/no-to-string): owned-string conversion via `")".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 self.push_edit(r.end, r.end, ")".to_owned());
             }
         }
@@ -556,9 +626,11 @@ impl<'src> Planner<'src> {
 
     fn collect_hazards(&mut self, block: &Block) {
         let mut hz = HazardVisitor {
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             sites: Vec::new(),
         };
         hz.visit_block(block);
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `BTreeSet::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         let mut seen_lines: BTreeSet<usize> = BTreeSet::new();
         for site in hz.sites {
             if !seen_lines.insert(site.line) {
@@ -569,11 +641,13 @@ impl<'src> Planner<'src> {
             self.push_edit(
                 line_start,
                 line_start,
+                // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "{indent}// TODO(rs-cleanup): {kind} at line {ln} — review and replace with Result-propagating equivalent\n",
                 format!(
                     "{indent}// TODO(rs-cleanup): {kind} at line {ln} — review and replace with Result-propagating equivalent\n",
                     ln = site.line,
                 ),
             );
+            // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
             self.hazard_todos = self.hazard_todos.saturating_add(1);
         }
     }
@@ -584,13 +658,16 @@ impl<'src> Planner<'src> {
         self.push_edit(
             line_start,
             line_start,
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{indent}// FIXME(rs-cleanup): callee returns Result, add ?\n")`; use a memory-mapped, reused-buffer, or borrowed alternative
             format!("{indent}// FIXME(rs-cleanup): callee returns Result, add ?\n"),
         );
+        // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
         self.fixme_callsites = self.fixme_callsites.saturating_add(1);
     }
 }
 
 #[derive(Debug, Clone, Copy)]
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 enum TransformMode {
     Unit,
     Value,
@@ -600,6 +677,7 @@ enum TransformMode {
 /// Tail-statement classification. `Span` carries the span of the
 /// wrappable expression (or macro) so the rewrite_body match arms
 /// can directly compute byte ranges without re-inspecting the stmt.
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 enum TailKind {
     /// Tail is a `return ...` — handled by the return-rewrite pass.
     Return,
@@ -610,6 +688,7 @@ enum TailKind {
     None,
 }
 
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 enum ReturnClass {
     AlreadyResult,
     Never,
@@ -618,6 +697,7 @@ enum ReturnClass {
     ImplTrait,
 }
 
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 fn classify_return(rt: &ReturnType) -> ReturnClass {
     match rt {
         ReturnType::Default => ReturnClass::Unit,
@@ -625,6 +705,8 @@ fn classify_return(rt: &ReturnType) -> ReturnClass {
             Type::Never(_) => ReturnClass::Never,
             Type::ImplTrait(_) => ReturnClass::ImplTrait,
             Type::Path(p) => {
+                // TODO(lint/no-to-string): owned-string conversion via `s.ident.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 let last = p.path.segments.last().map(|s| s.ident.to_string());
                 if last.as_deref() == Some("Result") {
                     ReturnClass::AlreadyResult
@@ -638,8 +720,11 @@ fn classify_return(rt: &ReturnType) -> ReturnClass {
     }
 }
 
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 fn has_proc_macro_attr(attrs: &[syn::Attribute]) -> bool {
     attrs.iter().any(|a| {
+        // TODO(lint/no-to-string): owned-string conversion via `s.ident.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         let last = a.path().segments.last().map(|s| s.ident.to_string());
         matches!(
             last.as_deref(),
@@ -651,10 +736,16 @@ fn has_proc_macro_attr(attrs: &[syn::Attribute]) -> bool {
 /// Return the byte offset of the start of the line containing
 /// `pos`, plus the leading whitespace of that line as a String for
 /// indent-preserving comment insertion.
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 fn line_start_with_indent(source: &str, pos: usize) -> (usize, String) {
+    // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
     let head = source.get(..pos).unwrap_or("");
+    // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
+    // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
     let line_start = head.rfind('\n').map(|i| i.saturating_add(1)).unwrap_or(0);
+    // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
     let prefix = source.get(line_start..pos).unwrap_or("");
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `prefix .chars()
     let indent: String = prefix
         .chars()
         .take_while(|c| *c == ' ' || *c == '\t')
@@ -665,10 +756,12 @@ fn line_start_with_indent(source: &str, pos: usize) -> (usize, String) {
 /// Visitor that collects `return` expressions inside a fn body
 /// without descending into closures or nested item fns (those have
 /// their own return scopes).
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 struct ReturnVisitor<'ast> {
     returns: Vec<&'ast ExprReturn>,
 }
 
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 impl<'ast> Visit<'ast> for ReturnVisitor<'ast> {
     fn visit_expr_return(&mut self, node: &'ast ExprReturn) {
         self.returns.push(node);
@@ -683,6 +776,7 @@ impl<'ast> Visit<'ast> for ReturnVisitor<'ast> {
 }
 
 #[derive(Debug, Clone, Copy)]
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 enum HazardKind {
     Unwrap,
     Expect,
@@ -694,7 +788,9 @@ enum HazardKind {
     MaskingArith,
 }
 
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 impl HazardKind {
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     const fn label(self) -> &'static str {
         match self {
             Self::Unwrap => "unwrap",
@@ -709,6 +805,7 @@ impl HazardKind {
     }
 }
 
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 struct HazardSite {
     kind: HazardKind,
     line: usize,
@@ -718,10 +815,12 @@ struct HazardSite {
 /// Mirrors `linters/non-result-fns::HazardVisitor` but records site
 /// positions so the rewriter can attach TODO comments at the right
 /// line.
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 struct HazardVisitor {
     sites: Vec<HazardSite>,
 }
 
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 impl HazardVisitor {
     fn record(&mut self, kind: HazardKind, span: Span) {
         let r = span.byte_range();
@@ -733,8 +832,11 @@ impl HazardVisitor {
     }
 }
 
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 impl<'ast> Visit<'ast> for HazardVisitor {
     fn visit_expr_method_call(&mut self, node: &'ast syn::ExprMethodCall) {
+        // TODO(lint/no-to-string): owned-string conversion via `node.method.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         let name = node.method.to_string();
         let span = node.method.span();
         match name.as_str() {
@@ -782,6 +884,8 @@ impl<'ast> Visit<'ast> for HazardVisitor {
 
     fn visit_macro(&mut self, node: &'ast syn::Macro) {
         if let Some(seg) = node.path.segments.last() {
+            // TODO(lint/no-to-string): owned-string conversion via `seg.ident.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             let name = seg.ident.to_string();
             if matches!(
                 name.as_str(),
@@ -806,6 +910,8 @@ impl<'ast> Visit<'ast> for HazardVisitor {
         if let Type::Path(p) = node.ty.as_ref()
             && let Some(seg) = p.path.segments.last()
         {
+            // TODO(lint/no-to-string): owned-string conversion via `seg.ident.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             let name = seg.ident.to_string();
             if matches!(
                 name.as_str(),
@@ -834,15 +940,19 @@ impl<'ast> Visit<'ast> for HazardVisitor {
 /// segment matches a fn this run converted. Only handles
 /// `Expr::Call` (path call) — method-call dispatch is too dynamic
 /// to resolve textually.
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 struct CallSiteVisitor<'a> {
     converted: &'a BTreeSet<String>,
     sites: Vec<Span>,
 }
 
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
 impl<'a, 'ast> Visit<'ast> for CallSiteVisitor<'a> {
     fn visit_expr_call(&mut self, node: &'ast ExprCall) {
         if let Expr::Path(ExprPath { path, .. }) = node.func.as_ref()
             && let Some(seg) = path.segments.last()
+            // TODO(lint/no-to-string): owned-string conversion via `seg.ident.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             && self.converted.contains(&seg.ident.to_string())
         {
             self.sites.push(node.span());
@@ -857,34 +967,47 @@ impl<'a, 'ast> Visit<'ast> for CallSiteVisitor<'a> {
 /// tool runs on. Lines that are identical at the same index are
 /// emitted as context with a leading space; differing runs emit
 /// `-` and `+` lines side-by-side.
+// TODO(lint/module-only): lib.rs and mod.rs hold module wiring only; move implementation into a dedicated module file
+// TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 pub fn render_diff(old: &str, new: &str) -> String {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `old.lines().collect`; use a memory-mapped, reused-buffer, or borrowed alternative
     let a: Vec<&str> = old.lines().collect();
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `new.lines().collect`; use a memory-mapped, reused-buffer, or borrowed alternative
     let b: Vec<&str> = new.lines().collect();
     let m = a.len();
     let n = b.len();
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `vec![vec![0usize; n.saturating_add(1)]; m.saturating_add(1)]`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut dp = vec![vec![0usize; n.saturating_add(1)]; m.saturating_add(1)];
     for i in 0..m {
         for j in 0..n {
             let cell = if a.get(i) == b.get(j) {
+                // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
+                // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
                 dp.get(i)
                     .and_then(|row| row.get(j))
                     .copied()
                     .unwrap_or(0)
                     .saturating_add(1)
             } else {
+                // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
                 let up = dp
                     .get(i)
+                    // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
                     .and_then(|row| row.get(j.saturating_add(1)))
                     .copied()
                     .unwrap_or(0);
+                // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
                 let left = dp
+                    // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
                     .get(i.saturating_add(1))
                     .and_then(|row| row.get(j))
                     .copied()
                     .unwrap_or(0);
                 up.max(left)
             };
+            // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
             if let Some(row) = dp.get_mut(i.saturating_add(1))
+                // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
                 && let Some(slot) = row.get_mut(j.saturating_add(1))
             {
                 *slot = cell;
@@ -892,46 +1015,66 @@ pub fn render_diff(old: &str, new: &str) -> String {
         }
     }
 
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut ops: Vec<(char, &str)> = Vec::new();
     let mut i = m;
     let mut j = n;
     while i > 0 && j > 0 {
+        // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         let ai = a.get(i.saturating_sub(1)).copied().unwrap_or("");
+        // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         let bj = b.get(j.saturating_sub(1)).copied().unwrap_or("");
         if ai == bj {
             ops.push((' ', ai));
+            // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
             i = i.saturating_sub(1);
+            // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
             j = j.saturating_sub(1);
             continue;
         }
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         let up = dp
+            // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
             .get(i.saturating_sub(1))
             .and_then(|row| row.get(j))
             .copied()
             .unwrap_or(0);
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         let left = dp
             .get(i)
+            // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
             .and_then(|row| row.get(j.saturating_sub(1)))
             .copied()
             .unwrap_or(0);
         if up >= left {
             ops.push(('-', ai));
+            // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
             i = i.saturating_sub(1);
         } else {
             ops.push(('+', bj));
+            // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
             j = j.saturating_sub(1);
         }
     }
     while i > 0 {
+        // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         ops.push(('-', a.get(i.saturating_sub(1)).copied().unwrap_or("")));
+        // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
         i = i.saturating_sub(1);
     }
     while j > 0 {
+        // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         ops.push(('+', b.get(j.saturating_sub(1)).copied().unwrap_or("")));
+        // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
         j = j.saturating_sub(1);
     }
     ops.reverse();
 
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::from("--- before\n+++ after\n")`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut out = String::from("--- before\n+++ after\n");
     for (op, line) in ops {
         out.push(op);

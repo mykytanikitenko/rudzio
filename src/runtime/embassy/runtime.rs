@@ -6,6 +6,7 @@
 //! no cross-thread channels on the block-on path, no `ForceSend`-style
 //! wrappers.
 
+// TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
 #![allow(
     unsafe_code,
     reason = "unsafe glue around embassy_executor::raw::Executor — see per-site SAFETY comments"
@@ -13,6 +14,7 @@
 
 use std::fmt;
 use std::future;
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
 use std::mem;
 use std::pin::Pin;
@@ -40,6 +42,7 @@ fn __pender(context: *mut ()) {
     // SAFETY: `context` is the `&'static Signaler` pointer we passed to
     // `Executor::new` in `Runtime::new`; it lives for the rest of the
     // process.
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     let signaler: &'static Signaler = unsafe { &*(context.cast::<Signaler>()) };
     signaler.signal();
 }
@@ -59,6 +62,7 @@ struct Signaler {
 
 impl Signaler {
     /// Build a signaler with the latch cleared and no waiters.
+    // TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
     const fn new() -> Self {
         Self {
             flag: Mutex::new(false),
@@ -67,6 +71,7 @@ impl Signaler {
     }
 
     /// Set the latch and wake any thread parked in [`Self::wait`].
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     fn signal(&self) {
         {
             let mut guard = match self.flag.lock() {
@@ -80,6 +85,7 @@ impl Signaler {
 
     /// Block until [`Self::signal`] is observed, clearing the latch
     /// before returning so the next wait can be re-armed.
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     fn wait(&self) {
         let mut guard = match self.flag.lock() {
             Ok(guard) => guard,
@@ -97,6 +103,7 @@ impl Signaler {
 
 /// Type-erased future boxed so one `TaskStorage` concrete type covers every
 /// spawn. `!Send` is fine because embassy tasks run on the executor thread.
+// TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
 type ErasedTask = Pin<Box<dyn Future<Output = ()> + 'static>>;
 
 pub struct Runtime {
@@ -107,13 +114,16 @@ pub struct Runtime {
     /// `Executor` contains a `PhantomData<*mut ()>` which marks it `!Sync`;
     /// `SendWrapper` promotes the whole runtime to `Send + Sync`, matching
     /// what user context types borrowing `&Runtime` need.
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     executor: SendWrapper<&'static Executor>,
     /// Shared signaler driving the `block_on` parking loop.
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     signaler: &'static Signaler,
     /// Cached spawner. Also `!Send` via a `*mut ()` `PhantomData`.
     spawner: SendWrapper<Spawner>,
 }
 
+// TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
 impl fmt::Debug for Runtime {
     #[inline]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -151,15 +161,23 @@ impl Runtime {
     /// Always succeeds; the `io::Result` mirrors the sibling constructors
     /// for a uniform `MakeRuntimeFn` signature.
     #[inline]
+    // TODO(lint/shared-error-types): error type `Self` is returned by 17 functions; give each function its own error type and wrap shared causes as variants
+    // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
+    // TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
     pub fn new(config: &Config) -> io::Result<Self> {
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `Box::new(Signaler::new())`; use a memory-mapped, reused-buffer, or borrowed alternative
         let signaler: &'static Signaler = Box::leak(Box::new(Signaler::new()));
         let signaler_ctx: *mut () = ptr::from_ref(signaler).cast_mut().cast::<()>();
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `Box::new(Executor::new(signaler_ctx))`; use a memory-mapped, reused-buffer, or borrowed alternative
         let executor: &'static Executor = Box::leak(Box::new(Executor::new(signaler_ctx)));
         let spawner = executor.spawner();
         Ok(Self {
             executor: SendWrapper::new(executor),
             signaler,
             spawner: SendWrapper::new(spawner),
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             config: config.clone(),
         })
     }
@@ -173,7 +191,10 @@ impl Runtime {
     /// the spawn becomes a no-op and `block_on` surfaces as a `--run-timeout`
     /// — preferable to a panic.
     fn spawn_erased(&self, task: ErasedTask) {
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `Box::new(TaskStorage::new())`; use a memory-mapped, reused-buffer, or borrowed alternative
         let storage: &'static TaskStorage<ErasedTask> = Box::leak(Box::new(TaskStorage::new()));
+        // TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
         if let Ok(token) = TaskStorage::spawn(storage, || task) {
             self.spawner.spawn(token);
         }
@@ -185,6 +206,7 @@ impl<'rt> RuntimeTrait<'rt> for Runtime {
     fn block_on<F>(&self, fut: F) -> F::Output
     where
         F: Future + 'rt,
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         F::Output: 'static,
     {
         // The output slot lives on this thread's stack for the whole
@@ -199,13 +221,17 @@ impl<'rt> RuntimeTrait<'rt> for Runtime {
         // completed, so the task can never outlive borrows captured by
         // `fut`. The transmute changes only the lifetime parameter; the
         // boxed future's layout is unchanged.
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         let fut_static: Pin<Box<dyn Future<Output = F::Output> + 'static>> = unsafe {
             mem::transmute::<
                 Pin<Box<dyn Future<Output = F::Output> + 'rt>>,
+                // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
                 Pin<Box<dyn Future<Output = F::Output> + 'static>>,
+                // TODO(lint/no-implicit-alloc): implicit heap allocation via `Box::pin(fut)`; use a memory-mapped, reused-buffer, or borrowed alternative
             >(Box::pin(fut))
         };
 
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `Box::pin(async move {
         self.spawn_erased(Box::pin(async move {
             let output = fut_static.await;
             // SAFETY: `slot` is alive for the whole `drive_until` call below
@@ -225,6 +251,7 @@ impl<'rt> RuntimeTrait<'rt> for Runtime {
     }
 
     #[inline]
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     fn name(&self) -> &'static str {
         "embassy::Runtime"
     }
@@ -245,8 +272,10 @@ impl<'rt> RuntimeTrait<'rt> for Runtime {
     }
 
     #[inline]
+    // TODO(lint/shared-error-types): error type `JoinError>> + Send + 'rt` is returned by 20 functions; give each function its own error type and wrap shared causes as variants
     fn spawn<F>(&self, fut: F) -> impl Future<Output = Result<F::Output, JoinError>> + Send + 'rt
     where
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         F: Future + Send + 'static,
         F::Output: Send,
     {
@@ -254,12 +283,15 @@ impl<'rt> RuntimeTrait<'rt> for Runtime {
     }
 
     #[inline]
+    // TODO(lint/shared-error-types): error type `JoinError>> + Send + 'rt` is returned by 20 functions; give each function its own error type and wrap shared causes as variants
     fn spawn_blocking<F, T>(
         &self,
         func: F,
     ) -> impl Future<Output = Result<T, JoinError>> + Send + 'rt
     where
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         F: FnOnce() -> T + Send + 'static,
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         T: Send + 'static,
     {
         let (tx, rx) = mpsc::channel::<T>();
@@ -270,8 +302,10 @@ impl<'rt> RuntimeTrait<'rt> for Runtime {
     }
 
     #[inline]
+    // TODO(lint/shared-error-types): error type `JoinError>> + 'rt` is returned by 10 functions; give each function its own error type and wrap shared causes as variants
     fn spawn_local<F>(&self, fut: F) -> impl Future<Output = Result<F::Output, JoinError>> + 'rt
     where
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         F: Future + 'static,
     {
         spawn_task_local(&self.spawner, fut)
@@ -294,16 +328,22 @@ unsafe impl<T> Send for SlotPtr<T> {}
 fn spawn_task<F>(
     spawner: &Spawner,
     fut: F,
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
 ) -> impl Future<Output = Result<F::Output, JoinError>> + Send + 'static
 where
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     F: Future + Send + 'static,
     F::Output: Send,
 {
     let (tx, rx) = mpsc::channel::<F::Output>();
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Box::pin(async move {
     let erased: ErasedTask = Box::pin(async move {
         let _unused = tx.send(fut.await);
     });
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Box::new(TaskStorage::new())`; use a memory-mapped, reused-buffer, or borrowed alternative
     let storage: &'static TaskStorage<ErasedTask> = Box::leak(Box::new(TaskStorage::new()));
+    // TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
     if let Ok(token) = TaskStorage::spawn(storage, || erased) {
         spawner.spawn(token);
     }
@@ -316,26 +356,36 @@ where
 fn spawn_task_local<F>(
     spawner: &Spawner,
     fut: F,
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
 ) -> impl Future<Output = Result<F::Output, JoinError>> + 'static
 where
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     F: Future + 'static,
 {
     let wrapped_fut = SendWrapper::new(async move { SendWrapper::new(fut.await) });
     let (tx, rx) = mpsc::channel::<SendWrapper<F::Output>>();
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Box::pin(async move {
     let erased: ErasedTask = Box::pin(async move {
         let _unused = tx.send(wrapped_fut.await);
     });
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Box::new(TaskStorage::new())`; use a memory-mapped, reused-buffer, or borrowed alternative
     let storage: &'static TaskStorage<ErasedTask> = Box::leak(Box::new(TaskStorage::new()));
+    // TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
     if let Ok(token) = TaskStorage::spawn(storage, || erased) {
         spawner.spawn(token);
     }
     async move {
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         rx.recv().map_or_else(
+            // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
             |_| {
+                // TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
                 Err(JoinError::cancelled(io::Error::other(
                     "embassy local task dropped",
                 )))
             },
+            // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
             |wrapped| Ok(wrapped.take()),
         )
     }
@@ -345,6 +395,7 @@ where
 /// attempts so the executor can make progress on the sender side.
 async fn poll_channel<T>(rx: mpsc::Receiver<T>) -> Result<T, JoinError>
 where
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     T: Send + 'static,
 {
     loop {
@@ -354,6 +405,7 @@ where
                 yield_once().await;
             }
             Err(mpsc::TryRecvError::Disconnected) => {
+                // TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
                 return Err(JoinError::cancelled(io::Error::other(
                     "embassy task dropped before sending result",
                 )));
@@ -366,6 +418,7 @@ where
 /// don't have access to `&self` and therefore can't call the trait's default
 /// `yield_now`.
 #[inline]
+// TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
 fn yield_once() -> impl Future<Output = ()> + Send + 'static {
     let mut yielded = false;
     future::poll_fn(move |cx| {

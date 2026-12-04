@@ -11,8 +11,11 @@
 /// (or the user's starting seed); returns the next pseudo-random u64.
 #[inline]
 const fn next_splitmix64(state: u64) -> u64 {
+    // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
     let mut next = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
+    // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
     next = (next ^ (next >> 30_u32)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
     next = (next ^ (next >> 27_u32)).wrapping_mul(0x94D0_49BB_1331_11EB);
     next ^ (next >> 31_u32)
 }
@@ -32,6 +35,7 @@ const fn next_splitmix64(state: u64) -> u64 {
 /// kept fallible so a corrupted length surfaces loudly instead of
 /// silently truncating the permutation.
 #[inline]
+// TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
 pub fn permute_with_seed<T>(items: &mut [T], seed: u64) -> anyhow::Result<()> {
     let len = items.len();
     if len < 2_usize {

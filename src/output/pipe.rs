@@ -13,6 +13,7 @@
 //! `#![expect(unsafe_code, …)]`; the pattern mirrors the runtime-local
 //! allow in `src/runtime/embassy.rs`.
 
+// TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
 #![expect(
     unsafe_code,
     reason = "live-output pipe replumbing requires libc::pipe2/dup2/fcntl/splice \
@@ -20,6 +21,7 @@
               the FFI boundary in one place rather than annotating every call site"
 )]
 
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
 use std::os::fd::{AsRawFd as _, FromRawFd as _, OwnedFd, RawFd};
 use std::sync::atomic::{AtomicI32, Ordering};
@@ -56,6 +58,7 @@ impl Capture {
     /// Construct a `Capture` from its components.
     #[inline]
     #[must_use]
+    // TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
     pub const fn new(
         drawer_terminal: OwnedFd,
         saved: SavedFds,
@@ -90,6 +93,7 @@ impl SavedFds {
     /// FDs 1 and 2 from before the capture swap.
     #[must_use]
     #[inline]
+    // TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
     pub const fn new(stdout: RawFd, stderr: RawFd) -> Self {
         Self {
             stdout: AtomicI32::new(stdout),
@@ -138,6 +142,7 @@ impl SavedFds {
 /// Returns an error when any of the underlying `dup` / `pipe` /
 /// `dup2` syscalls fails (e.g. FD-table exhaustion).
 #[inline]
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 pub fn init() -> io::Result<Capture> {
     let saved_stdout = dup(libc::STDOUT_FILENO)?;
     let saved_stderr = match dup(libc::STDERR_FILENO) {
@@ -182,16 +187,20 @@ pub fn init() -> io::Result<Capture> {
     };
 
     // Expand pipe buffer if supported (Linux); harmless no-op elsewhere.
+    // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
     let _stdout_pipe_resize: io::Result<()> = set_pipe_size(stdout_write.as_raw_fd(), PIPE_SIZE);
+    // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
     let _stderr_pipe_resize: io::Result<()> = set_pipe_size(stderr_write.as_raw_fd(), PIPE_SIZE);
 
     // Install the write ends over FDs 1 and 2. `dup2` closes whatever
     // was at the target FD before duplicating — that's what we want.
+    // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
     if let Err(err) = dup2(stdout_write.as_raw_fd(), libc::STDOUT_FILENO) {
         close(saved_stdout);
         close(saved_stderr);
         return Err(err);
     }
+    // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
     if let Err(err) = dup2(stderr_write.as_raw_fd(), libc::STDERR_FILENO) {
         // Try to roll back FD 1 before reporting.
         let _unused = dup2(saved_stdout, libc::STDOUT_FILENO);
@@ -216,11 +225,13 @@ pub fn init() -> io::Result<Capture> {
 
 /// Duplicate `fd` via `libc::dup`, returning an owned raw FD or the
 /// last OS error.
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn dup(fd: RawFd) -> io::Result<RawFd> {
     // SAFETY: libc::dup of a valid FD (1 or 2) returns a new FD or
     // -1 on error. The returned FD is owned by the caller.
     let new_fd = unsafe { libc::dup(fd) };
     if new_fd == -1 {
+        // TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
         Err(io::Error::last_os_error())
     } else {
         Ok(new_fd)
@@ -228,11 +239,14 @@ fn dup(fd: RawFd) -> io::Result<RawFd> {
 }
 
 /// Duplicate `src` onto `dst` via `libc::dup2`, surfacing OS errors.
+// TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn dup2(src: RawFd, dst: RawFd) -> io::Result<()> {
     // SAFETY: libc::dup2 with valid src+dst FDs is defined; the kernel
     // atomically closes dst (if open) and duplicates src into it.
     let ret = unsafe { libc::dup2(src, dst) };
     if ret == -1_i32 {
+        // TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
         Err(io::Error::last_os_error())
     } else {
         Ok(())
@@ -251,31 +265,38 @@ fn close(fd: RawFd) {
 
 /// Create an anonymous pipe and return its read and write ends as
 /// owned FDs.
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn pipe() -> io::Result<(OwnedFd, OwnedFd)> {
     let mut fds = [0_i32; 2];
     // SAFETY: libc::pipe writes two FDs into the provided 2-element
     // array, or returns -1 on error.
     let ret = unsafe { libc::pipe(fds.as_mut_ptr()) };
     if ret == -1_i32 {
+        // TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
         return Err(io::Error::last_os_error());
     }
     // SAFETY: both FDs were just produced by libc::pipe and have no
     // other owners; wrapping them in OwnedFd takes ownership so Drop
     // closes them.
+    // TODO(lint/index-panics): Indexing `fds[0]` panics on out-of-bounds access. Use `.get()` and handle the `Option`, or check bounds before indexing.
     let read = unsafe { OwnedFd::from_raw_fd(fds[0]) };
     // SAFETY: same as above — fds[1] was just produced by libc::pipe
     // with no other owners.
+    // TODO(lint/index-panics): Indexing `fds[1]` panics on out-of-bounds access. Use `.get()` and handle the `Option`, or check bounds before indexing.
     let write = unsafe { OwnedFd::from_raw_fd(fds[1]) };
     Ok((read, write))
 }
 
 /// Linux-only: enlarge the pipe buffer for `fd` via `F_SETPIPE_SZ`.
 #[cfg(target_os = "linux")]
+// TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn set_pipe_size(fd: RawFd, size: libc::c_int) -> io::Result<()> {
     // SAFETY: F_SETPIPE_SZ is a Linux fcntl command accepting an int.
     // Returns -1 on error which we convert to io::Error.
     let ret = unsafe { libc::fcntl(fd, libc::F_SETPIPE_SZ, size) };
     if ret == -1_i32 {
+        // TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
         Err(io::Error::last_os_error())
     } else {
         Ok(())
@@ -283,10 +304,13 @@ fn set_pipe_size(fd: RawFd, size: libc::c_int) -> io::Result<()> {
 }
 
 #[cfg(not(target_os = "linux"))]
+// TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
 #[expect(
     clippy::unnecessary_wraps,
     reason = "Mirrors the Linux signature so the call site is platform-agnostic."
 )]
+// TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 const fn set_pipe_size(_fd: RawFd, _size: libc::c_int) -> io::Result<()> {
     // F_SETPIPE_SZ is Linux-specific. Other Unixes inherit their
     // platform pipe buffer (macOS: 16 KiB by default; bumpable only

@@ -4,4 +4,5 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+# TODO(lint/workspace-deps): [dependencies] tokio: inline version "1" (must be workspace = true)
 tokio = { version = "1", features = ["full"] }

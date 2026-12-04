@@ -147,8 +147,11 @@ unused_qualifications = "deny"
 unused_results = "deny"
 
 # Intentionally allowed
+# TODO(lint/no-suppressions): [workspace.lints.rust] single_use_lifetimes is set to allow
 single_use_lifetimes = "allow"
+# TODO(lint/no-suppressions): [workspace.lints.rust] unsafe_code is set to allow
 unsafe_code = "allow"              # establishing the mmap file queue requires unsafe
+# TODO(lint/no-suppressions): [workspace.lints.rust] variant_size_differences is set to allow
 variant_size_differences = "allow"
 
 # Clippy lints
@@ -167,33 +170,61 @@ style = { level = "deny", priority = -1 }
 suspicious = { level = "deny", priority = -1 }
 
 # Overrides — allow lints that conflict with project style or are too noisy
+# TODO(lint/no-suppressions): [workspace.lints.clippy] blanket_clippy_restriction_lints is set to allow
 blanket_clippy_restriction_lints = { level = "allow", priority = 1 }
+# TODO(lint/no-suppressions): [workspace.lints.clippy] error_impl_error is set to allow
 error_impl_error = { level = "allow", priority = 1 }                  # thiserror derives std::error::Error; naming type Error is idiomatic
+# TODO(lint/no-suppressions): [workspace.lints.clippy] exhaustive_structs is set to allow
 exhaustive_structs = { level = "allow", priority = 1 }                # construction-input structs (e.g. Parts) are built via struct literal at call sites
+# TODO(lint/no-suppressions): [workspace.lints.clippy] field_scoped_visibility_modifiers is set to allow
 field_scoped_visibility_modifiers = { level = "allow", priority = 1 }
+# TODO(lint/no-suppressions): [workspace.lints.clippy] implicit_return is set to allow
 implicit_return = { level = "allow", priority = 1 }
+# TODO(lint/no-suppressions): [workspace.lints.clippy] missing_trait_methods is set to allow
 missing_trait_methods = { level = "allow", priority = 1 }             # absurd for std traits like Iterator with 80+ default methods
+# TODO(lint/no-suppressions): [workspace.lints.clippy] mod_module_files is set to allow
 mod_module_files = { level = "allow", priority = 1 }
+# TODO(lint/no-suppressions): [workspace.lints.clippy] multiple_inherent_impl is set to allow
 multiple_inherent_impl = { level = "allow", priority = 1 }            # split impl blocks across files for readability
+# TODO(lint/no-suppressions): [workspace.lints.clippy] pattern_type_mismatch is set to allow
 pattern_type_mismatch = { level = "allow", priority = 1 }
+# TODO(lint/no-suppressions): [workspace.lints.clippy] pub_use is set to allow
 pub_use = { level = "allow", priority = 1 }
+# TODO(lint/no-suppressions): [workspace.lints.clippy] pub_with_shorthand is set to allow
 pub_with_shorthand = { level = "allow", priority = 1 }
+# TODO(lint/no-suppressions): [workspace.lints.clippy] question_mark_used is set to allow
 question_mark_used = { level = "allow", priority = 1 }
+# TODO(lint/no-suppressions): [workspace.lints.clippy] redundant_pub_crate is set to allow
 redundant_pub_crate = { level = "allow", priority = 1 }               # conflicts with unreachable_pub for private modules
+# TODO(lint/no-suppressions): [workspace.lints.clippy] redundant_type_annotations is set to allow
 redundant_type_annotations = { level = "allow", priority = 1 }
+# TODO(lint/no-suppressions): [workspace.lints.clippy] rest_pattern_accessible_field is set to allow
 rest_pattern_accessible_field = { level = "allow", priority = 1 }     # new in 1.99.0; directly contradicts unneeded_field_pattern for "ignore all fields" match arms
+# TODO(lint/no-suppressions): [workspace.lints.clippy] semicolon_outside_block is set to allow
 semicolon_outside_block = { level = "allow", priority = 1 }
+# TODO(lint/no-suppressions): [workspace.lints.clippy] std_instead_of_alloc is set to allow
 std_instead_of_alloc = { level = "allow", priority = 1 }              # serde derive generates std references
+# TODO(lint/no-suppressions): [workspace.lints.clippy] std_instead_of_core is set to allow
 std_instead_of_core = { level = "allow", priority = 1 }               # serde derive generates std references
+# TODO(lint/no-suppressions): [workspace.lints.clippy] separated_literal_suffix is set to allow
 separated_literal_suffix = { level = "allow", priority = 1 }          # conflicts with unseparated_literal_suffix; we want 10_u32 style
+# TODO(lint/no-suppressions): [workspace.lints.clippy] single_call_fn is set to allow
 single_call_fn = { level = "allow", priority = 1 }
+# TODO(lint/no-suppressions): [workspace.lints.clippy] tests_outside_test_module is set to allow
 tests_outside_test_module = { level = "allow", priority = 1 }         # false positive for integration tests in tests/
+# TODO(lint/no-suppressions): [workspace.lints.clippy] future_not_send is set to allow
 future_not_send = { level = "allow", priority = 1 }                   # compio is thread-per-core; futures are intentionally !Send
+# TODO(lint/no-suppressions): [workspace.lints.clippy] multiple_crate_versions is set to allow
 multiple_crate_versions = { level = "allow", priority = 1 }           # transitive dependencies may pull differing major versions of the same crate
+# TODO(lint/no-suppressions): [workspace.lints.clippy] needless_pass_by_ref_mut is set to allow
 needless_pass_by_ref_mut = { level = "allow", priority = 1 }          # trait-mandated `&mut self` receivers are common in async runtime callbacks
+# TODO(lint/no-suppressions): [workspace.lints.clippy] too_many_lines is set to allow
 too_many_lines = { level = "allow", priority = 1 }                    # exhaustive match dispatch is inherently long
+# TODO(lint/no-suppressions): [workspace.lints.clippy] unused_async is set to allow
 unused_async = { level = "allow", priority = 1 }                      # async signatures are dictated by runtime traits even without await points
+# TODO(lint/no-suppressions): [workspace.lints.clippy] unused_async_trait_impl is set to allow
 unused_async_trait_impl = { level = "allow", priority = 1 }           # async signatures are dictated by runtime traits even without await points
+# TODO(lint/no-suppressions): [workspace.lints.clippy] unused_self is set to allow
 unused_self = { level = "allow", priority = 1 }                       # trait-mandated method receivers may not touch self
 
 [profile.dev]

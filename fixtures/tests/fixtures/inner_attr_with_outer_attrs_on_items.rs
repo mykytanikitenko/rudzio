@@ -14,6 +14,7 @@ use rudzio::common::context::Test;
     ),
 ])]
 mod tests {
+    // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     #![allow(clippy::pedantic)]
 
     use super::Test;
@@ -29,6 +30,7 @@ mod tests {
 
     #[rudzio::test]
     fn outer_attrs_on_items_inside_mod_compile(_ctx: &Test) -> anyhow::Result<()> {
+        // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
         let _ = helper(42);
         Ok(())
     }

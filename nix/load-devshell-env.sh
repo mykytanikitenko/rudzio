@@ -1,3 +1,4 @@
+# TODO(lint/no-non-fish-script): shebang interpreter is 'bash', not fish
 #!/usr/bin/env bash
 # Load `.devshell.local.env` with strict validation (REL020-DEVSHELL-ENV).
 #

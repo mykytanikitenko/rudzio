@@ -32,24 +32,43 @@ all-features = true
 # the runtime crate (not just dev-dependencies) because public
 # helpers in `crate::output::render` propagate `anyhow::Result`
 # values that surface to operators via the drawer thread.
+# TODO(lint/workspace-deps): [workspace.dependencies] anyhow: string form "^1.0.105" (must be a table with default-features = false and features = [...])
+# TODO(lint/workspace-deps): [workspace.dependencies] anyhow: non-exact version "^1.0.105" (must be an exact =MAJOR.MINOR.PATCH pin)
+# TODO(lint/workspace-deps): [dev-dependencies] anyhow: inline version string "=1.0.105" (must be workspace = true)
 anyhow = { workspace = true }
 # `channel` enables `SpawnExt::spawn_with_handle` / `LocalSpawnExt::spawn_local_with_handle`,
 # used by the futures-executor runtime.
+# TODO(lint/workspace-deps): [workspace.dependencies] futures-util: string form "^0.3.34" (must be a table with default-features = false and features = [...])
+# TODO(lint/workspace-deps): [workspace.dependencies] futures-util: non-exact version "^0.3.34" (must be an exact =MAJOR.MINOR.PATCH pin)
 futures-util = { workspace = true, features = ["channel"] }
 # Wait-free MPSC + select! macro used by the live-output drawer thread
 # (`src/output/render.rs`) to multiplex lifecycle events, pipe byte chunks,
 # a redraw timer, and a shutdown signal.
+# TODO(lint/workspace-deps): [workspace.dependencies] crossbeam-channel: string form "^0.5.17" (must be a table with default-features = false and features = [...])
+# TODO(lint/workspace-deps): [workspace.dependencies] crossbeam-channel: non-exact version "^0.5.17" (must be an exact =MAJOR.MINOR.PATCH pin)
 crossbeam-channel = { workspace = true }
 # Runtime-agnostic async semaphore backing
 # `crate::parallelism::HardLimit`. Works under any executor that polls
 # futures and honors wakers (tokio, compio, futures-executor, embassy,
 # …) — see the parallelism module docs for why the previous
 # `Mutex+Condvar` primitive was replaced.
+# TODO(lint/workspace-deps): [workspace.dependencies] futures-intrusive: string form "^0.5.0" (must be a table with default-features = false and features = [...])
+# TODO(lint/workspace-deps): [workspace.dependencies] futures-intrusive: non-exact version "^0.5.0" (must be an exact =MAJOR.MINOR.PATCH pin)
 futures-intrusive = { workspace = true }
+# TODO(lint/workspace-deps): [workspace.dependencies] linkme: string form "^0.3.37" (must be a table with default-features = false and features = [...])
+# TODO(lint/workspace-deps): [workspace.dependencies] linkme: non-exact version "^0.3.37" (must be an exact =MAJOR.MINOR.PATCH pin)
 linkme = { workspace = true }
+# TODO(lint/workspace-deps): [workspace.dependencies] rudzio-macro: missing features = [...] (list every feature used)
+# TODO(lint/workspace-deps): [workspace.dependencies] rudzio-macro: missing default-features = false (declare it so default features never leak into the build)
 rudzio-macro = { workspace = true }
+# TODO(lint/workspace-deps): [workspace.dependencies] tokio-util: non-exact version "^0.7.20" (must be an exact =MAJOR.MINOR.PATCH pin)
+# TODO(lint/workspace-deps): [workspace.dependencies] tokio-util: missing default-features = false (declare it so default features never leak into the build)
 tokio-util = { workspace = true }
+# TODO(lint/workspace-deps): [workspace.dependencies] tokio: non-exact version "^1.54.1" (must be an exact =MAJOR.MINOR.PATCH pin)
+# TODO(lint/workspace-deps): [workspace.dependencies] tokio: missing default-features = false (declare it so default features never leak into the build)
 tokio = { workspace = true, optional = true }
+# TODO(lint/workspace-deps): [workspace.dependencies] compio-runtime: string form "^0.12.6" (must be a table with default-features = false and features = [...])
+# TODO(lint/workspace-deps): [workspace.dependencies] compio-runtime: non-exact version "^0.12.6" (must be an exact =MAJOR.MINOR.PATCH pin)
 compio-runtime = { workspace = true, features = ["time"], optional = true }
 # compio-runtime depends on compio-driver with `default-features = false`,
 # which leaves the I/O driver as a stub on Linux ("Stub driver does not
@@ -58,18 +77,34 @@ compio-runtime = { workspace = true, features = ["time"], optional = true }
 # explicitly. The `io-uring` cargo feature is the same name as compio's
 # default — it's a no-op on macOS / Windows (their cfg_if branches skip
 # it), so a single feature flip works across platforms.
+# TODO(lint/workspace-deps): [workspace.dependencies] compio-driver: string form "^0.12.5" (must be a table with default-features = false and features = [...])
+# TODO(lint/workspace-deps): [workspace.dependencies] compio-driver: non-exact version "^0.12.5" (must be an exact =MAJOR.MINOR.PATCH pin)
 compio-driver = { workspace = true, optional = true }
+# TODO(lint/workspace-deps): [workspace.dependencies] embassy-executor: non-exact version "^0.10.0" (must be an exact =MAJOR.MINOR.PATCH pin)
+# TODO(lint/workspace-deps): [workspace.dependencies] embassy-executor: missing default-features = false (declare it so default features never leak into the build)
 embassy-executor = { workspace = true, optional = true }
+# TODO(lint/workspace-deps): [workspace.dependencies] futures-executor: string form "^0.3.34" (must be a table with default-features = false and features = [...])
+# TODO(lint/workspace-deps): [workspace.dependencies] futures-executor: non-exact version "^0.3.34" (must be an exact =MAJOR.MINOR.PATCH pin)
 futures-executor = { workspace = true, features = [
   "thread-pool",
 ], optional = true }
+# TODO(lint/workspace-deps): [workspace.dependencies] futures-timer: string form "^3.0.4" (must be a table with default-features = false and features = [...])
+# TODO(lint/workspace-deps): [workspace.dependencies] futures-timer: non-exact version "^3.0.4" (must be an exact =MAJOR.MINOR.PATCH pin)
 futures-timer = { workspace = true, optional = true }
+# TODO(lint/workspace-deps): [workspace.dependencies] async-std: string form "^1.13.2" (must be a table with default-features = false and features = [...])
+# TODO(lint/workspace-deps): [workspace.dependencies] async-std: non-exact version "^1.13.2" (must be an exact =MAJOR.MINOR.PATCH pin)
 async-std = { workspace = true, features = ["unstable"], optional = true }
+# TODO(lint/workspace-deps): [workspace.dependencies] smol: string form "^2.0.2" (must be a table with default-features = false and features = [...])
+# TODO(lint/workspace-deps): [workspace.dependencies] smol: non-exact version "^2.0.2" (must be an exact =MAJOR.MINOR.PATCH pin)
 smol = { workspace = true, optional = true }
 # `monoio` is a thread-per-core, !Send io_uring/kqueue runtime. Declared
 # unconditionally; the `runtime-monoio` feature is platform-gated at the
 # module + suite-entry level (linux + macos only).
+# TODO(lint/workspace-deps): [workspace.dependencies] monoio: non-exact version "^0.2.4" (must be an exact =MAJOR.MINOR.PATCH pin)
+# TODO(lint/workspace-deps): [workspace.dependencies] monoio: missing default-features = false (declare it so default features never leak into the build)
 monoio = { workspace = true, optional = true }
+# TODO(lint/workspace-deps): [workspace.dependencies] send_wrapper: string form "^0.6.0" (must be a table with default-features = false and features = [...])
+# TODO(lint/workspace-deps): [workspace.dependencies] send_wrapper: non-exact version "^0.6.0" (must be an exact =MAJOR.MINOR.PATCH pin)
 send_wrapper = { workspace = true, features = ["futures"], optional = true }
 
 # Signal handling is unconditional on Unix so the runner always cancels
@@ -80,7 +115,11 @@ send_wrapper = { workspace = true, features = ["futures"], optional = true }
 # redirect process-wide stdio through anonymous pipes; no Windows port
 # yet (feature no-ops on non-unix).
 [target.'cfg(unix)'.dependencies]
+# TODO(lint/workspace-deps): [workspace.dependencies] signal-hook: string form "^0.4.5" (must be a table with default-features = false and features = [...])
+# TODO(lint/workspace-deps): [workspace.dependencies] signal-hook: non-exact version "^0.4.5" (must be an exact =MAJOR.MINOR.PATCH pin)
 signal-hook = { workspace = true }
+# TODO(lint/workspace-deps): [workspace.dependencies] libc: string form "^0.2.191" (must be a table with default-features = false and features = [...])
+# TODO(lint/workspace-deps): [workspace.dependencies] libc: non-exact version "^0.2.191" (must be an exact =MAJOR.MINOR.PATCH pin)
 libc = { workspace = true }
 
 # Self dev-dep turns on every runtime for the in-crate integration tests
@@ -91,6 +130,9 @@ libc = { workspace = true }
 # the self dev-dep is dropped from the published manifest — it exists
 # purely for in-tree dogfood tests and must not appear as a crates.io
 # dependency of the published crate.
+# TODO(lint/workspace-deps): [workspace.dependencies] rudzio: missing features = [...] (list every feature used)
+# TODO(lint/workspace-deps): [workspace.dependencies] rudzio: missing default-features = false (declare it so default features never leak into the build)
+# TODO(lint/workspace-deps): [dev-dependencies] rudzio: path dependency "." (must be workspace = true)
 rudzio = { path = ".", features = [
   "common",
   "runtime-tokio-multi-thread",
@@ -184,7 +226,11 @@ edition = "2024"
 #     `rudzio-migrate`), fixtures, and dev-dependencies — exact `=X.Y.Z`.
 rudzio = { version = "=0.2.0", path = "." }
 rudzio-macro = { version = "^0.2.0", path = "macro" }
+# TODO(lint/workspace-deps): [workspace.dependencies] rudzio-macro-internals: missing features = [...] (list every feature used)
+# TODO(lint/workspace-deps): [workspace.dependencies] rudzio-macro-internals: missing default-features = false (declare it so default features never leak into the build)
 rudzio-macro-internals = { version = "^0.2.0", path = "macro-internals" }
+# TODO(lint/workspace-deps): [workspace.dependencies] rudzio-migrate: missing features = [...] (list every feature used)
+# TODO(lint/workspace-deps): [workspace.dependencies] rudzio-migrate: missing default-features = false (declare it so default features never leak into the build)
 rudzio-migrate = { version = "=0.2.0", path = "migrate" }
 
 # External crates.
@@ -197,6 +243,7 @@ rudzio-migrate = { version = "=0.2.0", path = "migrate" }
 # reproducibility rather than a manifest pin.
 anyhow = "^1.0.105"
 async-std = "^1.13.2"
+# TODO(lint/workspace-deps): [workspace.dependencies] cargo_metadata: string form "=0.23.1" (must be a table with default-features = false and features = [...])
 cargo_metadata = "=0.23.1"
 compio-runtime = "^0.12.6"
 compio-driver = "^0.12.5"
@@ -208,17 +255,28 @@ futures-executor = "^0.3.34"
 futures-intrusive = "^0.5.0"
 futures-timer = "^3.0.4"
 futures-util = "^0.3.34"
+# TODO(lint/workspace-deps): [workspace.dependencies] ignore: string form "=0.4.35" (must be a table with default-features = false and features = [...])
 ignore = "=0.4.35"
+# TODO(lint/workspace-deps): [workspace.dependencies] prettyplease: string form "=0.2.37" (must be a table with default-features = false and features = [...])
 prettyplease = "=0.2.37"
+# TODO(lint/workspace-deps): [workspace.dependencies] thiserror: string form "=2.0.21" (must be a table with default-features = false and features = [...])
 thiserror = "=2.0.21"
+# TODO(lint/workspace-deps): [workspace.dependencies] proc-macro2: string form "^1.0.107" (must be a table with default-features = false and features = [...])
+# TODO(lint/workspace-deps): [workspace.dependencies] proc-macro2: non-exact version "^1.0.107" (must be an exact =MAJOR.MINOR.PATCH pin)
 proc-macro2 = "^1.0.107"
+# TODO(lint/workspace-deps): [workspace.dependencies] quote: string form "^1.0.47" (must be a table with default-features = false and features = [...])
+# TODO(lint/workspace-deps): [workspace.dependencies] quote: non-exact version "^1.0.47" (must be an exact =MAJOR.MINOR.PATCH pin)
 quote = "^1.0.47"
 send_wrapper = "^0.6.0"
 smol = "^2.0.2"
+# TODO(lint/workspace-deps): [workspace.dependencies] syn: string form "^2.0.119" (must be a table with default-features = false and features = [...])
+# TODO(lint/workspace-deps): [workspace.dependencies] syn: non-exact version "^2.0.119" (must be an exact =MAJOR.MINOR.PATCH pin)
 syn = "^2.0.119"
+# TODO(lint/workspace-deps): [workspace.dependencies] toml_edit: string form "=0.25.20" (must be a table with default-features = false and features = [...])
 toml_edit = "=0.25.20"
 tokio = { version = "^1.54.1", features = ["rt", "macros", "time"] }
 tokio-util = { version = "^0.7.20", features = ["rt"] }
+# TODO(lint/workspace-deps): [workspace.dependencies] trybuild: string form "=1.0.125" (must be a table with default-features = false and features = [...])
 trybuild = "=1.0.125"
 linkme = "^0.3.37"
 # Keep monoio's default features (`iouring`, `legacy`, `macros`, `bytes`,
@@ -241,8 +299,10 @@ linkme = "^0.3.37"
 # `driver.park()`.
 monoio = { version = "^0.2.4", features = ["sync"] }
 
+# TODO(lint/no-banner-comments): separator banner comment
 # ===========================================================================
 # Rust compiler lints
+# TODO(lint/no-banner-comments): separator banner comment
 # ===========================================================================
 [workspace.lints.rust]
 # `warnings` stays at `deny` (not `forbid`) because the rudzio `#[suite]`
@@ -298,8 +358,10 @@ unused_qualifications = "forbid"
 unused_results = "deny"
 variant_size_differences = "forbid"
 
+# TODO(lint/no-banner-comments): separator banner comment
 # ===========================================================================
 # Clippy lints
+# TODO(lint/no-banner-comments): separator banner comment
 # ===========================================================================
 [workspace.lints.clippy]
 # `correctness` / `complexity` / `perf` / `style` are flipped to `forbid`:
@@ -342,6 +404,7 @@ nursery = { level = "deny", priority = -1 }
 pedantic = { level = "deny", priority = -1 }
 restriction = { level = "deny", priority = -1 }
 
+# TODO(lint/no-banner-comments): separator banner comment
 # ----- individual restriction lints flipped to `forbid` -----
 # Every restriction lint that is NOT in the keep-at-deny set above and
 # NOT in the keep-at-allow block below is forbidden individually so the
@@ -487,6 +550,7 @@ tests_outside_test_module = { level = "allow", priority = 1 }
 # return so the surrounding framework machinery still type-checks.
 panic_in_result_fn = { level = "allow", priority = 1 }
 
+# TODO(lint/no-banner-comments): separator banner comment
 # ----- Result-everywhere policy (M-2 force-Result, user directive) -----
 # The workspace is converging on "every function returns `anyhow::Result`
 # and propagates with context; error handling > compatibility". Two

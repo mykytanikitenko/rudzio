@@ -11,6 +11,7 @@
 
 use rudzio::common::context::Suite;
 use rudzio::common::context::Test;
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::Multithread;
 
 #[rudzio::suite([
@@ -26,11 +27,13 @@ mod tests {
     use super::Test;
 
     #[rudzio::test]
+    // TODO(lint/no-suppressions): Lint suppression via `#[allow(..)]`/`#[expect(..)]` (direct or wrapped in `cfg_attr`) is forbidden. Fix the underlying issue instead of suppressing the lint.
     #[expect(
         clippy::print_stdout,
         reason = "this fixture asserts Test::teardown cancels the per-test token by emitting a machine-readable cancel_propagation_marker line on stdout that the integration test greps; println! is the deliberate channel"
     )]
     fn cancel_token_wakes_on_teardown(ctx: &Test) -> anyhow::Result<()> {
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         let token = ctx.cancel_token().clone();
         let _join = ctx.spawn_tracked(async move {
             token.cancelled().await;

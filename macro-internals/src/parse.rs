@@ -24,10 +24,12 @@ pub struct RuntimeConfig {
 impl RuntimeConfig {
     /// Drop the constructor segment (`::new`) and keep just the runtime type.
     #[inline]
+    // TODO(lint/shared-error-types): error type `Path` is returned by 2 functions; give each function its own error type and wrap shared causes as variants
     pub fn runtime_type(&self) -> syn::Result<Path> {
         let take_n = self.runtime.segments.len().checked_sub(1).ok_or_else(|| {
             syn::Error::new_spanned(&self.runtime, "runtime path must have at least one segment")
         })?;
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `self.runtime.segments.iter().take(take_n).cloned().collect`; use a memory-mapped, reused-buffer, or borrowed alternative
         let segments = self.runtime.segments.iter().take(take_n).cloned().collect();
         Ok(Path {
             leading_colon: self.runtime.leading_colon,
@@ -38,14 +40,17 @@ impl RuntimeConfig {
 
 impl Parse for MainArgs {
     #[inline]
+    // TODO(lint/shared-error-types): error type `Self` is returned by 17 functions; give each function its own error type and wrap shared causes as variants
     fn parse(input: ParseStream<'_>) -> syn::Result<Self> {
         let content;
         bracketed!(content in input);
 
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         let mut configs = Vec::new();
         while !content.is_empty() {
             configs.push(content.parse()?);
             if !content.is_empty() {
+                // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
                 let _: Token![,] = content.parse()?;
             }
         }
@@ -63,6 +68,7 @@ impl Parse for MainArgs {
 
 impl Parse for RuntimeConfig {
     #[inline]
+    // TODO(lint/shared-error-types): error type `Self` is returned by 17 functions; give each function its own error type and wrap shared causes as variants
     fn parse(input: ParseStream<'_>) -> syn::Result<Self> {
         let attrs = Attribute::parse_outer(input)?;
         let content;
@@ -75,8 +81,10 @@ impl Parse for RuntimeConfig {
                 "expected `runtime` keyword",
             ));
         }
+        // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
         let _: Token![=] = content.parse()?;
         let runtime: Path = content.parse()?;
+        // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
         let _: Token![,] = content.parse()?;
 
         let suite_kw: Ident = content.parse()?;
@@ -86,19 +94,23 @@ impl Parse for RuntimeConfig {
                 "expected `suite` keyword",
             ));
         }
+        // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
         let _: Token![=] = content.parse()?;
         let suite: Path = content.parse()?;
         ensure_bare_path(&suite, "suite")?;
+        // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
         let _: Token![,] = content.parse()?;
 
         let test_kw: Ident = content.parse()?;
         if test_kw != "test" {
             return Err(syn::Error::new_spanned(test_kw, "expected `test` keyword"));
         }
+        // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
         let _: Token![=] = content.parse()?;
         let test: Path = content.parse()?;
         ensure_bare_path(&test, "test")?;
 
+        // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
         let _: Option<Token![,]> = content.parse()?;
 
         Ok(Self {
@@ -115,11 +127,13 @@ impl Parse for RuntimeConfig {
 /// Returns `Err(syn::Error)` pointing at the first offending segment so
 /// the user sees the macro's expectation rather than a downstream
 /// compile error in expanded code.
+// TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
 fn ensure_bare_path(path: &Path, field: &str) -> syn::Result<()> {
     for seg in &path.segments {
         if !seg.arguments.is_empty() {
             return Err(syn::Error::new_spanned(
                 seg,
+                // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "`{field}` must be a bare type path; the macro injects the lifetime and runtime generics automatically"
                 format!(
                     "`{field}` must be a bare type path; the macro injects the lifetime and runtime generics automatically"
                 ),

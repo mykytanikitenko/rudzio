@@ -19,6 +19,7 @@
 //! Both forms are asserted below: the renamed form FAILS under the
 //! current pipeline; the plain form PASSES and documents the boundary.
 
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
 use std::fs;
 use std::path::Path;
 
@@ -32,12 +33,15 @@ use rudzio::runtime::compio::Runtime as CompioRuntime;
 use rudzio::runtime::embassy::Runtime as EmbassyRuntime;
 use rudzio::runtime::futures::ThreadPool as FuturesThreadPool;
 use rudzio::runtime::smol::Runtime as SmolRuntime;
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::{
     CurrentThread as TokioCurrentThread, Local as TokioLocal, Multithread as TokioMultithread,
 };
 
 /// Construct a default-shaped rudzio dev-dep entry (name only).
 fn rudzio_dep() -> DevDepSpec {
+    // TODO(lint/no-to-string): owned-string conversion via `"rudzio".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     DevDepSpec::new("rudzio".to_owned())
 }
 
@@ -56,6 +60,8 @@ fn materialise_member(
     let member_dir = tmp.join(name);
     fs::create_dir_all(member_dir.join("src"))?;
     fs::write(member_dir.join("src").join("lib.rs"), "")?;
+    // TODO(lint/no-to-string): owned-string conversion via `name.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     let mut plan = MemberPlan::new(name.to_owned(), member_dir.clone());
     plan.dev_deps = dev_deps;
     "2024".clone_into(&mut plan.edition);
@@ -69,6 +75,8 @@ fn materialise_member(
 fn plan_with_members(members: Vec<MemberPlan>, workspace_root: &str) -> Plan {
     let rudzio_spec = RudzioSpec::new(
         RudzioLocation::Version {
+            // TODO(lint/no-to-string): owned-string conversion via `"0.1".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             req: "0.1".to_owned(),
             registry: None,
         },
@@ -96,13 +104,18 @@ fn plan_with_members(members: Vec<MemberPlan>, workspace_root: &str) -> Plan {
 ])]
 mod tests {
     use super::{DevDepSpec, materialise_member, plan_with_members, rudzio_dep, write_runner};
+    // TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
     use std::fs;
     use std::path::PathBuf;
     use tempfile::tempdir;
 
     /// RENAMED intra-workspace path dep: `b_alias = { package = "b", path = "../b" }`.
     fn renamed_sibling_dep(b_dir: PathBuf) -> DevDepSpec {
+        // TODO(lint/no-to-string): owned-string conversion via `"b".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         let mut dep = DevDepSpec::new("b".to_owned());
+        // TODO(lint/no-to-string): owned-string conversion via `"b_alias".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         dep.rename = Some("b_alias".to_owned());
         dep.path = Some(b_dir);
         dep
@@ -110,6 +123,8 @@ mod tests {
 
     /// PLAIN intra-workspace path dep: `b = { path = "../b" }`.
     fn plain_sibling_dep(b_dir: PathBuf) -> DevDepSpec {
+        // TODO(lint/no-to-string): owned-string conversion via `"b".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         let mut dep = DevDepSpec::new("b".to_owned());
         dep.path = Some(b_dir);
         dep

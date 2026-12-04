@@ -47,7 +47,9 @@
 //! | 10 | `autotests = true`, `tests/a.rs` declares `mod common;` (`common/mod.rs`) |
 
 use std::env;
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
 use std::fs;
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
@@ -57,6 +59,7 @@ use cargo_rudzio_test_helpers::{
     IsolatedCargoSuite, IsolatedCargoTest, RunSummary, assert_exact_test_names,
     assert_fresh_binary, assert_summary, combined_output, current_git_head, repo_root,
 };
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::Multithread;
 
 /// The `[[test]] name = "main" path = "tests/main.rs" harness = false`
@@ -156,6 +159,7 @@ fn lib_member_manifest(name: &str, extra: &str) -> String {
 }
 
 /// Materialise a lib member: manifest + a minimal `src/lib.rs`.
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn write_lib_member(dir: &Path, name: &str, extra: &str) -> io::Result<()> {
     fs::create_dir_all(dir.join("src"))?;
     fs::create_dir_all(dir.join("tests"))?;
@@ -191,6 +195,7 @@ fn bin_only_member_manifest(name: &str, extra: &str) -> String {
 }
 
 /// Materialise a bin-only member: manifest + a minimal `src/main.rs`.
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn write_bin_only_member(dir: &Path, name: &str, extra: &str) -> io::Result<()> {
     fs::create_dir_all(dir.join("src"))?;
     fs::create_dir_all(dir.join("tests"))?;
@@ -234,6 +239,7 @@ fn futures_test_file(test_name: &str, imports: &str, body: &str) -> String {
 /// Warm the per-test cargo home's git cache for the fixture's `file://` git
 /// dependency, then the fixture is run offline by the caller.
 fn prepopulate_git_dep(cargo_home: &Path, fixture_root: &Path) -> anyhow::Result<()> {
+    // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
     let cargo_bin = env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
     let output = Command::new(cargo_bin)
         .arg("fetch")
@@ -250,6 +256,7 @@ fn prepopulate_git_dep(cargo_home: &Path, fixture_root: &Path) -> anyhow::Result
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .output()
+        // TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
         .map_err(io::Error::other)?;
     anyhow::ensure!(
         output.status.success(),
@@ -277,6 +284,7 @@ fn run_cargo_rudzio(
         .current_dir(fixture_root)
         .env(
             "CARGO",
+            // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
             env::var_os("CARGO").unwrap_or_else(|| "cargo".into()),
         )
         .env("CARGO_HOME", cargo_home)
@@ -292,6 +300,7 @@ fn run_cargo_rudzio(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .output()
+        // TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
         .map_err(io::Error::other)?;
     Ok(output)
 }

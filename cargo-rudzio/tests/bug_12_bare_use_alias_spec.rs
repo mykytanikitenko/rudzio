@@ -26,7 +26,9 @@
 //! (`use crate::common as renamed;`) must not regress — the fix only
 //! injects `as <name>` for *bare* `UseTree::Name` shapes.
 
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
 use std::fs;
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -35,6 +37,7 @@ use cargo_rudzio::generate::{plan_from_manifest, write_runner};
 use cargo_rudzio_test_helpers::ANYHOW_VERSION;
 use cargo_rudzio_test_helpers::{CARGO_NET_OFFLINE, CARGO_NET_OFFLINE_ENV};
 use rudzio::common::context::Suite;
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::Multithread as TokioMultithread;
 use tempfile::TempDir;
 
@@ -50,6 +53,7 @@ fn rudzio_source_root() -> PathBuf {
 /// defines a `pub(crate) struct Helper` (with a constructor) and a
 /// `pub(crate) const FORTY_TWO: u32 = 42;` so the body has both a
 /// type-level and a value-level reference to exercise.
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn write_fixture(root: &Path, rudzio_root: &Path) -> io::Result<()> {
     fs::write(
         root.join("Cargo.toml"),
@@ -214,6 +218,7 @@ mod tests {
     }
 
     /// Run `cargo check` against the aggregator's Cargo.toml.
+    // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
     fn cargo_check(out_dir: &Path) -> io::Result<Output> {
         Command::new("cargo")
             .arg("check")

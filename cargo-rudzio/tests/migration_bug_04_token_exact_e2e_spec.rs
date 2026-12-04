@@ -39,7 +39,9 @@
 #![cfg(unix)]
 
 use std::env;
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
 use std::fs;
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
@@ -48,6 +50,7 @@ use cargo_rudzio_test_helpers::ANYHOW_VERSION;
 use cargo_rudzio_test_helpers::{
     IsolatedCargoSuite, IsolatedCargoTest, assert_fresh_binary, current_git_head, repo_root,
 };
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::Multithread;
 
 /// The checkout's real HEAD SHA, used as the `rev` pin so the git dependency
@@ -195,6 +198,7 @@ fn write_fixture(parent: &Path, rev: &str) -> anyhow::Result<PathBuf> {
 /// what the shared prepopulate does for registry crates, extended to the git
 /// source the operator's shape introduces.
 fn prepopulate_git_dep(cargo_home: &Path, fixture_root: &Path) -> anyhow::Result<()> {
+    // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
     let cargo_bin = env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
     let output = Command::new(cargo_bin)
         .arg("fetch")
@@ -211,6 +215,7 @@ fn prepopulate_git_dep(cargo_home: &Path, fixture_root: &Path) -> anyhow::Result
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .output()
+        // TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
         .map_err(io::Error::other)?;
     anyhow::ensure!(
         output.status.success(),
@@ -240,6 +245,7 @@ fn run_cargo_rudzio(
         .current_dir(fixture_root)
         .env(
             "CARGO",
+            // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
             env::var_os("CARGO").unwrap_or_else(|| "cargo".into()),
         )
         .env("CARGO_HOME", cargo_home)
@@ -255,6 +261,7 @@ fn run_cargo_rudzio(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .output()
+        // TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
         .map_err(io::Error::other)?;
     Ok(output)
 }

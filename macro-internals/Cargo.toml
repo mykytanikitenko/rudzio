@@ -39,6 +39,7 @@ syn = { workspace = true, features = ["full", "extra-traits"] }
 # part of the consumer dependency graph, so dropping the version from
 # the published manifest is correct; in-tree tests still resolve it
 # via the workspace path.
+# TODO(lint/workspace-deps): [dev-dependencies] rudzio: path dependency ".." (must be workspace = true)
 rudzio = { path = "..", features = [
   "common",
   "runtime-tokio-multi-thread",
@@ -51,6 +52,7 @@ rudzio = { path = "..", features = [
   "runtime-smol",
   "runtime-monoio",
 ] }
+# TODO(lint/workspace-deps): [dev-dependencies] anyhow: inline version string "=1.0.105" (must be workspace = true)
 anyhow = "=1.0.105"
 
 [[test]]

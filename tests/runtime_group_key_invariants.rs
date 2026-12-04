@@ -43,6 +43,7 @@
 //! allocator's memcpy.
 
 use rudzio::common::context::Suite;
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::Multithread;
 
 /// Substring uniquely identifying tokens whose `module_path` belongs
@@ -65,6 +66,7 @@ mod tests {
 
     use anyhow::Context as _;
     use rudzio::common::context::{Suite as CommonSuite, Test};
+    // TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
     use rudzio::runtime::tokio::Multithread;
     use rudzio::suite::{RuntimeGroupKey, validate_dispatch_table};
     use rudzio::token::{TEST_TOKENS, Token};
@@ -88,6 +90,7 @@ mod tests {
     fn dispatch_table_passes_owner_token_consistency_check(
         _ctx: &Test<'_, Multithread>,
     ) -> anyhow::Result<()> {
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         let tokens: Vec<&'static Token> = TEST_TOKENS.iter().collect();
         validate_dispatch_table(&tokens).map_err(|msg| anyhow::anyhow!(msg))?;
         Ok(())
@@ -114,6 +117,7 @@ mod tests {
     fn macro_emits_canonical_key_for_this_block(
         _ctx: &Test<'_, Multithread>,
     ) -> anyhow::Result<()> {
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         let canonical = RuntimeGroupKey::of::<Multithread, CommonSuite<'static, Multithread>>();
         let mut checked: usize = 0;
         for token in TEST_TOKENS
@@ -134,6 +138,7 @@ mod tests {
                 token.runtime_group_key,
                 canonical,
             );
+            // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
             checked = checked.saturating_add(1);
         }
         anyhow::ensure!(
@@ -200,6 +205,7 @@ mod tests {
         _ctx: &Test<'_, Multithread>,
     ) -> anyhow::Result<()> {
         let common_suite_key =
+            // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
             RuntimeGroupKey::of::<Multithread, CommonSuite<'static, Multithread>>();
         let other_key = RuntimeGroupKey::of::<Multithread, u32>();
         anyhow::ensure!(

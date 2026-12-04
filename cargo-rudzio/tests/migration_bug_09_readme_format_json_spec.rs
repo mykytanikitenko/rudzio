@@ -23,6 +23,7 @@ use rudzio::runtime::futures::ThreadPool as FuturesThreadPool;
 /// manifest lives). `env!("CARGO_MANIFEST_DIR")` resolves to
 /// `<repo>/cargo-rudzio`, so its parent is the root that holds
 /// `README.md`.
+// TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
 fn repo_root() -> anyhow::Result<&'static Path> {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
@@ -31,6 +32,7 @@ fn repo_root() -> anyhow::Result<&'static Path> {
 
 #[rudzio::suite([(runtime = FuturesThreadPool::new, suite = Suite, test = Test)])]
 mod tests {
+    // TODO(lint/no-std-fs): forbidden `use std::fs::read_to_string;`; use `compio::fs` instead
     use std::fs::read_to_string;
 
     use super::repo_root;

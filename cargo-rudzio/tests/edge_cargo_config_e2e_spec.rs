@@ -46,7 +46,9 @@
 #![cfg(unix)]
 
 use std::env;
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
 use std::fs;
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
@@ -56,10 +58,12 @@ use cargo_rudzio_test_helpers::{
     IsolatedCargoSuite, IsolatedCargoTest, RunSummary, assert_exact_test_names,
     assert_fresh_binary, assert_summary,
 };
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::Multithread;
 
 /// Repo root = parent of `cargo-rudzio/` (where this spec lives). Used as
 /// the `path` for the fixture's `rudzio` workspace dependency.
+// TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
 fn rudzio_source_root() -> Option<&'static Path> {
     Path::new(env!("CARGO_MANIFEST_DIR")).parent()
 }
@@ -77,6 +81,7 @@ fn write_fixture(
     consumer_config: Option<&str>,
     test_name: &str,
     test_body: &str,
+    // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 ) -> io::Result<()> {
     fs::write(
         root.join("Cargo.toml"),
@@ -143,6 +148,7 @@ anyhow = { workspace = true }
 }
 
 /// Write an ancestor `.cargo/config.toml` at `<parent>/.cargo/config.toml`.
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn write_ancestor_config(parent: &Path, config: &str) -> io::Result<()> {
     fs::create_dir_all(parent.join(".cargo"))?;
     fs::write(parent.join(".cargo").join("config.toml"), config)
@@ -160,12 +166,14 @@ fn run_cargo_rudzio(
 ) -> anyhow::Result<Output> {
     let binary = assert_fresh_binary(env!("CARGO_BIN_EXE_cargo-rudzio"))?;
     let mut cmd = Command::new(binary);
+    // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
     let _: &mut Command = cmd
         .arg("test")
         .args(extra_args)
         .current_dir(root)
         .env(
             "CARGO",
+            // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
             env::var_os("CARGO").unwrap_or_else(|| "cargo".into()),
         )
         .env("CARGO_HOME", cargo_home)
@@ -181,8 +189,10 @@ fn run_cargo_rudzio(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     for (key, value) in extra_env {
+        // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
         let _: &mut Command = cmd.env(key, value);
     }
+    // TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
     let output = cmd.output().map_err(io::Error::other)?;
     Ok(output)
 }
@@ -202,6 +212,7 @@ mod tests {
     };
 
     /// Repo root of the rudzio workspace under test (parent of `cargo-rudzio/`).
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     fn rudzio_root() -> anyhow::Result<&'static Path> {
         rudzio_source_root()
             .ok_or_else(|| anyhow::anyhow!("cargo-rudzio/tests must live under the workspace root"))
@@ -557,6 +568,9 @@ mod tests {
         // `HOST` is set at runtime by cargo for the process it runs: the
         // host triple this test binary was built for — exactly the triple the
         // consumer's `[target.<triple>]` table must key on.
+        // TODO(lint/no-to-string): owned-string conversion via `"x86_64-unknown-linux-gnu".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
+        // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
         let host = env::var("HOST").unwrap_or_else(|_| "x86_64-unknown-linux-gnu".to_owned());
         let root = ctx.suite_tempdir().join("case5-target-rustflags");
         fs::create_dir_all(&root)?;

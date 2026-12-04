@@ -16,6 +16,7 @@ use std::process::Command;
 use cargo_rudzio_test_helpers::{
     IsolatedCargoSuite, IsolatedCargoTest, current_git_head, repo_root,
 };
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::Multithread as TokioMultithread;
 
 /// `rustc-env` name for the resolved git HEAD.
@@ -29,6 +30,7 @@ const VERSION_KEY: &str = "CARGO_RUDZIO_BUILD_VERSION";
 fn compile_build_script(dir: &Path) -> anyhow::Result<PathBuf> {
     let source = repo_root()?.join("cargo-rudzio").join("build.rs");
     let exe = dir.join("stamp_build_script");
+    // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
     let rustc = env::var_os("RUSTC").unwrap_or_else(|| "rustc".into());
     let output = Command::new(rustc)
         .args(["--edition", "2021", "--crate-name", "stamp_build_script"])
@@ -55,6 +57,7 @@ fn run_script(
 ) -> anyhow::Result<BTreeMap<String, String>> {
     let mut command = Command::new(exe);
     let _env_clear: &mut Command = command.env_clear();
+    // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
     let _path: &mut Command = command.env("PATH", env::var_os("PATH").unwrap_or_default());
     let _manifest_dir: &mut Command = command.env("CARGO_MANIFEST_DIR", manifest_dir);
     let _pkg_version: &mut Command = command.env("CARGO_PKG_VERSION", version);
@@ -79,6 +82,9 @@ fn run_script(
             continue;
         };
         if [HEAD_KEY, DIRTY_KEY, VERSION_KEY].contains(&key) {
+            // TODO(lint/no-to-string): owned-string conversion via `value.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-to-string): owned-string conversion via `key.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             drop(entries.insert(key.to_owned(), value.to_owned()));
         }
     }
@@ -88,8 +94,17 @@ fn run_script(
 /// The expected identity map for `(head, dirty, version)`.
 fn expected(head: &str, dirty: &str, version: &str) -> BTreeMap<String, String> {
     BTreeMap::from([
+        // TODO(lint/no-to-string): owned-string conversion via `head.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-to-string): owned-string conversion via `HEAD_KEY.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         (HEAD_KEY.to_owned(), head.to_owned()),
+        // TODO(lint/no-to-string): owned-string conversion via `dirty.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-to-string): owned-string conversion via `DIRTY_KEY.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         (DIRTY_KEY.to_owned(), dirty.to_owned()),
+        // TODO(lint/no-to-string): owned-string conversion via `version.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-to-string): owned-string conversion via `VERSION_KEY.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         (VERSION_KEY.to_owned(), version.to_owned()),
     ])
 }
@@ -98,6 +113,7 @@ fn expected(head: &str, dirty: &str, version: &str) -> BTreeMap<String, String> 
     (runtime = TokioMultithread::new, suite = IsolatedCargoSuite, test = IsolatedCargoTest),
 ])]
 mod tests {
+    // TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
     use std::fs;
 
     use super::{

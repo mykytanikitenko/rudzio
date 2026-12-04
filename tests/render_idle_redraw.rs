@@ -18,6 +18,7 @@
 //! assert on what the drawer wrote.
 
 use std::env::temp_dir;
+// TODO(lint/no-std-fs): forbidden `use std::fs::{self, File, OpenOptions};`; use `compio::fs` instead
 use std::fs::{self, File, OpenOptions};
 use std::mem::take;
 use std::path::PathBuf;
@@ -44,6 +45,7 @@ use rudzio::runtime::futures::ThreadPool;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 use rudzio::runtime::monoio;
 use rudzio::runtime::smol;
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::{CurrentThread, Local, Multithread};
 use rudzio::suite::TestOutcome;
 
@@ -407,6 +409,7 @@ mod tests {
                 thread::current().id(),
             ),
             TestStateBuffers::new(
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 long_stdout.clone(),
                 vec![long_stdout],
                 Vec::new(),
@@ -639,7 +642,9 @@ impl Vt100 {
     /// bottom row, evict the topmost row into `scrollback` and shift
     /// the rest up, leaving an empty new bottom row.
     fn advance_row(&mut self) {
+        // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
         if self.cur_row.saturating_add(1) < self.height {
+            // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
             self.cur_row = self.cur_row.saturating_add(1);
             return;
         }
@@ -660,10 +665,13 @@ impl Vt100 {
     fn csi(&mut self, params: &str, final_byte: char) {
         match final_byte {
             'A' => {
+                // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
                 let count = params.parse::<usize>().unwrap_or(1).max(1);
+                // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
                 self.cur_row = self.cur_row.saturating_sub(count);
             }
             'J' => {
+                // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
                 let mode = params.parse::<u32>().unwrap_or(0);
                 if mode == 0 {
                     let Some(row) = self.rows.get_mut(self.cur_row) else {
@@ -674,6 +682,7 @@ impl Vt100 {
                         let kept: String = row.chars().take(self.cur_col).collect();
                         *row = kept;
                     }
+                    // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
                     let start = self.cur_row.saturating_add(1);
                     self.rows.iter_mut().skip(start).for_each(String::clear);
                 }
@@ -692,15 +701,18 @@ impl Vt100 {
         while let Some(ch) = chars.next() {
             if ch == '\x1b' {
                 if chars.peek() == Some(&'[') {
+                    // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
                     let _: Option<char> = chars.next();
                     let mut params = String::new();
                     let mut final_byte = '\0';
                     while let Some(&peeked) = chars.peek() {
                         if peeked.is_ascii_digit() || peeked == ';' {
                             params.push(peeked);
+                            // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
                             let _: Option<char> = chars.next();
                         } else if ('@'..='~').contains(&peeked) {
                             final_byte = peeked;
+                            // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
                             let _: Option<char> = chars.next();
                             break;
                         } else {
@@ -728,6 +740,7 @@ impl Vt100 {
     /// Construct a fresh emulator with `height` empty rows of `cols`
     /// nominal width. The cursor starts at row 0, col 0; scrollback
     /// starts empty.
+    // TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
     fn new(cols: usize, height: usize) -> Self {
         Self {
             cols,
@@ -774,6 +787,7 @@ impl Vt100 {
             }
             *row = rebuilt;
         }
+        // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
         self.cur_col = self.cur_col.saturating_add(1);
     }
 }
@@ -811,6 +825,7 @@ fn strip_ansi(input: &str) -> String {
 fn unique_terminal_path() -> PathBuf {
     static SEQ: AtomicU64 = AtomicU64::new(0);
     let pid = process::id();
+    // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |elapsed| elapsed.as_nanos());

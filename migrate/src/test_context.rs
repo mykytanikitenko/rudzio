@@ -25,6 +25,7 @@
 //!      bridge code.
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -144,6 +145,8 @@ impl<'ast> Visit<'ast> for Scanner<'_> {
         let mut seen_teardown = false;
         for impl_item in &i.items {
             if let ImplItem::Fn(method) = impl_item {
+                // TODO(lint/no-to-string): owned-string conversion via `method.sig.ident.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 match method.sig.ident.to_string().as_str() {
                     "setup" => seen_setup = true,
                     "teardown" => seen_teardown = true,
@@ -162,6 +165,8 @@ impl<'ast> Visit<'ast> for Scanner<'_> {
     fn visit_item_struct(&mut self, i: &'ast syn::ItemStruct) {
         let _prev = self
             .ctx_visibility
+            // TODO(lint/no-to-string): owned-string conversion via `i.ident.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             .insert(i.ident.to_string(), i.vis.clone());
         visit::visit_item_struct(self, i);
     }
@@ -175,7 +180,9 @@ impl Resolver {
     #[must_use]
     pub fn empty() -> Self {
         Self {
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `BTreeMap::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             plans: BTreeMap::new(),
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `HashSet::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             unresolved: HashSet::new(),
         }
     }
@@ -224,30 +231,41 @@ pub fn render_bridge_impls(plan: &Plan) -> String {
     // user's Ctx is `pub(crate)` or private. The empty-string case
     // (private struct) renders as no visibility marker.
     let vis = if plan.ctx_visibility.is_empty() {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         String::new()
     } else {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{} ", plan.ctx_visibility)`; use a memory-mapped, reused-buffer, or borrowed alternative
         format!("{} ", plan.ctx_visibility)
     };
     let setup_call = if plan.is_async {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("<{ctx} as ::test_context::AsyncTestContext>::setup().await")`; use a memory-mapped, reused-buffer, or borrowed alternative
         format!("<{ctx} as ::test_context::AsyncTestContext>::setup().await")
     } else {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("<{ctx} as ::test_context::TestContext>::setup()")`; use a memory-mapped, reused-buffer, or borrowed alternative
         format!("<{ctx} as ::test_context::TestContext>::setup()")
     };
     let teardown_call = if plan.is_async {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("<{ctx} as ::test_context::AsyncTestContext>::teardown(self.inner).await;")`; use a memory-mapped, reused-buffer, or borrowed alternative
         format!("<{ctx} as ::test_context::AsyncTestContext>::teardown(self.inner).await;")
     } else {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("<{ctx} as ::test_context::TestContext>::teardown(self.inner);")`; use a memory-mapped, reused-buffer, or borrowed alternative
         format!("<{ctx} as ::test_context::TestContext>::teardown(self.inner);")
     };
     let bridge_block = render_bridge_block(ctx, bridge, &vis);
     let suite_block = render_suite_block(bridge, suite, &vis, &setup_call, &teardown_call);
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("\n{bridge_block}{suite_block}")`; use a memory-mapped, reused-buffer, or borrowed alternative
     format!("\n{bridge_block}{suite_block}")
 }
 
 /// Last `::`-delimited segment of `path_str`.
 fn last_segment(path_str: &str) -> String {
     if let Some(segment) = path_str.rsplit("::").next() {
+        // TODO(lint/no-to-string): owned-string conversion via `segment.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         return segment.to_owned();
     }
+    // TODO(lint/no-to-string): owned-string conversion via `path_str.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     path_str.to_owned()
 }
 
@@ -258,14 +276,18 @@ fn last_segment(path_str: &str) -> String {
 /// (e.g. `examples/`, `benches/`) where the test binary's module tree
 /// isn't derivable from the path alone and the user needs to tell us
 /// via a custom `mod` declaration.
+// TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
 fn infer_module_path(impl_file: &Path, pkg_root: &Path) -> Result<Option<String>, TypedError> {
+    // TODO(lint/let-else-fallback): let-else diverts to `return Ok(..)` — the missing/error case is silently converted to success; propagate instead (`?`, `return Err(..)`, `bail!`) or use `ok_or(..)?`
     let Ok(rel) = impl_file.strip_prefix(pkg_root) else {
         return Ok(None);
     };
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `rel .components()
     let components: Vec<&str> = rel
         .components()
         .filter_map(|component| component.as_os_str().to_str())
         .collect();
+    // TODO(lint/let-else-fallback): let-else diverts to `return Ok(..)` — the missing/error case is silently converted to success; propagate instead (`?`, `return Err(..)`, `bail!`) or use `ok_or(..)?`
     let Some((first, rest)) = components.split_first() else {
         return Ok(None);
     };
@@ -274,9 +296,12 @@ fn infer_module_path(impl_file: &Path, pkg_root: &Path) -> Result<Option<String>
     }
     match rest {
         [] => Ok(None),
+        // TODO(lint/no-to-string): owned-string conversion via `"crate".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         ["lib.rs" | "main.rs"] => Ok(Some("crate".to_owned())),
         [single] => Ok(single
             .strip_suffix(".rs")
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("crate::{stem}")`; use a memory-mapped, reused-buffer, or borrowed alternative
             .map(|stem| format!("crate::{stem}"))),
         deeper => render_deeper_module_path(deeper),
     }
@@ -291,6 +316,9 @@ fn infer_module_path(impl_file: &Path, pkg_root: &Path) -> Result<Option<String>
 fn render_visibility(vis: Option<&Visibility>) -> String {
     if let Some(text) = vis
         .map(|value| {
+            // TODO(lint/no-to-string): owned-string conversion via `quote::ToTokens::to_token_stream(value) .to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-to-string): owned-string conversion via `quote::ToTokens::to_token_stream(value) .to_string()
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             quote::ToTokens::to_token_stream(value)
                 .to_string()
                 .trim()
@@ -300,6 +328,8 @@ fn render_visibility(vis: Option<&Visibility>) -> String {
     {
         return text;
     }
+    // TODO(lint/no-to-string): owned-string conversion via `"pub(crate)".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     "pub(crate)".to_owned()
 }
 
@@ -311,7 +341,9 @@ fn render_visibility(vis: Option<&Visibility>) -> String {
 /// (in-practice unreachable — callers only pass `deeper` slices of
 /// length ≥ 2) empty slice surfaces as [`TypedError::ByteOffset`]
 /// instead of being masked.
+// TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
 fn render_deeper_module_path(components: &[&str]) -> Result<Option<String>, TypedError> {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut segments: Vec<String> = Vec::new();
     let last_idx = components
         .len()
@@ -322,24 +354,35 @@ fn render_deeper_module_path(components: &[&str]) -> Result<Option<String>, Type
             if *comp == "mod.rs" {
                 break;
             }
+            // TODO(lint/let-else-fallback): let-else diverts to `return Ok(..)` — the missing/error case is silently converted to success; propagate instead (`?`, `return Err(..)`, `bail!`) or use `ok_or(..)?`
             let Some(stem) = comp.strip_suffix(".rs") else {
                 return Ok(None);
             };
+            // TODO(lint/no-to-string): owned-string conversion via `stem.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             segments.push(stem.to_owned());
         } else {
+            // TODO(lint/no-to-string): owned-string conversion via `(*comp).to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             segments.push((*comp).to_owned());
         }
     }
     if segments.is_empty() {
+        // TODO(lint/no-to-string): owned-string conversion via `"crate".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         Ok(Some("crate".to_owned()))
     } else {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("crate::{}", segments.join("::"))`; use a memory-mapped, reused-buffer, or borrowed alternative
         Ok(Some(format!("crate::{}", segments.join("::"))))
     }
 }
 
 /// Per-package pass: walk every src + test file, populate `resolver`.
+// TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
 fn resolve_package(pkg: &Package, resolver: &mut Resolver) -> Result<()> {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `BTreeSet::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut use_sites: BTreeSet<String> = BTreeSet::new();
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `BTreeMap::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut impls: BTreeMap<String, (PathBuf, bool)> = BTreeMap::new();
     // Visibility of `struct Ctx { ... }` declarations the scanner
     // sees. When the user's ctx is `pub(crate)` (or no `pub`), the
@@ -347,10 +390,12 @@ fn resolve_package(pkg: &Package, resolver: &mut Resolver) -> Result<()> {
     // would expose a less-private type than its only field, which
     // rustc rejects under `private_interfaces`. We mirror the user's
     // visibility on the bridge so the inequality goes away.
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `BTreeMap::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut ctx_visibility: BTreeMap<String, Visibility> = BTreeMap::new();
 
     for file in pkg.src_files.iter().chain(pkg.tests_files.iter()) {
         let source =
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("reading {}", file.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
             fs::read_to_string(file).with_context(|| format!("reading {}", file.display()))?;
         let Ok(tree) = syn::parse_file(&source) else {
             continue;
@@ -368,23 +413,30 @@ fn resolve_package(pkg: &Package, resolver: &mut Resolver) -> Result<()> {
         match impls.get(key) {
             Some((impl_file, is_async)) => {
                 let ctx_ident = last_segment(key);
+                // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{ctx_ident}RudzioBridge")`; use a memory-mapped, reused-buffer, or borrowed alternative
                 let bridge_ident = format!("{ctx_ident}RudzioBridge");
+                // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{ctx_ident}RudzioSuite")`; use a memory-mapped, reused-buffer, or borrowed alternative
                 let suite_ident = format!("{ctx_ident}RudzioSuite");
                 let module_path = infer_module_path(impl_file, &pkg.root)?;
                 let visibility = render_visibility(ctx_visibility.get(&ctx_ident));
                 let plan = Plan {
                     bridge_ident,
                     ctx_ident,
+                    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                     ctx_key: key.clone(),
                     ctx_visibility: visibility,
+                    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                     impl_file: impl_file.clone(),
                     is_async: *is_async,
                     module_path,
                     suite_ident,
                 };
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 let _prev = resolver.plans.insert(key.clone(), plan);
             }
+            // TODO(lint/hand-written-fallback): hand-rolled `None` fallback silently substitutes a value where the missing case must propagate as a typed error (return `Err`, `bail!`, or use `?`)
             None => {
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 let _inserted = resolver.unresolved.insert(key.clone());
             }
         }
@@ -396,6 +448,7 @@ fn resolve_package(pkg: &Package, resolver: &mut Resolver) -> Result<()> {
 /// impls. Produced as a substring; concatenated with the suite block by
 /// [`render_bridge_impls`].
 fn render_bridge_block(ctx: &str, bridge: &str, vis: &str) -> String {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "\
     format!(
         "\
 /// Generated by rudzio-migrate: bridge wrapper for `{ctx}`. Takes the
@@ -447,6 +500,7 @@ fn render_suite_block(
     setup_call: &str,
     teardown_call: &str,
 ) -> String {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "
     format!(
         "
 /// Generated by rudzio-migrate: bridge suite type so

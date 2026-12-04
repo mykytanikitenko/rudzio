@@ -16,7 +16,9 @@
 //! primary expectation (run the tests, see results on stdout) is
 //! independent of whether the side-channel log was writable.
 
+// TODO(lint/no-std-fs): forbidden `use std::fs::{File, OpenOptions};`; use `compio::fs` instead
 use std::fs::{File, OpenOptions};
+// TODO(lint/no-std-io): forbidden `use std::io::{BufWriter, Write as _};`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io::{BufWriter, Write as _};
 use std::path::Path;
 use std::sync::{Mutex, PoisonError};
@@ -36,6 +38,7 @@ impl Writer {
     /// from the runner so a buffered tail is not lost when the process
     /// exits.
     #[inline]
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     pub fn flush(&self) {
         let Some(mutex) = self.inner.as_ref() else {
             return;
@@ -64,8 +67,10 @@ impl Writer {
     ///
     /// [`TypedError::LogfileOpen`] when the file cannot be opened.
     #[inline]
+    // TODO(lint/shared-error-types): error type `TypedError` is returned by 64 functions; give each function its own error type and wrap shared causes as variants
     pub fn open(requested: Option<&Path>) -> Result<Self, TypedError> {
         match requested {
+            // TODO(lint/hand-written-fallback): hand-rolled `None` fallback silently substitutes a value where the missing case must propagate as a typed error (return `Err`, `bail!`, or use `?`)
             None => Ok(Self { inner: None }),
             Some(path) => {
                 let file = OpenOptions::new()

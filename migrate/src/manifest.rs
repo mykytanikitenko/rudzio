@@ -2,6 +2,7 @@
 //! and whitespace outside the regions we touch.
 
 use std::collections::BTreeSet;
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
 use std::fs;
 use std::path::Path;
 
@@ -89,12 +90,16 @@ impl Edits {
     #[must_use]
     pub const fn empty() -> Self {
         Self {
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             bin_names: Vec::new(),
             had_src_conversion: false,
             has_lib_rs: false,
             needs: Needs::empty(),
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `BTreeSet::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             runtimes: BTreeSet::new(),
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             tests_integration: Vec::new(),
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `BTreeSet::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             workspace_dep_names: BTreeSet::new(),
         }
     }
@@ -121,13 +126,18 @@ impl Needs {
 /// Returns the underlying I/O or TOML parse error if reading,
 /// parsing, backing up, or writing the manifest fails.
 #[inline]
+// TODO(lint/shared-error-types): error type `bool` is returned by 7 functions; give each function its own error type and wrap shared causes as variants
 pub fn apply(manifest_path: &Path, edits: &Edits) -> Result<bool> {
     let source = fs::read_to_string(manifest_path)
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("reading {}", manifest_path.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
         .with_context(|| format!("reading {}", manifest_path.display()))?;
     let mut doc: DocumentMut = source
         .parse()
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("parsing {}", manifest_path.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
         .with_context(|| format!("parsing {}", manifest_path.display()))?;
 
+    // TODO(lint/no-to-string): owned-string conversion via `doc.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     let before = doc.to_string();
 
     if edits.had_src_conversion {
@@ -172,13 +182,17 @@ pub fn apply(manifest_path: &Path, edits: &Edits) -> Result<bool> {
         ensure_check_cfg_rudzio_test(&mut doc);
     }
 
+    // TODO(lint/no-to-string): owned-string conversion via `doc.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     let after = doc.to_string();
     if before == after {
         return Ok(false);
     }
     let _backup = backup::copy_before_write(manifest_path)
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("backing up {}", manifest_path.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
         .with_context(|| format!("backing up {}", manifest_path.display()))?;
     fs::write(manifest_path, &after)
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("writing {}", manifest_path.display())`; use a memory-mapped, reused-buffer, or borrowed alternative
         .with_context(|| format!("writing {}", manifest_path.display()))?;
     Ok(true)
 }
@@ -187,6 +201,7 @@ pub fn apply(manifest_path: &Path, edits: &Edits) -> Result<bool> {
 /// declares the named crate. Used to keep the tool from clobbering
 /// a manually-curated entry — features may be tuned, paths may
 /// point at a workspace fork, etc.
+// TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 fn dep_already_present(doc: &DocumentMut, name: &str) -> bool {
     for section in ["dependencies", "dev-dependencies"] {
         if let Some(tbl) = doc.as_table().get(section).and_then(Item::as_table)
@@ -261,6 +276,7 @@ fn ensure_check_cfg_rudzio_test(doc: &mut DocumentMut) {
 /// a custom `[[test]] path = "..."` layout pointing at the same file
 /// with a different `name`); leave other fields untouched. If no
 /// match is found, append a minimal `name + path + harness` entry.
+// TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 fn ensure_test_entry(doc: &mut DocumentMut, entry: &IntegrationTestEntry) {
     let tests_item = doc
         .as_table_mut()
@@ -290,7 +306,9 @@ fn ensure_test_entry(doc: &mut DocumentMut, entry: &IntegrationTestEntry) {
         }
     }
     let mut tbl = Table::new();
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     let _prev_name = tbl.insert("name", value(entry.name.clone()));
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     let _prev_path = tbl.insert("path", value(entry.path.clone()));
     let _prev_harness = tbl.insert("harness", value(false));
     arr.push(tbl);
@@ -339,6 +357,7 @@ fn set_autotests_false(doc: &mut DocumentMut) {
 /// a minimal `name + test` entry. Cargo merges these with
 /// auto-discovered bins (keyed by name), so we don't need to specify
 /// `path`.
+// TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 fn set_bin_test_false(doc: &mut DocumentMut, bin_name: &str) {
     let bins_item = doc
         .as_table_mut()
@@ -372,6 +391,8 @@ fn set_bin_test_false(doc: &mut DocumentMut, bin_name: &str) {
         }
     }
     let mut tbl = Table::new();
+    // TODO(lint/no-to-string): owned-string conversion via `bin_name.to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     let _prev_name = tbl.insert("name", value(bin_name.to_owned()));
     let _prev_test = tbl.insert("test", value(false));
     arr.push(tbl);
@@ -382,6 +403,7 @@ fn set_bin_test_false(doc: &mut DocumentMut, bin_name: &str) {
 /// than libtest. If the user already set `harness = true`
 /// explicitly we leave it — maybe they want libtest alongside.
 /// Otherwise we flip it (or create the `[lib]` table if missing).
+// TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 fn set_lib_harness_false(doc: &mut DocumentMut) {
     let lib = doc
         .as_table_mut()
@@ -409,6 +431,7 @@ fn set_lib_harness_false(doc: &mut DocumentMut) {
 /// `#[test]` fns — they've been rewritten into `#[rudzio::test]`
 /// and run via `#[rudzio::main]` — so the libtest pass is empty
 /// noise. Respects an explicit `test = true` override.
+// TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 fn set_lib_test_false(doc: &mut DocumentMut) {
     let lib = doc
         .as_table_mut()
@@ -444,6 +467,8 @@ fn set_rudzio_dependency(
     let features = {
         let mut arr = Array::new();
         arr.push("common");
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `BTreeSet::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         let mut feat_set: BTreeSet<&'static str> = BTreeSet::new();
         for runtime in runtimes {
             let _inserted = feat_set.insert(runtime.cargo_feature());

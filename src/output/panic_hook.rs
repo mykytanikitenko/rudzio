@@ -72,6 +72,7 @@ pub fn install(saved_fds: Option<Arc<SavedFds>>) {
         return;
     }
     let prev = panic::take_hook();
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Box::new(move |info| {
     panic::set_hook(Box::new(move |info| {
         let in_captured_test = CURRENT_TEST_ID.with(Cell::get).is_some();
         if !in_captured_test {

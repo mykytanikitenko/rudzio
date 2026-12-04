@@ -32,12 +32,15 @@
 //! rename is mechanical.
 
 use std::env;
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
 use std::fs;
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
 use std::path::Path;
 use std::process::Command;
 
 use cargo_rudzio_test_helpers::{IsolatedCargoSuite, IsolatedCargoTest};
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::Multithread as TokioMultithread;
 
 /// Customize the suite-provided consumer workspace into the
@@ -50,6 +53,7 @@ use rudzio::runtime::tokio::Multithread as TokioMultithread;
 /// `broken/mod.rs` references an undefined symbol so its compile
 /// fails — exactly the pre-fix Bug #3 symptom when `--test good`
 /// is dropped at the aggregator level.
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn customize_fixture(workspace: &Path) -> io::Result<()> {
     let consumer = workspace.join("consumer");
     fs::create_dir_all(consumer.join("src"))?;
@@ -129,6 +133,7 @@ mod tests {
             .arg("--no-run")
             .env(
                 "CARGO",
+                // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
                 env::var_os("CARGO").unwrap_or_else(|| "cargo".into()),
             )
             .env("CARGO_HOME", ctx.cargo_home())

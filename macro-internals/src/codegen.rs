@@ -27,6 +27,7 @@ impl CfgAttrIgnore {
             if meta.path().is_ident("ignore") {
                 let reason = meta_ignore_reason(meta);
                 return Some(Self {
+                    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                     predicate: list.predicate.clone(),
                     reason,
                 });
@@ -46,10 +47,13 @@ struct CfgAttrList {
 }
 
 impl Parse for CfgAttrList {
+    // TODO(lint/shared-error-types): error type `Self` is returned by 17 functions; give each function its own error type and wrap shared causes as variants
     fn parse(input: ParseStream<'_>) -> syn::Result<Self> {
         let predicate: Meta = input.parse()?;
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         let mut attrs = Vec::new();
         while !input.is_empty() {
+            // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
             let _: syn::Token![,] = input.parse()?;
             if input.is_empty() {
                 break;
@@ -118,6 +122,7 @@ pub fn extract_benchmark_expr(func: &ItemFn) -> syn::Result<Option<Expr>> {
 #[inline]
 #[must_use]
 pub fn extract_ignore_reason(func: &ItemFn) -> (TokenStream, TokenStream) {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut ignored_terms: Vec<TokenStream> = Vec::new();
     let mut reason_expr = quote! { "" };
     let mut reason_seen = false;
@@ -202,9 +207,12 @@ fn meta_ignore_reason(meta: &Meta) -> Option<String> {
             }
         }
         Meta::List(list) => {
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
+            // TODO(lint/error-discard): `.ok()`/`.err()`/`.is_ok()`/`.is_err()` (or their path/UFCS forms) discard the error instead of propagating it
             if let Ok(lit) = syn::parse2::<syn::LitStr>(list.tokens.clone()) {
                 return Some(lit.value());
             }
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             let Ok(Meta::NameValue(nv)) = syn::parse2::<Meta>(list.tokens.clone()) else {
                 return None;
             };
@@ -223,7 +231,9 @@ fn meta_ignore_reason(meta: &Meta) -> Option<String> {
 ///
 /// Returns `Err(syn::Error)` when the body contains an unknown keyword
 /// or a value that fails to parse as the expected type.
+// TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
 fn parse_test_attr_args(attr: &Attribute, args: &mut TestAttrArgs) -> syn::Result<()> {
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     attr.parse_nested_meta(|meta| {
         if meta.path.is_ident("benchmark") {
             let value = meta.value()?;

@@ -2,6 +2,7 @@
 
 use std::any::Any;
 use std::fmt;
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
 use std::panic::{self, AssertUnwindSafe};
 use std::sync::Arc;
@@ -26,10 +27,12 @@ pub struct Runtime {
     /// Resolved [`Config`] this runtime was constructed from.
     config: Config,
     /// Shared `Send` executor; cloned into each worker thread.
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     executor: Arc<Executor<'static>>,
     /// Per-runtime `!Send` executor for `spawn_local`. Wrapped because the
     /// framework requires `Send + Sync` runtimes; the wrapper's thread check
     /// never trips because all access happens on the group thread.
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     local: SendWrapper<LocalExecutor<'static>>,
     /// Shutdown sender held by the runtime; dropping it on
     /// [`Drop`](Self::drop) closes the channel and lets each worker future
@@ -40,6 +43,7 @@ pub struct Runtime {
     workers: Vec<Option<thread::JoinHandle<()>>>,
 }
 
+// TODO(lint/no-manual-fmt): hand-written fmt trait impl; use a derive (std derive / derive_more) instead of implementing Display/Debug/… by hand
 impl fmt::Debug for Runtime {
     #[inline]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -62,14 +66,23 @@ impl Runtime {
     ///
     /// Returns an error if a worker [`thread::Builder::spawn`] call fails.
     #[inline]
+    // TODO(lint/shared-error-types): error type `Self` is returned by 17 functions; give each function its own error type and wrap shared causes as variants
+    // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
+    // TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
     pub fn new(config: &Config) -> io::Result<Self> {
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `Arc::new(Executor::new())`; use a memory-mapped, reused-buffer, or borrowed alternative
         let executor: Arc<Executor<'static>> = Arc::new(Executor::new());
         let (shutdown_tx, shutdown_rx) = channel::bounded::<()>(1);
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::with_capacity(config.threads)`; use a memory-mapped, reused-buffer, or borrowed alternative
         let mut workers: Vec<Option<thread::JoinHandle<()>>> = Vec::with_capacity(config.threads);
         for index in 0..config.threads {
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             let executor_for_worker = Arc::clone(&executor);
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             let shutdown_for_worker = shutdown_rx.clone();
             let handle = thread::Builder::new()
+                // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("rudzio-smol-worker-{index}")`; use a memory-mapped, reused-buffer, or borrowed alternative
                 .name(format!("rudzio-smol-worker-{index}"))
                 .spawn(move || {
                     drive_worker(&executor_for_worker, shutdown_for_worker);
@@ -77,6 +90,7 @@ impl Runtime {
             workers.push(Some(handle));
         }
         Ok(Self {
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             config: config.clone(),
             executor,
             local: SendWrapper::new(LocalExecutor::new()),
@@ -88,6 +102,7 @@ impl Runtime {
 
 impl Drop for Runtime {
     #[inline]
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     fn drop(&mut self) {
         // Closing the shutdown sender lets every worker's `recv().await`
         // resolve, which in turn lets `executor.run(_)` return so the
@@ -112,6 +127,7 @@ impl<'rt> RuntimeTrait<'rt> for Runtime {
     fn block_on<F>(&self, fut: F) -> F::Output
     where
         F: Future + 'rt,
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         F::Output: 'static,
     {
         // `local.run(fut)` drives any pending `spawn_local` tasks alongside
@@ -125,6 +141,7 @@ impl<'rt> RuntimeTrait<'rt> for Runtime {
     }
 
     #[inline]
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     fn name(&self) -> &'static str {
         "smol::Runtime"
     }
@@ -135,8 +152,11 @@ impl<'rt> RuntimeTrait<'rt> for Runtime {
     }
 
     #[inline]
+    // TODO(lint/shared-error-types): error type `JoinError>> + Send + 'rt` is returned by 20 functions; give each function its own error type and wrap shared causes as variants
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     fn spawn<F>(&self, fut: F) -> impl Future<Output = Result<F::Output, JoinError>> + Send + 'rt
     where
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         F: Future + Send + 'static,
         F::Output: Send,
     {
@@ -150,12 +170,16 @@ impl<'rt> RuntimeTrait<'rt> for Runtime {
     }
 
     #[inline]
+    // TODO(lint/shared-error-types): error type `JoinError>> + Send + 'rt` is returned by 20 functions; give each function its own error type and wrap shared causes as variants
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     fn spawn_blocking<F, T>(
         &self,
         func: F,
     ) -> impl Future<Output = Result<T, JoinError>> + Send + 'rt
     where
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         F: FnOnce() -> T + Send + 'static,
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         T: Send + 'static,
     {
         let task = unblock(move || panic::catch_unwind(AssertUnwindSafe(func)));
@@ -168,8 +192,11 @@ impl<'rt> RuntimeTrait<'rt> for Runtime {
     }
 
     #[inline]
+    // TODO(lint/shared-error-types): error type `JoinError>> + 'rt` is returned by 10 functions; give each function its own error type and wrap shared causes as variants
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     fn spawn_local<F>(&self, fut: F) -> impl Future<Output = Result<F::Output, JoinError>> + 'rt
     where
+        // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
         F: Future + 'static,
     {
         let task = self.local.spawn(AssertUnwindSafe(fut).catch_unwind());
@@ -184,6 +211,7 @@ impl<'rt> RuntimeTrait<'rt> for Runtime {
 
 /// Run a single worker thread: pump `executor` until the shutdown channel
 /// closes, then return so the OS thread exits cleanly.
+// TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
 fn drive_worker(executor: &Executor<'static>, shutdown: Receiver<()>) {
     ::smol::block_on(executor.run(async move {
         // `recv()` returns `Err` once the sender is dropped; either outcome
@@ -195,15 +223,24 @@ fn drive_worker(executor: &Executor<'static>, shutdown: Receiver<()>) {
 /// Map a `catch_unwind` panic payload to [`JoinError::Panicked`]'s underlying
 /// `io::Error`, preserving the original panic message when it's a string.
 #[inline]
+// TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn panic_payload_to_io_error(payload: &(dyn Any + Send)) -> io::Error {
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
+    // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
     let message = payload.downcast_ref::<&'static str>().map_or_else(
         || {
+            // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
             payload.downcast_ref::<String>().map_or_else(
+                // TODO(lint/no-to-string): owned-string conversion via `"task panicked".to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 || "task panicked".to_owned(),
+                // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("task panicked: {msg}")`; use a memory-mapped, reused-buffer, or borrowed alternative
                 |msg| format!("task panicked: {msg}"),
             )
         },
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("task panicked: {msg}")`; use a memory-mapped, reused-buffer, or borrowed alternative
         |msg| format!("task panicked: {msg}"),
     );
+    // TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
     io::Error::other(message)
 }

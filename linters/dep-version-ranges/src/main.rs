@@ -45,6 +45,7 @@
 use std::collections::BTreeSet;
 use std::env;
 use std::fmt::Write as _;
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -108,7 +109,9 @@ struct Violation {
 /// `+build` suffix of `[0-9A-Za-z.+-]` characters.
 fn is_full_version(s: &str) -> bool {
     let mut it = s.splitn(2, |c| c == '-' || c == '+');
+    // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
     let core = it.next().unwrap_or_default();
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `core.split('.').collect`; use a memory-mapped, reused-buffer, or borrowed alternative
     let nums: Vec<&str> = core.split('.').collect();
     if nums.len() != 3 {
         return false;
@@ -136,6 +139,8 @@ fn classify(raw: &str) -> VersionClass {
         return if is_full_version(rest) {
             VersionClass::Caret
         } else {
+            // TODO(lint/no-to-string): owned-string conversion via `raw.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             VersionClass::Invalid(raw.to_string())
         };
     }
@@ -143,9 +148,13 @@ fn classify(raw: &str) -> VersionClass {
         return if is_full_version(rest) {
             VersionClass::Exact
         } else {
+            // TODO(lint/no-to-string): owned-string conversion via `raw.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             VersionClass::Invalid(raw.to_string())
         };
     }
+    // TODO(lint/no-to-string): owned-string conversion via `raw.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
     VersionClass::Invalid(raw.to_string())
 }
 
@@ -161,19 +170,25 @@ fn expected_class(is_library_crate: bool, section: Section) -> VersionClass {
 
 /// Validate `version` against `expected`. `None` means "no version present"
 /// (path-only / workspace-inherited / git-without-version) — always OK here.
+// TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 fn validate_version(version: Option<&str>, expected: &VersionClass) -> Option<String> {
     let version = version?;
     match (classify(version), expected) {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("invalid version form `{raw}`")`; use a memory-mapped, reused-buffer, or borrowed alternative
         (VersionClass::Invalid(raw), _) => Some(format!("invalid version form `{raw}`")),
         (VersionClass::Caret, VersionClass::Caret) => None,
         (VersionClass::Exact, VersionClass::Exact) => None,
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "caret `{version}` is not allowed here (must be `=X.Y.Z`)"
         (VersionClass::Caret, VersionClass::Exact) => Some(format!(
             "caret `{version}` is not allowed here (must be `=X.Y.Z`)"
         )),
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "exact pin `{version}` is not allowed for a library regular dep (must be `^X.Y.Z`)"
         (VersionClass::Exact, VersionClass::Caret) => Some(format!(
             "exact pin `{version}` is not allowed for a library regular dep (must be `^X.Y.Z`)"
         )),
+        // TODO(lint/panic-macros): `unreachable!` panics or aborts the program. Return a `Result` and propagate the error with `?` instead.
         (VersionClass::Caret, VersionClass::Invalid(_)) => unreachable!(),
+        // TODO(lint/panic-macros): `unreachable!` panics or aborts the program. Return a `Result` and propagate the error with `?` instead.
         (VersionClass::Exact, VersionClass::Invalid(_)) => unreachable!(),
     }
 }
@@ -181,6 +196,7 @@ fn validate_version(version: Option<&str>, expected: &VersionClass) -> Option<St
 /// Extract the version string from a dependency entry value. Returns `None`
 /// for path-only (`{ path = ".." }` with no `version`), workspace-inherited
 /// (`{ workspace = true }`), or git deps (validated separately).
+// TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 fn dep_version(value: &Value) -> Option<&str> {
     match value {
         Value::String(s) => Some(s.as_str()),
@@ -201,6 +217,7 @@ fn is_path_only(value: &Value) -> bool {
 }
 
 /// Return the `git.rev` of a git dependency entry, if it is one.
+// TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 fn git_rev(value: &Value) -> Option<&str> {
     match value {
         Value::Table(t) if t.contains_key("git") => t.get("rev").and_then(Value::as_str),
@@ -210,7 +227,9 @@ fn git_rev(value: &Value) -> Option<&str> {
 
 /// Collect every dependency table from a parsed manifest document, tagged
 /// with its [`Section`] kind (walking `[target.*]` sub-tables too).
+// TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 fn collect_sections<'a>(doc: &'a Value) -> Vec<(Section, &'a toml::map::Map<String, Value>)> {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut out: Vec<(Section, &'a toml::map::Map<String, Value>)> = Vec::new();
     let Some(table) = doc.as_table() else {
         return out;
@@ -246,6 +265,7 @@ fn collect_sections<'a>(doc: &'a Value) -> Vec<(Section, &'a toml::map::Map<Stri
 }
 
 /// The package name of a manifest, if it declares a `[package]`.
+// TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 fn package_name(doc: &Value) -> Option<String> {
     doc.get("package")
         .and_then(Value::as_table)
@@ -255,6 +275,7 @@ fn package_name(doc: &Value) -> Option<String> {
 }
 
 /// The `[workspace.dependencies]` table of a manifest, if present.
+// TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 fn workspace_deps(doc: &Value) -> Option<&toml::map::Map<String, Value>> {
     doc.get("workspace")
         .and_then(Value::as_table)
@@ -270,8 +291,10 @@ struct Manifest {
 
 fn parse_manifest(path: &Path) -> Result<Manifest> {
     let text =
+        // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
         fs::read_to_string(path).map_err(|err| anyhow!("reading {}: {}", path.display(), err))?;
     let doc: Value =
+        // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
         toml::from_str(&text).map_err(|err| anyhow!("parsing {}: {}", path.display(), err))?;
     Ok(Manifest {
         path: path.to_path_buf(),
@@ -284,16 +307,22 @@ fn parse_manifest(path: &Path) -> Result<Manifest> {
 fn load_library_crates(repo_root: &Path) -> Result<BTreeSet<String>> {
     let path = repo_root.join(CONFIG_PATH);
     if !path.exists() {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `BTreeSet::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         return Ok(BTreeSet::new());
     }
     let text =
+        // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
         fs::read_to_string(&path).map_err(|err| anyhow!("reading {}: {}", path.display(), err))?;
     let doc: Value =
+        // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
         toml::from_str(&text).map_err(|err| anyhow!("parsing {}: {}", path.display(), err))?;
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `BTreeSet::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut names = BTreeSet::new();
     if let Some(arr) = doc.get("library_crates").and_then(Value::as_array) {
         for item in arr {
             if let Some(name) = item.as_str() {
+                // TODO(lint/no-to-string): owned-string conversion via `name.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+                // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                 names.insert(name.to_string());
             }
         }
@@ -303,6 +332,7 @@ fn load_library_crates(repo_root: &Path) -> Result<BTreeSet<String>> {
 
 /// Discover every `Cargo.toml` under `repo_root`, skipping `SKIP_DIRS`.
 fn discover_manifests(repo_root: &Path) -> Vec<PathBuf> {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut paths = Vec::new();
     for entry in WalkDir::new(repo_root).into_iter() {
         let Ok(entry) = entry else { continue };
@@ -327,6 +357,7 @@ fn discover_manifests(repo_root: &Path) -> Vec<PathBuf> {
 
 /// The parent directory of a manifest path (the crate/workspace directory).
 fn manifest_dir(path: &Path) -> PathBuf {
+    // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
     path.parent()
         .unwrap_or_else(|| Path::new("."))
         .to_path_buf()
@@ -334,6 +365,7 @@ fn manifest_dir(path: &Path) -> PathBuf {
 
 /// Manifest paths that declare a `[workspace]` table (workspace roots).
 fn workspace_roots(manifests: &[Manifest]) -> Vec<&Manifest> {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `manifests .iter()
     manifests
         .iter()
         .filter(|m| m.doc.get("workspace").is_some())
@@ -343,10 +375,13 @@ fn workspace_roots(manifests: &[Manifest]) -> Vec<&Manifest> {
 /// The member directories of a workspace root: the root's own directory (if
 /// it also declares a `[package]`) plus each `[workspace.members]` entry
 /// resolved against the root's directory.
+// TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 fn member_dirs(root: &Manifest) -> Vec<PathBuf> {
     let root_dir = manifest_dir(&root.path);
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut dirs = Vec::new();
     if package_name(&root.doc).is_some() {
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         dirs.push(root_dir.clone());
     }
     if let Some(members) = root
@@ -374,12 +409,14 @@ fn is_member(manifest: &Manifest, dirs: &[PathBuf]) -> bool {
 fn run_validation(repo_root: &Path) -> Result<Vec<Violation>> {
     let library_crates = load_library_crates(repo_root)?;
     let manifest_paths = discover_manifests(repo_root);
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut manifests = Vec::new();
     for path in &manifest_paths {
         manifests.push(parse_manifest(path)?);
     }
 
     let roots = workspace_roots(&manifests);
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut violations: Vec<Violation> = Vec::new();
 
     // Pass A: each workspace's `[workspace.dependencies]`, scoped so a
@@ -388,6 +425,7 @@ fn run_validation(repo_root: &Path) -> Result<Vec<Violation>> {
     // pins for the same crate names without colliding).
     for root in &roots {
         let dirs = member_dirs(root);
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `BTreeSet::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         let mut library_regular_ws: BTreeSet<String> = BTreeSet::new();
         for m in &manifests {
             if !is_member(m, &dirs) {
@@ -405,6 +443,7 @@ fn run_validation(repo_root: &Path) -> Result<Vec<Violation>> {
                 }
                 for (key, val) in entries {
                     if is_workspace_inherited(val) {
+                        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                         library_regular_ws.insert(key.clone());
                     }
                 }
@@ -418,9 +457,14 @@ fn run_validation(repo_root: &Path) -> Result<Vec<Violation>> {
             if let Some(rev) = git_rev(val) {
                 if rev.len() != 40 || !rev.chars().all(|c| c.is_ascii_hexdigit()) {
                     violations.push(Violation {
+                        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                         manifest: root.path.clone(),
+                        // TODO(lint/no-to-string): owned-string conversion via `"[workspace.dependencies]".to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+                        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                         location: "[workspace.dependencies]".to_string(),
+                        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                         key: key.clone(),
+                        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("git dep must pin a full 40-char rev, got `{rev}`")`; use a memory-mapped, reused-buffer, or borrowed alternative
                         detail: format!("git dep must pin a full 40-char rev, got `{rev}`"),
                     });
                 }
@@ -433,8 +477,12 @@ fn run_validation(repo_root: &Path) -> Result<Vec<Violation>> {
             };
             if let Some(detail) = validate_version(dep_version(val), &expected) {
                 violations.push(Violation {
+                    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                     manifest: root.path.clone(),
+                    // TODO(lint/no-to-string): owned-string conversion via `"[workspace.dependencies]".to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+                    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                     location: "[workspace.dependencies]".to_string(),
+                    // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                     key: key.clone(),
                     detail,
                 });
@@ -455,9 +503,13 @@ fn run_validation(repo_root: &Path) -> Result<Vec<Violation>> {
                 if let Some(rev) = git_rev(val) {
                     if rev.len() != 40 || !rev.chars().all(|c| c.is_ascii_hexdigit()) {
                         violations.push(Violation {
+                            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                             manifest: m.path.clone(),
+                            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                             location: location.clone(),
+                            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                             key: key.clone(),
+                            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("git dep must pin a full 40-char rev, got `{rev}`")`; use a memory-mapped, reused-buffer, or borrowed alternative
                             detail: format!("git dep must pin a full 40-char rev, got `{rev}`"),
                         });
                     }
@@ -466,8 +518,11 @@ fn run_validation(repo_root: &Path) -> Result<Vec<Violation>> {
                 let expected = expected_class(is_library, section);
                 if let Some(detail) = validate_version(dep_version(val), &expected) {
                     violations.push(Violation {
+                        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                         manifest: m.path.clone(),
+                        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                         location: location.clone(),
+                        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
                         key: key.clone(),
                         detail,
                     });
@@ -481,13 +536,20 @@ fn run_validation(repo_root: &Path) -> Result<Vec<Violation>> {
 
 fn section_label(section: Section) -> String {
     match section {
+        // TODO(lint/no-to-string): owned-string conversion via `"[dependencies]".to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         Section::Regular => "[dependencies]".to_string(),
+        // TODO(lint/no-to-string): owned-string conversion via `"[dev-dependencies]".to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         Section::Dev => "[dev-dependencies]".to_string(),
+        // TODO(lint/no-to-string): owned-string conversion via `"[build-dependencies]".to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         Section::Build => "[build-dependencies]".to_string(),
     }
 }
 
 fn format_violation(v: &Violation) -> String {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "{} {} {}: {}",
     format!(
         "{} {} {}: {}",
         v.manifest.display(),
@@ -497,7 +559,9 @@ fn format_violation(v: &Violation) -> String {
     )
 }
 
+// TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
 fn write_report(repo_root: &Path, violations: &[Violation]) -> Result<()> {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut body = String::new();
     writeln!(body, "# dep-version-ranges report")?;
     writeln!(body)?;
@@ -508,19 +572,24 @@ fn write_report(repo_root: &Path, violations: &[Violation]) -> Result<()> {
     }
     let report_path = repo_root.join(REPORT_PATH);
     fs::write(&report_path, body)
+        // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
         .map_err(|err| anyhow!("writing {}: {}", report_path.display(), err))?;
     Ok(())
 }
 
+// TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
 fn emit_ndjson(repo_root: &Path, out: &Path, violations: &[Violation]) -> Result<()> {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut findings = Vec::new();
     for v in violations {
         let relative = v
             .manifest
             .strip_prefix(repo_root)
+            // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
             .map_err(|err| anyhow!("{} not under {}: {err}", v.manifest.display(), repo_root.display()))?;
         let relative = relative.to_string_lossy();
         let text = fs::read_to_string(&v.manifest)
+            // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
             .map_err(|err| anyhow!("reading {}: {}", v.manifest.display(), err))?;
         findings.push(locate::to_finding(&locate::Site {
             manifest: &relative,
@@ -534,7 +603,9 @@ fn emit_ndjson(repo_root: &Path, out: &Path, violations: &[Violation]) -> Result
     Ok(())
 }
 
+// TODO(lint/shared-error-types): error type `bool` is returned by 7 functions; give each function its own error type and wrap shared causes as variants
 fn run(ndjson_out: Option<&Path>) -> Result<bool> {
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     let repo_root = env::current_dir().map_err(|err| anyhow!("getting cwd: {err}"))?;
     let violations = run_validation(&repo_root)?;
     write_report(&repo_root, &violations)?;
@@ -554,7 +625,9 @@ fn run(ndjson_out: Option<&Path>) -> Result<bool> {
     Ok(violations.is_empty())
 }
 
+// TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 fn main() -> ExitCode {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `env::args().skip(1).collect`; use a memory-mapped, reused-buffer, or borrowed alternative
     let args: Vec<String> = env::args().skip(1).collect();
     let (ndjson_out, rest) = match extract_flag(&args) {
         Ok(parsed) => parsed,
@@ -581,127 +654,204 @@ fn main() -> ExitCode {
 mod tests {
     use super::*;
 
+    // TODO(lint/non-rudzio-test-attribute): Non-rudzio test registration attributes are forbidden — the workspace has migrated to rudzio. Replace `#[test]`, `#[tokio::test]`, `#[compio::test]`, `#[async_std::test]`, `#[rstest]`, `#[test_case]`, or `#[bench]` with `#[rudzio::test]` inside a `#[rudzio::suite(...)]` module. `#[cfg(test)]`/`#[cfg(any(test, rudzio_test))]` gates are allowed and not flagged.
     #[test]
+    // TODO(lint/test-returns-anyhow-result): Test functions must return `anyhow::Result<...>` so failures propagate as errors instead of panicking. Add `-> anyhow::Result<()>` to the signature.
     fn caret_full_version_classifies_as_caret() {
+        // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert_eq!(classify("^1.0.104"), VersionClass::Caret);
+        // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert_eq!(classify("^0.11.0"), VersionClass::Caret);
+        // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert_eq!(classify("^1.54.1"), VersionClass::Caret);
     }
 
+    // TODO(lint/non-rudzio-test-attribute): Non-rudzio test registration attributes are forbidden — the workspace has migrated to rudzio. Replace `#[test]`, `#[tokio::test]`, `#[compio::test]`, `#[async_std::test]`, `#[rstest]`, `#[test_case]`, or `#[bench]` with `#[rudzio::test]` inside a `#[rudzio::suite(...)]` module. `#[cfg(test)]`/`#[cfg(any(test, rudzio_test))]` gates are allowed and not flagged.
     #[test]
+    // TODO(lint/test-returns-anyhow-result): Test functions must return `anyhow::Result<...>` so failures propagate as errors instead of panicking. Add `-> anyhow::Result<()>` to the signature.
     fn exact_full_version_classifies_as_exact() {
+        // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert_eq!(classify("=1.0.104"), VersionClass::Exact);
+        // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert_eq!(classify("=0.23.1"), VersionClass::Exact);
+        // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert_eq!(classify("=3.27.0"), VersionClass::Exact);
     }
 
+    // TODO(lint/non-rudzio-test-attribute): Non-rudzio test registration attributes are forbidden — the workspace has migrated to rudzio. Replace `#[test]`, `#[tokio::test]`, `#[compio::test]`, `#[async_std::test]`, `#[rstest]`, `#[test_case]`, or `#[bench]` with `#[rudzio::test]` inside a `#[rudzio::suite(...)]` module. `#[cfg(test)]`/`#[cfg(any(test, rudzio_test))]` gates are allowed and not flagged.
     #[test]
+    // TODO(lint/test-returns-anyhow-result): Test functions must return `anyhow::Result<...>` so failures propagate as errors instead of panicking. Add `-> anyhow::Result<()>` to the signature.
     fn prerelease_and_build_suffix_are_full_versions() {
+        // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert_eq!(classify("^1.0.0-alpha.1"), VersionClass::Caret);
+        // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert_eq!(classify("=1.0.0+build.5"), VersionClass::Exact);
+        // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert_eq!(classify("=1.0.0-alpha.1+build.5"), VersionClass::Exact);
     }
 
+    // TODO(lint/non-rudzio-test-attribute): Non-rudzio test registration attributes are forbidden — the workspace has migrated to rudzio. Replace `#[test]`, `#[tokio::test]`, `#[compio::test]`, `#[async_std::test]`, `#[rstest]`, `#[test_case]`, or `#[bench]` with `#[rudzio::test]` inside a `#[rudzio::suite(...)]` module. `#[cfg(test)]`/`#[cfg(any(test, rudzio_test))]` gates are allowed and not flagged.
     #[test]
+    // TODO(lint/test-returns-anyhow-result): Test functions must return `anyhow::Result<...>` so failures propagate as errors instead of panicking. Add `-> anyhow::Result<()>` to the signature.
     fn bare_version_is_invalid() {
         // bare `1.2.3` (no caret/equals prefix) is forbidden.
+        // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert!(matches!(classify("1.2.3"), VersionClass::Invalid(_)));
         // bare `1.2` (partial) is forbidden.
+        // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert!(matches!(classify("1.2"), VersionClass::Invalid(_)));
         // bare `1` is forbidden.
+        // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert!(matches!(classify("1"), VersionClass::Invalid(_)));
     }
 
+    // TODO(lint/non-rudzio-test-attribute): Non-rudzio test registration attributes are forbidden — the workspace has migrated to rudzio. Replace `#[test]`, `#[tokio::test]`, `#[compio::test]`, `#[async_std::test]`, `#[rstest]`, `#[test_case]`, or `#[bench]` with `#[rudzio::test]` inside a `#[rudzio::suite(...)]` module. `#[cfg(test)]`/`#[cfg(any(test, rudzio_test))]` gates are allowed and not flagged.
     #[test]
+    // TODO(lint/test-returns-anyhow-result): Test functions must return `anyhow::Result<...>` so failures propagate as errors instead of panicking. Add `-> anyhow::Result<()>` to the signature.
     fn partial_caret_is_invalid() {
+        // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert!(matches!(classify("^1.2"), VersionClass::Invalid(_)));
+        // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert!(matches!(classify("^1"), VersionClass::Invalid(_)));
     }
 
+    // TODO(lint/non-rudzio-test-attribute): Non-rudzio test registration attributes are forbidden — the workspace has migrated to rudzio. Replace `#[test]`, `#[tokio::test]`, `#[compio::test]`, `#[async_std::test]`, `#[rstest]`, `#[test_case]`, or `#[bench]` with `#[rudzio::test]` inside a `#[rudzio::suite(...)]` module. `#[cfg(test)]`/`#[cfg(any(test, rudzio_test))]` gates are allowed and not flagged.
     #[test]
+    // TODO(lint/test-returns-anyhow-result): Test functions must return `anyhow::Result<...>` so failures propagate as errors instead of panicking. Add `-> anyhow::Result<()>` to the signature.
     fn range_and_wildcard_operators_are_invalid() {
+        // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert!(matches!(classify(">=1.2.3"), VersionClass::Invalid(_)));
+        // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert!(matches!(classify("~1.2.3"), VersionClass::Invalid(_)));
+        // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert!(matches!(classify("<1.2.3"), VersionClass::Invalid(_)));
+        // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert!(matches!(classify("*"), VersionClass::Invalid(_)));
     }
 
+    // TODO(lint/non-rudzio-test-attribute): Non-rudzio test registration attributes are forbidden — the workspace has migrated to rudzio. Replace `#[test]`, `#[tokio::test]`, `#[compio::test]`, `#[async_std::test]`, `#[rstest]`, `#[test_case]`, or `#[bench]` with `#[rudzio::test]` inside a `#[rudzio::suite(...)]` module. `#[cfg(test)]`/`#[cfg(any(test, rudzio_test))]` gates are allowed and not flagged.
     #[test]
+    // TODO(lint/test-returns-anyhow-result): Test functions must return `anyhow::Result<...>` so failures propagate as errors instead of panicking. Add `-> anyhow::Result<()>` to the signature.
     fn caret_accepted_for_library_regular_dep() {
         // Library crate + regular section expects caret; a caret passes.
         let expected = expected_class(true, Section::Regular);
+        // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert_eq!(expected, VersionClass::Caret);
+        // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert!(validate_version(Some("^1.0.104"), &expected).is_none());
     }
 
+    // TODO(lint/non-rudzio-test-attribute): Non-rudzio test registration attributes are forbidden — the workspace has migrated to rudzio. Replace `#[test]`, `#[tokio::test]`, `#[compio::test]`, `#[async_std::test]`, `#[rstest]`, `#[test_case]`, or `#[bench]` with `#[rudzio::test]` inside a `#[rudzio::suite(...)]` module. `#[cfg(test)]`/`#[cfg(any(test, rudzio_test))]` gates are allowed and not flagged.
     #[test]
+    // TODO(lint/test-returns-anyhow-result): Test functions must return `anyhow::Result<...>` so failures propagate as errors instead of panicking. Add `-> anyhow::Result<()>` to the signature.
     fn caret_rejected_for_binary_or_dev_dep() {
         // Binary crate regular dep must be exact; caret is rejected.
         let expected = expected_class(false, Section::Regular);
+        // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert_eq!(expected, VersionClass::Exact);
+        // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert!(validate_version(Some("^1.0.104"), &expected).is_some());
         // Dev-dep of a library crate must also be exact.
         let expected_dev = expected_class(true, Section::Dev);
+        // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert_eq!(expected_dev, VersionClass::Exact);
+        // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert!(validate_version(Some("^1.0.104"), &expected_dev).is_some());
     }
 
+    // TODO(lint/non-rudzio-test-attribute): Non-rudzio test registration attributes are forbidden — the workspace has migrated to rudzio. Replace `#[test]`, `#[tokio::test]`, `#[compio::test]`, `#[async_std::test]`, `#[rstest]`, `#[test_case]`, or `#[bench]` with `#[rudzio::test]` inside a `#[rudzio::suite(...)]` module. `#[cfg(test)]`/`#[cfg(any(test, rudzio_test))]` gates are allowed and not flagged.
     #[test]
+    // TODO(lint/test-returns-anyhow-result): Test functions must return `anyhow::Result<...>` so failures propagate as errors instead of panicking. Add `-> anyhow::Result<()>` to the signature.
     fn exact_accepted_where_required() {
         // Binary-only workspace entry / dev dep: exact passes.
         let expected = expected_class(false, Section::Regular);
+        // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert!(validate_version(Some("=0.23.1"), &expected).is_none());
         // Library dev-dep: exact passes.
         let expected_dev = expected_class(true, Section::Dev);
+        // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert!(validate_version(Some("=3.27.0"), &expected_dev).is_none());
     }
 
+    // TODO(lint/non-rudzio-test-attribute): Non-rudzio test registration attributes are forbidden — the workspace has migrated to rudzio. Replace `#[test]`, `#[tokio::test]`, `#[compio::test]`, `#[async_std::test]`, `#[rstest]`, `#[test_case]`, or `#[bench]` with `#[rudzio::test]` inside a `#[rudzio::suite(...)]` module. `#[cfg(test)]`/`#[cfg(any(test, rudzio_test))]` gates are allowed and not flagged.
     #[test]
+    // TODO(lint/test-returns-anyhow-result): Test functions must return `anyhow::Result<...>` so failures propagate as errors instead of panicking. Add `-> anyhow::Result<()>` to the signature.
     fn exact_rejected_for_library_regular_dep() {
         let expected = expected_class(true, Section::Regular);
+        // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert!(validate_version(Some("=1.0.104"), &expected).is_some());
     }
 
+    // TODO(lint/non-rudzio-test-attribute): Non-rudzio test registration attributes are forbidden — the workspace has migrated to rudzio. Replace `#[test]`, `#[tokio::test]`, `#[compio::test]`, `#[async_std::test]`, `#[rstest]`, `#[test_case]`, or `#[bench]` with `#[rudzio::test]` inside a `#[rudzio::suite(...)]` module. `#[cfg(test)]`/`#[cfg(any(test, rudzio_test))]` gates are allowed and not flagged.
     #[test]
+    // TODO(lint/test-returns-anyhow-result): Test functions must return `anyhow::Result<...>` so failures propagate as errors instead of panicking. Add `-> anyhow::Result<()>` to the signature.
     fn invalid_form_fails_regardless_of_context() {
         for expected in [VersionClass::Caret, VersionClass::Exact] {
+            // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
             assert!(validate_version(Some("1.2"), &expected).is_some());
+            // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
             assert!(validate_version(Some(">=1.2.3"), &expected).is_some());
+            // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
             assert!(validate_version(Some("*"), &expected).is_some());
         }
     }
 
+    // TODO(lint/non-rudzio-test-attribute): Non-rudzio test registration attributes are forbidden — the workspace has migrated to rudzio. Replace `#[test]`, `#[tokio::test]`, `#[compio::test]`, `#[async_std::test]`, `#[rstest]`, `#[test_case]`, or `#[bench]` with `#[rudzio::test]` inside a `#[rudzio::suite(...)]` module. `#[cfg(test)]`/`#[cfg(any(test, rudzio_test))]` gates are allowed and not flagged.
     #[test]
+    // TODO(lint/test-returns-anyhow-result): Test functions must return `anyhow::Result<...>` so failures propagate as errors instead of panicking. Add `-> anyhow::Result<()>` to the signature.
     fn workspace_and_path_only_entries_have_no_inline_version() {
         // `{ workspace = true }` carries no inline version -> nothing to check.
+        // TODO(lint/unwrap-methods): `unwrap`/`expect` panics when the value is `None` or `Err`. Use `.get()`, `?`, or return a `Result` instead.
         let ws: Value = toml::from_str("x = { workspace = true }").unwrap();
+        // TODO(lint/unwrap-methods): `unwrap`/`expect` panics when the value is `None` or `Err`. Use `.get()`, `?`, or return a `Result` instead.
         let entry = ws.get("x").unwrap();
+        // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert!(is_workspace_inherited(entry));
+        // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert!(dep_version(entry).is_none());
 
         // `{ path = ".." }` (no version) is the self dev-dep cycle.
+        // TODO(lint/unwrap-methods): `unwrap`/`expect` panics when the value is `None` or `Err`. Use `.get()`, `?`, or return a `Result` instead.
         let p: Value = toml::from_str("x = { path = \"..\" }").unwrap();
+        // TODO(lint/unwrap-methods): `unwrap`/`expect` panics when the value is `None` or `Err`. Use `.get()`, `?`, or return a `Result` instead.
         let entry = p.get("x").unwrap();
+        // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert!(is_path_only(entry));
+        // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert!(dep_version(entry).is_none());
     }
 
+    // TODO(lint/non-rudzio-test-attribute): Non-rudzio test registration attributes are forbidden — the workspace has migrated to rudzio. Replace `#[test]`, `#[tokio::test]`, `#[compio::test]`, `#[async_std::test]`, `#[rstest]`, `#[test_case]`, or `#[bench]` with `#[rudzio::test]` inside a `#[rudzio::suite(...)]` module. `#[cfg(test)]`/`#[cfg(any(test, rudzio_test))]` gates are allowed and not flagged.
     #[test]
+    // TODO(lint/test-returns-anyhow-result): Test functions must return `anyhow::Result<...>` so failures propagate as errors instead of panicking. Add `-> anyhow::Result<()>` to the signature.
     fn full_version_shape_validation() {
+        // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert!(is_full_version("1.0.104"));
+        // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert!(is_full_version("0.11.0"));
+        // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert!(!is_full_version("1.2"));
+        // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert!(!is_full_version("1"));
+        // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert!(!is_full_version("1.2.3.4"));
+        // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert!(!is_full_version(""));
+        // TODO(lint/assert-macros): `assert!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert!(!is_full_version("a.b.c"));
     }
 
+    // TODO(lint/non-rudzio-test-attribute): Non-rudzio test registration attributes are forbidden — the workspace has migrated to rudzio. Replace `#[test]`, `#[tokio::test]`, `#[compio::test]`, `#[async_std::test]`, `#[rstest]`, `#[test_case]`, or `#[bench]` with `#[rudzio::test]` inside a `#[rudzio::suite(...)]` module. `#[cfg(test)]`/`#[cfg(any(test, rudzio_test))]` gates are allowed and not flagged.
     #[test]
+    // TODO(lint/test-returns-anyhow-result): Test functions must return `anyhow::Result<...>` so failures propagate as errors instead of panicking. Add `-> anyhow::Result<()>` to the signature.
     fn git_rev_must_be_40_hex() {
+        // TODO(lint/unwrap-methods): `unwrap`/`expect` panics when the value is `None` or `Err`. Use `.get()`, `?`, or return a `Result` instead.
         let v: Value = toml::from_str("x = { git = \"https://e\", rev = \"abc123\" }").unwrap();
+        // TODO(lint/unwrap-methods): `unwrap`/`expect` panics when the value is `None` or `Err`. Use `.get()`, `?`, or return a `Result` instead.
         let rev = git_rev(v.get("x").unwrap());
+        // TODO(lint/assert-macros): `assert_eq!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert_eq!(rev, Some("abc123"));
+        // TODO(lint/assert-macros): `assert_ne!` panics when the assertion fails. Replace with an error-returning comparison (return a `Result` and use `?`).
         assert_ne!(rev.unwrap().len(), 40);
     }
 }

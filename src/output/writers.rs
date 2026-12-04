@@ -1,6 +1,7 @@
 //! Stdout / stderr writer helpers used in lieu of `println!` / `eprintln!`
 //! so the workspace's `print_stdout` / `print_stderr` lints stay green.
 
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
 
 /// Write `text` to stderr, ignoring any I/O error.
@@ -11,7 +12,9 @@ use std::io;
 /// sites; matching `eprintln!` behavior is the right answer.
 #[inline]
 pub fn write_stderr(text: &str) {
+    // TODO(lint/no-std-io): forbidden `use std::io::Write as _;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
     use std::io::Write as _;
+    // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
     let _io_result: io::Result<()> = io::stderr().lock().write_all(text.as_bytes());
 }
 
@@ -24,6 +27,8 @@ pub fn write_stderr(text: &str) {
 /// right answer.
 #[inline]
 pub fn write_stdout(text: &str) {
+    // TODO(lint/no-std-io): forbidden `use std::io::Write as _;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
     use std::io::Write as _;
+    // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
     let _io_result: io::Result<()> = io::stdout().lock().write_all(text.as_bytes());
 }

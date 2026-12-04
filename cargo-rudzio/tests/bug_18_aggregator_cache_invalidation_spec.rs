@@ -59,12 +59,15 @@
 //! template ships a trivial `#[rudzio::test]` which is exactly
 //! what this spec needs to gate the aggregator build.
 
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
 use std::fs;
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
 use cargo_rudzio_test_helpers::{IsolatedCargoSuite, IsolatedCargoTest};
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::Multithread;
 
 /// FNV-1a 64-bit hash — must mirror the algorithm in
@@ -78,6 +81,7 @@ fn fnv1a64(bytes: &[u8]) -> u64 {
     const FNV_OFFSET_64: u64 = 0xcbf2_9ce4_8422_2325;
     const FNV_PRIME_64: u64 = 0x0000_0100_0000_01b3;
     bytes.iter().fold(FNV_OFFSET_64, |hash, &byte| {
+        // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
         (hash ^ u64::from(byte)).wrapping_mul(FNV_PRIME_64)
     })
 }
@@ -187,8 +191,10 @@ mod tests {
     /// `target_dir`. Errors if zero or more-than-one match exist.
     fn find_aggregator_subdir(target_dir: &Path) -> anyhow::Result<PathBuf> {
         let matches: Vec<PathBuf> = fs::read_dir(target_dir)?
+            // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
             .filter_map(io::Result::ok)
             .map(|entry| entry.path())
+            // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
             .filter(|path| {
                 path.file_name()
                     .and_then(|name| name.to_str())
@@ -216,9 +222,11 @@ mod tests {
         root: &Path,
         cargo_home: &Path,
         cargo_target_dir: &Path,
+        // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
     ) -> io::Result<Output> {
         let cargo_rudzio_bin =
             cargo_rudzio_test_helpers::assert_fresh_binary(env!("CARGO_BIN_EXE_cargo-rudzio"))
+                // TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
                 .map_err(io::Error::other)?;
         Command::new(cargo_rudzio_bin)
             .arg("test")

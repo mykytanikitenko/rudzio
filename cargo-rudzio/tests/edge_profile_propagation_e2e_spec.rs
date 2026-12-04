@@ -21,7 +21,9 @@
 //!      propagates through cargo-rudzio's `RunnerExit::Abort` → `abort()`.
 
 use std::env;
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
 use std::fs;
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
 use std::path::Path;
 use std::process::{Command, Output};
@@ -32,11 +34,13 @@ use cargo_rudzio_test_helpers::{
     IsolatedCargoSuite, IsolatedCargoTest, RunSummary, assert_exact_test_names, assert_summary,
     combined_output,
 };
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::Multithread as TokioMultithread;
 use tempfile::TempDir;
 
 /// Repo root = parent of `cargo-rudzio/` (where this spec lives). Used as
 /// the `path` for the fixture's `rudzio` workspace dependency.
+// TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
 fn rudzio_source_root() -> Option<&'static Path> {
     Path::new(env!("CARGO_MANIFEST_DIR")).parent()
 }
@@ -51,6 +55,7 @@ fn write_e2e_fixture(
     rudzio_root: &Path,
     profile: &str,
     test_body: &str,
+    // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 ) -> io::Result<()> {
     fs::write(
         root.join("Cargo.toml"),
@@ -115,6 +120,7 @@ mod tests {{
 /// Write a workspace with a marker-only `app` member (no actual test fn) so
 /// `plan_from_manifest` produces a non-empty plan for unit-level assertions
 /// on the generated aggregator manifest.
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn write_unit_fixture(root: &Path, rudzio_root: &Path, profile: &str) -> io::Result<()> {
     write_e2e_fixture(root, rudzio_root, profile, "            Ok(())\n")?;
     // Overwrite the member lib with a marker-only body: the unit tests only
@@ -155,9 +161,11 @@ mod tests {
         cargo_target_dir: &Path,
         root: &Path,
         extra_args: &[&str],
+        // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
     ) -> io::Result<Output> {
         Command::new(
             cargo_rudzio_test_helpers::assert_fresh_binary(env!("CARGO_BIN_EXE_cargo-rudzio"))
+                // TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
                 .map_err(io::Error::other)?,
         )
         .arg("test")
@@ -165,6 +173,7 @@ mod tests {
         .current_dir(root)
         .env(
             "CARGO",
+            // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
             env::var_os("CARGO").unwrap_or_else(|| "cargo".into()),
         )
         .env("CARGO_HOME", cargo_home)
@@ -179,6 +188,7 @@ mod tests {
     /// Repo root of the rudzio workspace under test. `cargo-rudzio/tests`
     /// always lives directly under the workspace root, so the parent of this
     /// spec's `CARGO_MANIFEST_DIR` is that root.
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     fn rudzio_root() -> anyhow::Result<&'static Path> {
         rudzio_source_root()
             .ok_or_else(|| anyhow::anyhow!("cargo-rudzio/tests must live under the workspace root"))

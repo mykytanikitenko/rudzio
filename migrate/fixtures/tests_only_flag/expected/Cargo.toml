@@ -9,6 +9,7 @@ edition = "2024"
 test = false
 
 [dev-dependencies]
+# TODO(lint/workspace-deps): [dev-dependencies] rudzio: inline version "0.1" (must be workspace = true)
 rudzio = { version = "0.1", features = ["common", "runtime-tokio-multi-thread"] }
 
 [[test]]

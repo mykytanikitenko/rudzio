@@ -34,7 +34,9 @@
 //! every registry-tagged dep retains its `registry = "fthm"` key.
 
 use std::collections::BTreeMap;
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
 use std::fs;
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -48,6 +50,7 @@ use rudzio::runtime::compio::Runtime as CompioRuntime;
 use rudzio::runtime::embassy::Runtime as EmbassyRuntime;
 use rudzio::runtime::futures::ThreadPool as FuturesThreadPool;
 use rudzio::runtime::smol::Runtime as SmolRuntime;
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::{
     CurrentThread as TokioCurrentThread, Local as TokioLocal, Multithread as TokioMultithread,
 };
@@ -78,6 +81,7 @@ fn rudzio_source_root() -> PathBuf {
 /// pulled in via `path = <rudzio_root>` rather than from `fthm` so the
 /// generator can resolve the in-tree code while the registry-tagged
 /// deps remain unresolved (cargo metadata `--no-deps` is enough).
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn write_fixture(root: &Path, rudzio_root: &Path) -> io::Result<()> {
     fs::create_dir_all(root.join(".cargo"))?;
     // `index = "sparse+https://example.invalid/"` is never reached:
@@ -159,6 +163,7 @@ fn write_fixture(root: &Path, rudzio_root: &Path) -> io::Result<()> {
 /// Cargo metadata `--no-deps` accepts the unresolved rudzio dep
 /// (it parses the manifest but does not resolve sources), so the
 /// generator's plan-builder still produces a usable [`Plan`].
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn write_fixture_with_rudzio_on_registry(root: &Path) -> io::Result<()> {
     fs::create_dir_all(root.join(".cargo"))?;
     fs::write(
@@ -228,10 +233,15 @@ fn read_dependencies_section(path: &Path) -> anyhow::Result<BTreeMap<String, Str
             let Some(raw_name) = trimmed.get(..eq_idx) else {
                 continue;
             };
+            // TODO(lint/no-to-string): owned-string conversion via `raw_name.trim().to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             let name = raw_name.trim().to_owned();
+            // TODO(lint/unchecked-arithmetic): saturating/wrapping/overflowing arithmetic silently discards overflow; use checked arithmetic and propagate the error (e.g. `a.checked_add(b).ok_or(E)?`)
             let Some(rest) = trimmed.get(eq_idx.saturating_add(1)..) else {
                 continue;
             };
+            // TODO(lint/no-to-string): owned-string conversion via `rest.trim().to_owned()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             let _previous = out.insert(name, rest.trim().to_owned());
         }
     }

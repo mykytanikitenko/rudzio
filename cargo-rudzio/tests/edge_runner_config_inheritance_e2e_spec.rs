@@ -21,7 +21,9 @@
 #![cfg(unix)]
 
 use std::env;
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
 use std::fs;
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
@@ -31,16 +33,19 @@ use cargo_rudzio_test_helpers::{
     IsolatedCargoSuite, IsolatedCargoTest, RunSummary, assert_exact_test_names,
     assert_fresh_binary, assert_summary, combined_output,
 };
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::Multithread;
 
 /// Repo root = parent of `cargo-rudzio/` (where this spec lives). Used as
 /// the `path` for the fixture's `rudzio` workspace dependency.
+// TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
 fn rudzio_source_root() -> Option<&'static Path> {
     Path::new(env!("CARGO_MANIFEST_DIR")).parent()
 }
 
 /// Write a single-member (`app`) workspace whose one `#[rudzio::test]`
 /// asserts the runner's resolved `parallel_hardlimit` is `None`.
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn write_fixture(root: &Path, rudzio_root: &Path) -> io::Result<()> {
     fs::write(
         root.join("Cargo.toml"),
@@ -115,11 +120,13 @@ fn run_cargo_rudzio(
 ) -> anyhow::Result<Output> {
     let binary = assert_fresh_binary(env!("CARGO_BIN_EXE_cargo-rudzio"))?;
     let mut cmd = Command::new(binary);
+    // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
     let _: &mut Command = cmd
         .arg("test")
         .current_dir(root)
         .env(
             "CARGO",
+            // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
             env::var_os("CARGO").unwrap_or_else(|| "cargo".into()),
         )
         .env("CARGO_HOME", cargo_home)
@@ -135,6 +142,7 @@ fn run_cargo_rudzio(
         .env(rudzio::RUNNER_ARGS_ENV, "--threads-parallel-hardlimit=none")
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
+    // TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
     let output = cmd.output().map_err(io::Error::other)?;
     Ok(output)
 }
@@ -151,6 +159,7 @@ mod tests {
     };
 
     /// Repo root of the rudzio workspace under test (parent of `cargo-rudzio/`).
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     fn rudzio_root() -> anyhow::Result<&'static Path> {
         rudzio_source_root()
             .ok_or_else(|| anyhow::anyhow!("cargo-rudzio/tests must live under the workspace root"))

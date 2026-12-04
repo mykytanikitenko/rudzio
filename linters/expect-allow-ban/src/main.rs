@@ -72,6 +72,7 @@
 use std::collections::{BTreeSet, HashMap};
 use std::env;
 use std::fmt::Write as _;
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -100,6 +101,7 @@ enum AttrKind {
 }
 
 impl AttrKind {
+    // TODO(lint/no-static-lifetime): `'static` lifetime pins data to the program lifetime and hides the real owner; use a named lifetime or an owned value instead
     fn as_str(self) -> &'static str {
         match self {
             Self::Allow => "allow",
@@ -150,6 +152,7 @@ struct AllowlistEntry {
 
 #[derive(Debug, Deserialize)]
 struct Allowlist {
+    // TODO(lint/default-construction): `Default`-based construction silently creates a zero-value; make the field/state explicit or propagate a typed error instead
     #[serde(default)]
     entry: Vec<AllowlistEntry>,
 }
@@ -160,6 +163,7 @@ impl Allowlist {
     /// `Default::default()` per P-1 (no `Default` impls in
     /// workspace-internal types).
     const fn empty() -> Self {
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
         Self { entry: Vec::new() }
     }
 }
@@ -181,11 +185,15 @@ struct AttrVisitor<'a> {
 }
 
 impl<'a> AttrVisitor<'a> {
+    // TODO(lint/no-new): construct through `TryFrom` (fallible) or `From` (infallible) so construction one conventional entry point
     fn new(path: &'a Path) -> Self {
         Self {
             path,
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             stack: Vec::new(),
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `HashMap::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             counts: HashMap::new(),
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
             hits: Vec::new(),
         }
     }
@@ -199,13 +207,16 @@ impl<'ast> Visit<'ast> for AttrVisitor<'_> {
         let (lints, reason) = parse_nested(attr);
         let base_key = self.stack.join("::");
         // Disambiguate identical suppressions under the same item.
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         let mut sorted_lints = lints.clone();
         sorted_lints.sort();
+        // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{}|{}|{}", kind.as_str(), sorted_lints.join(","), base_key)`; use a memory-mapped, reused-buffer, or borrowed alternative
         let dedup_id = format!("{}|{}|{}", kind.as_str(), sorted_lints.join(","), base_key);
         let n = self.counts.entry(dedup_id).or_insert(0);
         let key = if *n == 0 {
             base_key
         } else {
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("{base_key}.{}", *n)`; use a memory-mapped, reused-buffer, or borrowed alternative
             format!("{base_key}.{}", *n)
         };
         *n += 1;
@@ -222,6 +233,7 @@ impl<'ast> Visit<'ast> for AttrVisitor<'_> {
     fn visit_item(&mut self, item: &'ast Item) {
         let pushed = item_ident(item);
         if let Some(ident) = &pushed {
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             self.stack.push(ident.clone());
         }
         visit::visit_item(self, item);
@@ -233,6 +245,7 @@ impl<'ast> Visit<'ast> for AttrVisitor<'_> {
     fn visit_impl_item(&mut self, item: &'ast ImplItem) {
         let pushed = impl_item_ident(item);
         if let Some(ident) = &pushed {
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             self.stack.push(ident.clone());
         }
         visit::visit_impl_item(self, item);
@@ -244,6 +257,7 @@ impl<'ast> Visit<'ast> for AttrVisitor<'_> {
     fn visit_trait_item(&mut self, item: &'ast TraitItem) {
         let pushed = trait_item_ident(item);
         if let Some(ident) = &pushed {
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             self.stack.push(ident.clone());
         }
         visit::visit_trait_item(self, item);
@@ -259,15 +273,34 @@ impl<'ast> Visit<'ast> for AttrVisitor<'_> {
 /// their self-type instead.
 fn item_ident(item: &Item) -> Option<String> {
     match item {
+        // TODO(lint/no-to-string): owned-string conversion via `i.ident.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         Item::Const(i) => Some(i.ident.to_string()),
+        // TODO(lint/no-to-string): owned-string conversion via `i.ident.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         Item::Enum(i) => Some(i.ident.to_string()),
+        // TODO(lint/no-to-string): owned-string conversion via `i.sig.ident.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         Item::Fn(i) => Some(i.sig.ident.to_string()),
+        // TODO(lint/no-to-string): owned-string conversion via `i.ident.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         Item::Mod(i) => Some(i.ident.to_string()),
+        // TODO(lint/no-to-string): owned-string conversion via `i.ident.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         Item::Static(i) => Some(i.ident.to_string()),
+        // TODO(lint/no-to-string): owned-string conversion via `i.ident.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         Item::Struct(i) => Some(i.ident.to_string()),
+        // TODO(lint/no-to-string): owned-string conversion via `i.ident.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         Item::Trait(i) => Some(i.ident.to_string()),
+        // TODO(lint/no-to-string): owned-string conversion via `i.ident.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         Item::Type(i) => Some(i.ident.to_string()),
+        // TODO(lint/no-to-string): owned-string conversion via `i.ident.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         Item::Union(i) => Some(i.ident.to_string()),
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         Item::Macro(i) => i.ident.as_ref().map(ToString::to_string),
         Item::Impl(i) => impl_self_type_label(i),
         _ => None,
@@ -278,8 +311,14 @@ fn item_ident(item: &Item) -> Option<String> {
 /// associated type).
 fn impl_item_ident(item: &ImplItem) -> Option<String> {
     match item {
+        // TODO(lint/no-to-string): owned-string conversion via `i.ident.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         ImplItem::Const(i) => Some(i.ident.to_string()),
+        // TODO(lint/no-to-string): owned-string conversion via `i.sig.ident.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         ImplItem::Fn(i) => Some(i.sig.ident.to_string()),
+        // TODO(lint/no-to-string): owned-string conversion via `i.ident.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         ImplItem::Type(i) => Some(i.ident.to_string()),
         _ => None,
     }
@@ -288,8 +327,14 @@ fn impl_item_ident(item: &ImplItem) -> Option<String> {
 /// Ident of a trait's associated item.
 fn trait_item_ident(item: &TraitItem) -> Option<String> {
     match item {
+        // TODO(lint/no-to-string): owned-string conversion via `i.ident.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         TraitItem::Const(i) => Some(i.ident.to_string()),
+        // TODO(lint/no-to-string): owned-string conversion via `i.sig.ident.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         TraitItem::Fn(i) => Some(i.sig.ident.to_string()),
+        // TODO(lint/no-to-string): owned-string conversion via `i.ident.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         TraitItem::Type(i) => Some(i.ident.to_string()),
         _ => None,
     }
@@ -300,6 +345,8 @@ fn trait_item_ident(item: &TraitItem) -> Option<String> {
 /// addressable as `…::Foo::method`.
 fn impl_self_type_label(imp: &syn::ItemImpl) -> Option<String> {
     if let syn::Type::Path(p) = imp.self_ty.as_ref() {
+        // TODO(lint/no-to-string): owned-string conversion via `seg.ident.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         return p.path.segments.last().map(|seg| seg.ident.to_string());
     }
     None
@@ -307,8 +354,11 @@ fn impl_self_type_label(imp: &syn::ItemImpl) -> Option<String> {
 
 /// Render a `syn::Path` as `seg1::seg2::seg3` (no generics, no leading `::`).
 fn path_to_string(path: &syn::Path) -> String {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `path.segments .iter()
     path.segments
         .iter()
+        // TODO(lint/no-to-string): owned-string conversion via `seg.ident.to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
         .map(|seg| seg.ident.to_string())
         .collect::<Vec<_>>()
         .join("::")
@@ -320,8 +370,11 @@ fn path_to_string(path: &syn::Path) -> String {
 /// silently skipped (the goal is to surface the existence of the
 /// suppression, not to validate its internals).
 fn parse_nested(attr: &Attribute) -> (Vec<String>, Option<String>) {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut lints: Vec<String> = Vec::new();
     let mut reason: Option<String> = None;
+    // TODO(lint/error-source-lost): the original error is dropped or flattened; preserve the error chain (use `?`, `.context(..)`, or a typed error)
+    // TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
     let _ = attr.parse_nested_meta(|nested| {
         if nested.path.is_ident("reason") {
             let value = nested.value()?;
@@ -344,6 +397,7 @@ fn is_skipped(relative: &Path) -> bool {
 
 /// Load the allowlist from `ALLOWLIST_PATH`. Missing file → empty
 /// allowlist (every attribute becomes a hazard).
+// TODO(lint/shared-error-types): error type `Allowlist` is returned by 2 functions; give each function its own error type and wrap shared causes as variants
 fn load_allowlist(repo_root: &Path) -> anyhow::Result<Allowlist> {
     let path = repo_root.join(ALLOWLIST_PATH);
     if !path.exists() {
@@ -358,11 +412,14 @@ fn load_allowlist(repo_root: &Path) -> anyhow::Result<Allowlist> {
 
 /// Walk the workspace from `repo_root`, parse every `.rs` file, and
 /// collect every `#[expect]` / `#[allow]` attribute occurrence.
+// TODO(lint/shared-error-types): error type `Vec<Hit>` is returned by 2 functions; give each function its own error type and wrap shared causes as variants
 fn collect_hits(repo_root: &Path) -> anyhow::Result<Vec<Hit>> {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut hits: Vec<Hit> = Vec::new();
     for entry in WalkDir::new(repo_root).into_iter() {
         let entry = match entry {
             Ok(entry) => entry,
+            // TODO(lint/log-and-swallow): an `Err` arm logs the error (eprintln!/write_stderr/print!/dbg!/log::/tracing::) but does not propagate it — the error is swallowed; return `Err(..)`, `bail!`, or use `?`
             Err(err) => {
                 eprintln!("warning: walkdir error: {err}");
                 continue;
@@ -383,6 +440,7 @@ fn collect_hits(repo_root: &Path) -> anyhow::Result<Vec<Hit>> {
         }
         let text = match fs::read_to_string(abs_path) {
             Ok(text) => text,
+            // TODO(lint/log-and-swallow): an `Err` arm logs the error (eprintln!/write_stderr/print!/dbg!/log::/tracing::) but does not propagate it — the error is swallowed; return `Err(..)`, `bail!`, or use `?`
             Err(err) => {
                 eprintln!("warning: reading {}: {}", abs_path.display(), err);
                 continue;
@@ -390,6 +448,7 @@ fn collect_hits(repo_root: &Path) -> anyhow::Result<Vec<Hit>> {
         };
         let parsed = match syn::parse_file(&text) {
             Ok(file) => file,
+            // TODO(lint/log-and-swallow): an `Err` arm logs the error (eprintln!/write_stderr/print!/dbg!/log::/tracing::) but does not propagate it — the error is swallowed; return `Err(..)`, `bail!`, or use `?`
             Err(err) => {
                 eprintln!(
                     "warning: syn::parse_file failed for {}: {}",
@@ -418,14 +477,18 @@ fn matches(hit: &Hit, entry: &AllowlistEntry) -> bool {
     if hit.path != Path::new(&entry.path) {
         return false;
     }
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `hit.lints.iter().map(String::as_str).collect`; use a memory-mapped, reused-buffer, or borrowed alternative
     let hit_lints: BTreeSet<&str> = hit.lints.iter().map(String::as_str).collect();
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `entry.lints.iter().map(String::as_str).collect`; use a memory-mapped, reused-buffer, or borrowed alternative
     let entry_lints: BTreeSet<&str> = entry.lints.iter().map(String::as_str).collect();
     hit_lints == entry_lints
 }
 
 /// Compare hits against allowlist. Returns (unmatched hits, orphan entry indices).
 fn diff(hits: &[Hit], allowlist: &Allowlist) -> (Vec<Hit>, Vec<usize>) {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `BTreeSet::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut matched_entries: BTreeSet<usize> = BTreeSet::new();
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `Vec::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut unmatched: Vec<Hit> = Vec::new();
     for hit in hits {
         let mut found = false;
@@ -437,9 +500,11 @@ fn diff(hits: &[Hit], allowlist: &Allowlist) -> (Vec<Hit>, Vec<usize>) {
             }
         }
         if !found {
+            // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
             unmatched.push(hit.clone());
         }
     }
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `(0..allowlist.entry.len()) .filter(|idx| !matched_entries.contains(idx))
     let orphans: Vec<usize> = (0..allowlist.entry.len())
         .filter(|idx| !matched_entries.contains(idx))
         .collect();
@@ -451,11 +516,17 @@ fn format_hit(hit: &Hit) -> String {
     let lints_joined = hit.lints.join(",");
     let reason_summary = match hit.reason.as_deref() {
         Some(text) => {
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `text.chars().map(|c| if c == '\n' { ' ' } else { c }).collect`; use a memory-mapped, reused-buffer, or borrowed alternative
             let flattened: String = text.chars().map(|c| if c == '\n' { ' ' } else { c }).collect();
+            // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!("\"{flattened}\"")`; use a memory-mapped, reused-buffer, or borrowed alternative
             format!("\"{flattened}\"")
         }
+        // TODO(lint/no-to-string): owned-string conversion via `"<MISSING>".to_string()`; use `format!`, `String::from`, a `&str` borrow, or `Into::into`
+        // TODO(lint/no-cloning): cloning/copying out of a value sidesteps ownership/lifetime handling; restructure to borrow or propagate instead. `TaskTracker` is an `Arc`-backed shared handle — cloning it is the sanctioned way to share one tracker across mmap backends and test helpers, and copies no data.
+        // TODO(lint/hand-written-fallback): hand-rolled `None` fallback silently substitutes a value where the missing case must propagate as a typed error (return `Err`, `bail!`, or use `?`)
         None => "<MISSING>".to_string(),
     };
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `format!( "{} key={} kind={} lints=[{lints_joined}] reason={reason_summary}",
     format!(
         "{} key={} kind={} lints=[{lints_joined}] reason={reason_summary}",
         hit.path.display(),
@@ -465,6 +536,7 @@ fn format_hit(hit: &Hit) -> String {
 }
 
 /// Write the detailed report file.
+// TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
 fn write_report(
     repo_root: &Path,
     hits: &[Hit],
@@ -472,6 +544,7 @@ fn write_report(
     orphans: &[usize],
     allowlist: &Allowlist,
 ) -> anyhow::Result<()> {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `String::new()`; use a memory-mapped, reused-buffer, or borrowed alternative
     let mut body = String::new();
     writeln!(body, "# expect-allow-ban report")?;
     writeln!(body)?;
@@ -541,6 +614,7 @@ fn print_summary(hits: &[Hit], unmatched: &[Hit], orphans: &[usize]) {
     }
 }
 
+// TODO(lint/shared-error-types): error type `()` is returned by 93 functions; give each function its own error type and wrap shared causes as variants
 fn emit_ndjson(
     out: &Path,
     allowlist: &Allowlist,
@@ -548,7 +622,9 @@ fn emit_ndjson(
     orphans: &[usize],
     allowlist_text: &str,
 ) -> anyhow::Result<()> {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `unmatched.iter().map(|h| h.path.to_string_lossy().into_owned()).collect`; use a memory-mapped, reused-buffer, or borrowed alternative
     let paths: Vec<String> = unmatched.iter().map(|h| h.path.to_string_lossy().into_owned()).collect();
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `unmatched .iter()
     let sites: Vec<ndjson::UnmatchedSite<'_>> = unmatched
         .iter()
         .zip(&paths)
@@ -560,9 +636,11 @@ fn emit_ndjson(
             lints: &hit.lints,
         })
         .collect();
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `orphans .iter()
     let orphan_sites: Vec<ndjson::OrphanSite<'_>> = orphans
         .iter()
         .map(|idx| {
+            // TODO(lint/index-panics): Indexing `allowlist.entry[*idx]` panics on out-of-bounds access. Use `.get()` and handle the `Option`, or check bounds before indexing.
             let entry = &allowlist.entry[*idx];
             ndjson::OrphanSite { path: &entry.path, key: &entry.key, kind: &entry.kind }
         })
@@ -572,6 +650,7 @@ fn emit_ndjson(
     Ok(())
 }
 
+// TODO(lint/shared-error-types): error type `bool` is returned by 7 functions; give each function its own error type and wrap shared causes as variants
 fn run(ndjson_out: Option<&Path>) -> anyhow::Result<bool> {
     let repo_root = env::current_dir()
         .map_err(|err| anyhow::anyhow!("getting current dir: {err}"))?;
@@ -589,7 +668,9 @@ fn run(ndjson_out: Option<&Path>) -> anyhow::Result<bool> {
     Ok(unmatched.is_empty() && orphans.is_empty())
 }
 
+// TODO(lint/error-handling-requires-result): this scope handles errors but does not return a `Result`; errors are swallowed or converted to absence — return a `Result` and propagate with `?`
 fn main() -> ExitCode {
+    // TODO(lint/no-implicit-alloc): implicit heap allocation via `env::args().skip(1).collect`; use a memory-mapped, reused-buffer, or borrowed alternative
     let args: Vec<String> = env::args().skip(1).collect();
     let (ndjson_out, rest) = match extract_flag(&args) {
         Ok(parsed) => parsed,

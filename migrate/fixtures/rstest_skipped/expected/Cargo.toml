@@ -7,7 +7,9 @@ autotests = false
 [dependencies]
 
 [dev-dependencies]
+# TODO(lint/workspace-deps): [dev-dependencies] rstest: inline version string "0.22" (must be workspace = true)
 rstest = "0.22"
+# TODO(lint/workspace-deps): [dev-dependencies] rudzio: inline version "0.1" (must be workspace = true)
 rudzio = { version = "0.1", features = ["common", "runtime-tokio-multi-thread"] }
 
 [lib]

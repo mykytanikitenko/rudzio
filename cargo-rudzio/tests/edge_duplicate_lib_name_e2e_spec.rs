@@ -8,7 +8,9 @@
 //! names instead of silently dropping one `extern crate`.
 
 use std::env;
+// TODO(lint/no-std-fs): forbidden `use std::fs;`; use `compio::fs` instead
 use std::fs;
+// TODO(lint/no-std-io): forbidden `use std::io;`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
@@ -18,6 +20,7 @@ use cargo_rudzio_test_helpers::{
     IsolatedCargoSuite, IsolatedCargoTest, RunSummary, assert_exact_test_names,
     assert_fresh_binary, assert_summary, combined_output, current_git_head, repo_root,
 };
+// TODO(lint/tokio-path): forbidden `tokio::` path; compio is the project's only runtime — use `compio::runtime::spawn`, `compio::signal`, `compio::time`, etc. The sole permitted Tokio-family API is `tokio_util`'s `CancellationToken`/`TaskTracker` (via `rudzio::tokio_util`); every `tokio::` spawn/runtime/attribute/macro/module path is rejected.
 use rudzio::runtime::tokio::Multithread;
 
 /// The `#[rudzio::suite]` preamble shared by every fixture test file.
@@ -90,6 +93,7 @@ fn write_lib_member_manifest(
     member_dir: &Path,
     package_name: &str,
     lib_name: &str,
+    // TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 ) -> io::Result<()> {
     fs::write(
         member_dir.join("Cargo.toml"),
@@ -122,6 +126,7 @@ fn write_lib_member_manifest(
 
 /// Write a fixture integration test source: `SUITE_HEADER` + `body` +
 /// `SUITE_FOOTER`.
+// TODO(lint/no-std-io): forbidden `io::Result`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
 fn write_test_source(test_dir: &Path, body: &str) -> io::Result<()> {
     fs::create_dir_all(test_dir)?;
     fs::write(
@@ -153,6 +158,7 @@ fn run_cargo_rudzio(
         .current_dir(fixture_root)
         .env(
             "CARGO",
+            // TODO(lint/fallback-methods): silent fallback substitutes a value where the missing/error case must propagate as a typed error (use `.ok_or(..)?`, `.ok_or_else(..)?`, or `.context(..)?`)
             env::var_os("CARGO").unwrap_or_else(|| "cargo".into()),
         )
         .env("CARGO_HOME", cargo_home)
@@ -164,6 +170,7 @@ fn run_cargo_rudzio(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .output()
+        // TODO(lint/no-std-io): forbidden `io::Error`; only `#[from] std::io::Error` and a `std::io::Result` return type inside a `Framer` impl are permitted
         .map_err(io::Error::other)?;
     Ok(output)
 }
