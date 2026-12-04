@@ -658,12 +658,26 @@ pub fn parse_target_selection_flags(args: &[String]) -> Result<(Vec<String>, Vec
             // `--test` is parsed earlier by `parse_test_binary_filter_flag`
             // and honored as a Plan filter (Bug #3); this branch only
             // sees the other target-selection value flags.
+            //
+            // Bare `--bench` (no following arg, or the next arg is itself
+            // a flag) is a VALELESS runner flag, not a per-target selector:
+            // the rudzio runner maps `--bench` directly to `BenchMode::Full`
+            // (Bug #1). It must pass through to the runner rather than
+            // error "`--bench` requires a target name". `--bin`/`--example`
+            // remain value-only and still error when the value is missing.
             let next_idx = idx.saturating_add(1_usize);
-            let value = args
-                .get(next_idx)
-                .ok_or_else(|| anyhow::anyhow!("`{arg}` requires a target name"))?;
-            consumed.push(format!("{arg} {value}"));
-            idx = next_idx.saturating_add(1_usize);
+            let next = args.get(next_idx);
+            let bare_bench =
+                arg == "--bench" && next.map_or(true, |value| value.starts_with('-'));
+            if bare_bench {
+                remaining.push(arg.clone());
+                idx = next_idx;
+            } else {
+                let value = next
+                    .ok_or_else(|| anyhow::anyhow!("`{arg}` requires a target name"))?;
+                consumed.push(format!("{arg} {value}"));
+                idx = next_idx.saturating_add(1_usize);
+            }
         } else if let Some(value_pos) = arg.find('=') {
             let head = arg.get(..value_pos).unwrap_or("");
             if matches!(head, "--bin" | "--example" | "--bench") {
@@ -729,7 +743,14 @@ pub fn parse_test_args<F>(args: &[String], is_dir: F) -> Result<ParsedTestArgs>
 where
     F: Fn(&Path) -> bool,
 {
-    let (manifest_path, after_manifest) = parse_manifest_path_flag(args)?;
+    // `--` is the cargo separator: everything after the first bare `--`
+    // belongs to the runner and must be forwarded verbatim, NOT scanned
+    // for cargo-rudzio's own filters/forwarders (Bug #1). Without this
+    // split, `cargo rudzio test -- --bench` let the trailing `--bench`
+    // fall into `parse_target_selection_flags`, which treated it as a
+    // value flag and errored "`--bench` requires a target name".
+    let (head, runner_tail) = split_runner_tail(args);
+    let (manifest_path, after_manifest) = parse_manifest_path_flag(head)?;
     let (include_packages, after_packages) = parse_package_filters(&after_manifest)?;
     let (exclude_packages, after_excludes) = parse_exclude_filters(&after_packages)?;
     let (no_run, after_no_run) = parse_no_run_flag(&after_excludes);
@@ -753,7 +774,8 @@ where
     let (include_test_binaries, after_test_filter) = parse_test_binary_filter_flag(&after_capture)?;
     let (ignored_target_flags, after_targets) = parse_target_selection_flags(&after_test_filter)?;
     let (forwarded_cargo_args, after_forwarders) = parse_build_forwarder_flags(&after_targets)?;
-    let (include_paths, runner_args) = split_path_args(&after_forwarders, is_dir);
+    let (include_paths, mut runner_args) = split_path_args(&after_forwarders, is_dir);
+    runner_args.extend(runner_tail.iter().cloned());
     Ok(ParsedTestArgs {
         compat_consumed,
         filters: PlanFilters {
@@ -768,6 +790,21 @@ where
         no_run,
         runner_args,
     })
+}
+
+/// Split args at the first bare `--` (cargo's separator) into
+/// cargo-rudzio's own argv (before) and the runner's argv (after).
+///
+/// Everything before `--` is parsed by the filter/forwarder pipeline;
+/// everything after is forwarded verbatim to the runner. The `--` itself
+/// is dropped, mirroring cargo: the separator is not passed to the test
+/// binary. Returns `(head, tail)`; `tail` is empty when no `--` is present.
+#[inline]
+fn split_runner_tail(args: &[String]) -> (&[String], &[String]) {
+    match args.iter().position(|arg| arg == "--") {
+        Some(pos) => (&args[..pos], &args[pos + 1..]),
+        None => (args, &[]),
+    }
 }
 
 /// Drop `--workspace` and its `--all` alias from `args`.

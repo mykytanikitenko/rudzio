@@ -1593,4 +1593,78 @@ mod tests {
         );
         Ok(())
     }
+
+    /// Bug #1: a bare `--bench` (no following target name) is a valueless
+    /// runner flag — the rudzio runner maps `--bench` to `BenchMode::Full`.
+    /// It must parse without the "`--bench` requires a target name" error
+    /// and flow through to `runner_args` (not into `ignored_target_flags`).
+    #[rudzio::test]
+    async fn parse_test_args_bare_bench_is_valueless_runner_flag() -> anyhow::Result<()> {
+        let parsed = parse_test_args(&argv(&["--bench"]), no_dirs)?;
+        anyhow::ensure!(
+            parsed.ignored_target_flags.is_empty(),
+            "bare --bench must not be treated as an ignored target-selection flag, got {:?}",
+            parsed.ignored_target_flags,
+        );
+        anyhow::ensure!(
+            parsed.runner_args == vec!["--bench".to_owned()],
+            "bare --bench must reach the runner so it sets BenchMode::Full, got {:?}",
+            parsed.runner_args,
+        );
+        Ok(())
+    }
+
+    /// Bug #1: `--` is the cargo separator — everything after it is
+    /// forwarded verbatim to the runner and must NOT be scanned for
+    /// target-selection flags. `cargo rudzio test -- --bench` must not
+    /// error "`--bench` requires a target name"; `--bench` lands in
+    /// `runner_args` and the `--` separator itself is dropped.
+    #[rudzio::test]
+    async fn parse_test_args_double_dash_forwards_bench_verbatim() -> anyhow::Result<()> {
+        let parsed = parse_test_args(&argv(&["--", "--bench"]), no_dirs)?;
+        anyhow::ensure!(
+            parsed.ignored_target_flags.is_empty(),
+            "args after -- must not be scanned as target-selection flags, got {:?}",
+            parsed.ignored_target_flags,
+        );
+        anyhow::ensure!(
+            parsed.runner_args == vec!["--bench".to_owned()],
+            "the -- separator must be dropped and --bench forwarded verbatim, got {:?}",
+            parsed.runner_args,
+        );
+        Ok(())
+    }
+
+    /// Bug #1 regression guard: `--bench <NAME>` (a real target name in the
+    /// next position) keeps the warn-and-discard behaviour — it is recorded
+    /// in `ignored_target_flags`, not forwarded to the runner.
+    #[rudzio::test]
+    async fn parse_test_args_bench_with_name_still_warns_and_discards() -> anyhow::Result<()> {
+        let parsed = parse_test_args(&argv(&["--bench", "perf"]), no_dirs)?;
+        anyhow::ensure!(
+            parsed.ignored_target_flags == vec!["--bench perf".to_owned()],
+            "got {:?}",
+            parsed.ignored_target_flags,
+        );
+        anyhow::ensure!(
+            parsed.runner_args.is_empty(),
+            "--bench perf must not reach the runner, got {:?}",
+            parsed.runner_args,
+        );
+        Ok(())
+    }
+
+    /// Bug #1 regression guard: `--bin` / `--example` remain value-only —
+    /// a bare occurrence still errors "requires a target name".
+    #[rudzio::test]
+    async fn parse_test_args_bare_bin_still_errors() -> anyhow::Result<()> {
+        let Err(err) = parse_test_args(&argv(&["--bin"]), no_dirs) else {
+            anyhow::bail!("expected error for trailing --bin");
+        };
+        anyhow::ensure!(
+            err.to_string().contains("requires a target name"),
+            "got {err}",
+        );
+        Ok(())
+    }
 }
