@@ -234,7 +234,7 @@ release-publish:
     publish() {
         local crate="$1"
         echo "==> cargo publish -p $crate"
-        cargo publish -p "$crate"
+        cargo publish -p "$crate" || echo "cargo publish failed for $crate with exit code $?"
         # Wait for crates.io index propagation so the next crate's dep
         # resolution sees the just-published version.
         sleep 30
