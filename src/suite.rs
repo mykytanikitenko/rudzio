@@ -363,7 +363,7 @@ pub type TestRunFn = for<'suite> unsafe fn(
 /// Per-`(runtime_type, suite_type)` lifecycle owner.
 ///
 /// The macro emits one ZST per `#[rudzio::suite]` invocation; instances with
-/// the same [`group_key`] are functionally equivalent and the runner picks
+/// the same [`RuntimeGroupOwner::group_key`] are functionally equivalent and the runner picks
 /// any one of them to drive a group. The runtime's display label comes from
 /// [`Runtime::name`](crate::runtime::Runtime::name); the owner itself
 /// carries only the stable group id.
@@ -393,7 +393,7 @@ pub trait Reporter: Send + Sync {
         runtime_name: &'static str,
     ) -> anyhow::Result<()>;
     /// A test was skipped because of `#[ignore]` and the current
-    /// [`RunIgnoredMode`].
+    /// [`crate::config::RunIgnoredMode`].
     fn report_ignored(
         &self,
         token: &'static TestToken,
@@ -958,7 +958,7 @@ where
 /// of letting the process SEGV in a runtime allocator memcpy.
 ///
 /// Also exposed publicly so integration tests can call it directly
-/// against [`TEST_TOKENS`](crate::token::TEST_TOKENS) and assert the
+/// against `TEST_TOKENS` and assert the
 /// macro's invariant at compile-time-then-startup.
 ///
 /// # Errors

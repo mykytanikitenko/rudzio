@@ -5,7 +5,7 @@
 //! drawer via a [`crossbeam_channel::Sender`]. On shutdown, the
 //! [`crate::output::CaptureGuard`] drops the write-end references
 //! (FDs 1 and 2 are restored to the saved originals by
-//! [`crate::output::pipe::restore`]); with no more writers the kernel
+//! [`crate::output::pipe::SavedFds::restore`]); with no more writers the kernel
 //! returns 0 from `read`, which is the thread's exit signal.
 //!
 //! Reads are intentionally into a fresh heap buffer per iteration so
