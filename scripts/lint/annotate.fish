@@ -102,6 +102,50 @@ function _self_test
         return 1
     end
 
+    # Shebang: a marker for a finding ON a `#!` line must be inserted BELOW
+    # the shebang (so it stays the first line), and a second pass must not
+    # duplicate it.
+    set -l sh "$selftest_dir/s.sh"
+    printf '%s\n' '#!/usr/bin/env bash' 'echo hi' >"$sh"
+    set -g current_findings (jq -cn '{file:"'"$sh"'",line:1,ruleId:"no-non-fish-script",message:"test"}')
+    set -g annotated_any 0
+    _flush_file "$sh"
+    set -l shlines
+    while read -l ln
+        set -a shlines $ln
+    end <"$sh"
+    if not string match -q '#!/usr/bin/env bash' -- "$shlines[1]"
+        echo "✗ annotate: self-test failed — shebang not left at line 1" >&2
+        rm -rf "$selftest_dir"
+        return 1
+    end
+    if not string match -q '*TODO(lint/no-non-fish-script)*' -- "$shlines[2]"
+        echo "✗ annotate: self-test failed — marker not directly below shebang" >&2
+        rm -rf "$selftest_dir"
+        return 1
+    end
+    # Idempotency: re-running with the same shebang finding must not insert a
+    # second marker below the shebang.
+    set -g current_findings (jq -cn '{file:"'"$sh"'",line:1,ruleId:"no-non-fish-script",message:"test"}')
+    _flush_file "$sh"
+    set -l shlines2
+    while read -l ln
+        set -a shlines2 $ln
+    end <"$sh"
+    set -l sh_before (string collect -- $shlines)
+    set -l sh_after (string collect -- $shlines2)
+    test "$sh_after" != "$sh_before"
+    set -l shrc $status
+    if test $shrc -eq 0
+        echo "✗ annotate: self-test failed — shebang second pass not idempotent" >&2
+        rm -rf "$selftest_dir"
+        return 1
+    else if test $shrc -ge 2
+        echo "✗ annotate: self-test errored" >&2
+        rm -rf "$selftest_dir"
+        return 1
+    end
+
     rm -rf "$selftest_dir"
     set -g current_findings
     set -g annotated_any 0
@@ -152,41 +196,71 @@ function _flush_file --argument-names path
         set -l rule (printf '%s' "$f" | jq -r '.ruleId')
         set -l msg (printf '%s' "$f" | jq -r '.message' | string split \n)[1]
 
-        # Idempotency: scan the contiguous `//` comment block directly above
-        # the finding line for an existing marker for this rule. `file_lines`
-        # is 1-indexed; the line directly above a finding at `line` is
-        # `line - 1`.
-        set -l idx (math "$line - 1")
+        # Idempotency: scan the contiguous comment block adjacent to the
+        # finding line for an existing marker for this rule. `file_lines` is
+        # 1-indexed. Markers sit directly ABOVE a normal finding, but BELOW a
+        # `#!` shebang (which must stay the first line), so the scan
+        # direction depends on whether the finding line is a shebang.
+        set -l target (math "$line")
+        set -l is_shebang 0
+        if test $target -ge 1 -a $target -le (count $file_lines)
+            string match -q '#!*' -- (string trim -- "$file_lines[$target]")
+            and set is_shebang 1
+        end
+
         set -l seen 0
-        while test $idx -ge 1
-            set -l above (string trim -- "$file_lines[$idx]")
-            if not string match -q "$cp*" -- "$above"
-                break
+        if test $is_shebang -eq 1
+            # Marker sits below the shebang: walk the comment block downward.
+            set -l idx (math "$target + 1")
+            while test $idx -le (count $file_lines)
+                set -l below (string trim -- "$file_lines[$idx]")
+                if not string match -q "$cp*" -- "$below"
+                    break
+                end
+                if string match -q "*TODO(lint/$rule)*" -- "$below"
+                    set seen 1
+                    break
+                end
+                set idx (math "$idx + 1")
             end
-            if string match -q "*TODO(lint/$rule)*" -- "$above"
-                set seen 1
-                break
+        else
+            # Marker sits directly above the finding line: walk upward.
+            set -l idx (math "$target - 1")
+            while test $idx -ge 1
+                set -l above (string trim -- "$file_lines[$idx]")
+                if not string match -q "$cp*" -- "$above"
+                    break
+                end
+                if string match -q "*TODO(lint/$rule)*" -- "$above"
+                    set seen 1
+                    break
+                end
+                set idx (math "$idx - 1")
             end
-            set idx (math "$idx - 1")
         end
         if test $seen -eq 1
             continue
         end
 
         # Indentation = leading whitespace of the finding's own line; marker
-        # goes directly above it (insert at 1-based `line`).
-        set -l target (math "$line")
+        # goes directly above it (or directly below a `#!` shebang).
         set -l indent ""
         if test $target -ge 1 -a $target -le (count $file_lines)
             set indent (string match -r '^\s*' -- "$file_lines[$target]")
         end
         set -l marker "$indent$cp TODO(lint/$rule): $msg"
 
-        # Insert before the target line (1-indexed).
-        if test $target -eq 1
+        # A `#!` shebang must remain the first line of its file (or of a
+        # `just` recipe body), so insert the marker below it; otherwise insert
+        # above (1-indexed).
+        set -l insert_at $target
+        if test $is_shebang -eq 1
+            set insert_at (math "$target + 1")
+        end
+        if test $insert_at -eq 1
             set file_lines $marker $file_lines
         else
-            set file_lines $file_lines[1..(math "$target - 1")] $marker $file_lines[$target..-1]
+            set file_lines $file_lines[1..(math "$insert_at - 1")] $marker $file_lines[$insert_at..-1]
         end
         set inserted 1
         set -ga annotated_files "$path"

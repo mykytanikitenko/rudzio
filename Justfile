@@ -67,8 +67,8 @@ check-udeps:
 # The throwaway copy keeps the repo's Cargo.lock untouched: a fresh lock is
 # resolved inside `$tmp`, so this gate never mutates the checked-in lock.
 check-minimal-versions:
-    # TODO(lint/no-non-fish-script): recipe shebang interpreter is 'bash', not fish
     #!/usr/bin/env bash
+    # TODO(lint/no-non-fish-script): recipe shebang interpreter is 'bash', not fish
     set -euo pipefail
     NIGHTLY_CARGO="${RUDZIO_NIGHTLY_CARGO:-cargo}"
     tmp="$(mktemp -d)"
@@ -97,8 +97,8 @@ check-minimal-versions:
 # on purpose, so a linter failure blocks the pipeline like any other
 # gate.
 check-lints:
-    # TODO(lint/no-non-fish-script): recipe shebang interpreter is 'bash', not fish
     #!/usr/bin/env bash
+    # TODO(lint/no-non-fish-script): recipe shebang interpreter is 'bash', not fish
     set -uo pipefail
     status=0
     cargo run --manifest-path linters/Cargo.toml -p dep-version-ranges || status=$?
@@ -150,8 +150,8 @@ test:
 # Requires the `llvm-tools` rustup component (rust-toolchain.toml) and
 # `cargo-llvm-cov` (flake.nix devShell).
 coverage:
-    # TODO(lint/no-non-fish-script): recipe shebang interpreter is 'bash', not fish
     #!/usr/bin/env bash
+    # TODO(lint/no-non-fish-script): recipe shebang interpreter is 'bash', not fish
     set -euo pipefail
     eval "$(cargo llvm-cov show-env --sh)"
     just test
@@ -220,8 +220,8 @@ release-dry-run:
 # with a 30s sleep between publishes so crates.io's index propagates before
 # the next crate's dep resolution.
 release-publish:
-    # TODO(lint/no-non-fish-script): recipe shebang interpreter is 'bash', not fish
     #!/usr/bin/env bash
+    # TODO(lint/no-non-fish-script): recipe shebang interpreter is 'bash', not fish
     set -euo pipefail
     if [[ -z "${CARGO_REGISTRY_TOKEN:-}" ]]; then
         echo "error: CARGO_REGISTRY_TOKEN is not set" >&2
